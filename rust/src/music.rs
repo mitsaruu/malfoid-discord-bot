@@ -51,26 +51,7 @@ const MONTH_NAMES: [&str; 12] = [
     "Декабрь",
 ];
 
-/// Only page URLs for the supported playback providers may cross the downloader boundary.
-pub(crate) fn provider_url(text: &str) -> Option<reqwest::Url> {
-    let url = reqwest::Url::parse(text.trim()).ok()?;
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.port().is_some()
-    {
-        return None;
-    }
-    let host = url.host_str()?;
-    matches!(
-        host,
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com"
-            | "youtu.be" | "www.youtube-nocookie.com"
-            | "soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com"
-            | "on.soundcloud.com" | "snd.sc"
-    )
-    .then_some(url)
-}
+pub(crate) use crate::ytdlp::provider_url;
 
 pub(crate) fn ytdlp_target(query: &str, count: usize) -> Result<String, Error> {
     let query = query.trim();
@@ -375,29 +356,8 @@ impl db::Database {
 
 // ---------- yt-dlp ----------
 
-/// Команда yt-dlp («yt-dlp» или «python -m yt_dlp» из переменной YTDLP).
-fn downloader_environment() -> impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)> {
-    std::env::vars_os().filter(|(key, _)| {
-        matches!(
-            key.to_string_lossy().to_ascii_uppercase().as_str(),
-            "PATH" | "PATHEXT" | "HOME" | "USERPROFILE" | "APPDATA" | "LOCALAPPDATA"
-                | "SYSTEMROOT" | "WINDIR" | "TEMP" | "TMP" | "TMPDIR"
-                | "LANG" | "LC_ALL" | "LC_CTYPE" | "XDG_CONFIG_HOME" | "XDG_CACHE_HOME"
-                | "SSL_CERT_FILE" | "SSL_CERT_DIR" | "DENO_DIR" | "VIRTUAL_ENV"
-        )
-    })
-}
-
 fn downloader(data: &Data) -> std::process::Command {
-    let (program, args) = crate::ytdlp_parts(&data.ytdlp);
-    let mut command = std::process::Command::new(program);
-    command
-        .args(args.split_whitespace())
-        .env_clear()
-        .envs(downloader_environment())
-        .stdin(Stdio::null())
-        .args(["--use-extractors", "youtube.*,soundcloud.*", "--socket-timeout", "15"]);
-    command
+    crate::ytdlp::command(&data.ytdlp, "youtube.*,soundcloud.*")
 }
 
 pub(crate) fn ytdlp_command(data: &Data) -> tokio::process::Command {
@@ -484,25 +444,7 @@ async fn search(data: &Data, query: &str) -> Result<(String, String), Error> {
 
 /// id видео YouTube из ссылки (v=…, youtu.be/…, /shorts/…).
 pub fn youtube_id(url: &str) -> Option<String> {
-    let url = provider_url(url)?;
-    let id = match url.host_str()? {
-        "youtu.be" => url.path_segments()?.next()?.to_owned(),
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com"
-        | "www.youtube-nocookie.com" => {
-            if url.path() == "/watch" {
-                url.query_pairs().find(|(key, _)| key == "v")?.1.into_owned()
-            } else {
-                let mut parts = url.path_segments()?;
-                if !matches!(parts.next()?, "shorts" | "live" | "embed" | "v") {
-                    return None;
-                }
-                parts.next()?.to_owned()
-            }
-        }
-        _ => return None,
-    };
-    (id.len() == 11 && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)))
-        .then_some(id)
+    crate::ytdlp::youtube_id(&provider_url(url)?)
 }
 
 /// Строки yt-dlp «id, название, id, название…» → треки без самого видео.

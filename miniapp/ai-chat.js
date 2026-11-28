@@ -10,6 +10,7 @@ function createAiChat({ request, image, profile }) {
   const greeting = byId("ai-greeting");
   const menuToggle = byId("ai-menu-toggle");
   const weatherToggle = byId("weather-menu-toggle");
+  const libertifyToggle = byId("libertify-menu-toggle");
   const menuClose = byId("ai-menu-close");
   const backdrop = byId("ai-backdrop");
   const historyList = byId("ai-history-list");
@@ -45,6 +46,7 @@ function createAiChat({ request, image, profile }) {
 
   let visible = false;
   let weatherActive = false;
+  let libertifyActive = false;
   let chatId = null;
   let chats = null;
   let quota = null;
@@ -413,13 +415,14 @@ function createAiChat({ request, image, profile }) {
 
   function setMenu(open, restoreFocus = true) {
     const wasOpen = menuOpen;
-    const drawerActive = visible || weatherActive;
-    const toggle = weatherActive ? weatherToggle : menuToggle;
+    const drawerActive = visible || weatherActive || libertifyActive;
+    const toggle = libertifyActive ? libertifyToggle : weatherActive ? weatherToggle : menuToggle;
     menuOpen = open && drawerActive && mobile.matches;
     sidebar.inert = drawerActive && mobile.matches && !menuOpen;
     content.inert = menuOpen;
     menuToggle.setAttribute("aria-expanded", String(visible && menuOpen));
     weatherToggle?.setAttribute("aria-expanded", String(weatherActive && menuOpen));
+    libertifyToggle?.setAttribute("aria-expanded", String(libertifyActive && menuOpen));
     backdrop.hidden = !menuOpen;
     if (menuOpen) {
       shell.dataset.aiMenu = "open";
@@ -527,6 +530,7 @@ function createAiChat({ request, image, profile }) {
   historyRetry.addEventListener("click", refreshHistory);
   menuToggle.addEventListener("click", () => setMenu(!menuOpen));
   weatherToggle?.addEventListener("click", () => setMenu(!menuOpen));
+  libertifyToggle?.addEventListener("click", () => setMenu(!menuOpen));
   menuClose.addEventListener("click", () => setMenu(false));
   backdrop.addEventListener("click", () => setMenu(false));
   mobile.addEventListener("change", () => {
@@ -550,7 +554,7 @@ function createAiChat({ request, image, profile }) {
   });
   shell.addEventListener("touchstart", event => {
     gesture = null;
-    if ((!visible && !weatherActive) || !mobile.matches || event.touches.length !== 1 || event.target.closest?.(ignoreSwipe)) return;
+    if ((!visible && !weatherActive && !libertifyActive) || !mobile.matches || event.touches.length !== 1 || event.target.closest?.(ignoreSwipe)) return;
     const touch = event.touches[0];
     if (!menuOpen && touch.clientX > 24) return;
     gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: menuOpen };
@@ -590,6 +594,11 @@ function createAiChat({ request, image, profile }) {
   return {
     setWeatherActive(active) {
       weatherActive = active;
+      gesture = null;
+      setMenu(false, false);
+    },
+    setLibertifyActive(active) {
+      libertifyActive = active;
       gesture = null;
       setMenu(false, false);
     },

@@ -288,6 +288,22 @@ impl Database {
                  guild_id INTEGER, name TEXT, position INTEGER, url TEXT, title TEXT,
                  PRIMARY KEY (guild_id, name, position)
              );
+             CREATE TABLE IF NOT EXISTS music_library_tracks (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
+                 url TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, dedupe TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS music_favorites (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                 snapshot_id INTEGER NOT NULL, dedupe TEXT NOT NULL,
+                 UNIQUE(guild_id,user_id,dedupe)
+             );
+             CREATE TABLE IF NOT EXISTS music_history (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
+                 snapshot_id INTEGER NOT NULL, instance TEXT NOT NULL, played_at INTEGER NOT NULL,
+                 UNIQUE(guild_id,instance)
+             );
+             CREATE INDEX IF NOT EXISTS music_history_guild ON music_history(guild_id,id DESC);
              CREATE TABLE IF NOT EXISTS welcome_channel (guild_id INTEGER PRIMARY KEY, channel_id INTEGER);
              CREATE TABLE IF NOT EXISTS daily_settings (
                  guild_id INTEGER PRIMARY KEY, channel_id INTEGER, timezone TEXT, morning TEXT, evening TEXT,

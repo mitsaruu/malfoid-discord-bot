@@ -27,6 +27,7 @@ mod economy;
 mod fun;
 mod interactions;
 mod levels;
+mod libertify;
 mod miniapp;
 mod moderation;
 mod patchnotes;
@@ -60,6 +61,7 @@ mod wordboard;
 mod wordstats;
 mod wordsummary;
 mod words;
+mod ytdlp;
 #[cfg(feature = "voice")]
 mod music_library;
 
@@ -114,7 +116,6 @@ pub struct Data {
     pub blackjack_players: std::sync::Mutex<std::collections::HashSet<u64>>,
     /// Башмак блэкджека на каждом сервере: id сервера → оставшиеся карты
     pub blackjack_shoes: std::sync::Mutex<std::collections::HashMap<u64, Vec<blackjack::Card>>>,
-    #[cfg_attr(not(feature = "voice"), allow(dead_code))]
     pub ytdlp: String,
     /// Музыка: что играет на каждом сервере (очередь — в базе)
     #[cfg(feature = "voice")]

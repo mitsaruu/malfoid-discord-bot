@@ -5,7 +5,7 @@
 use crate::pets::{self, Case};
 use crate::wordboard::{self, Player};
 use crate::words::{self, Lang};
-use crate::{ai_activity, ai_math, rocket, weather, Shared};
+use crate::{ai_activity, ai_math, libertify, rocket, weather, Shared};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, FromRequest, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -52,6 +52,7 @@ pub struct Miniapp {
     ctx: serenity::Context,
     client_secret: String,
     sessions: Mutex<HashMap<String, Session>>,
+    libertify_audio: libertify::AudioStore,
 }
 
 type App = Arc<Miniapp>;
@@ -139,6 +140,9 @@ async fn index(State(app): State<App>) -> Response {
 
 /// Разрешённые файлы интерфейса.
 async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Response {
+    if let Some(content_type) = libertify::ui_asset_type(&name) {
+        return file(&app, &name, content_type).await;
+    }
     match name.as_str() {
         "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
@@ -151,6 +155,27 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         "case-secret-explosion.mp4" => file(&app, &name, "video/mp4").await,
         _ => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+async fn libertify_asset(State(app): State<App>, Path(name): Path<String>, headers: HeaderMap) -> Response {
+    if let Some(content_type) = libertify::ui_asset_type(&name) {
+        return file(&app, &name, content_type).await;
+    }
+    if !libertify::is_demo(&name) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let path = app.data.dir.join("miniapp").join("libertify").join(name);
+    match tokio::fs::read(path).await {
+        Ok(bytes) => libertify::audio_response(bytes.into(), "audio/mpeg", "no-cache", byte_range(&headers)),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+fn byte_range(headers: &HeaderMap) -> Option<&str> {
+    if headers.contains_key(header::IF_RANGE) {
+        return None;
+    }
+    headers.get(header::RANGE)?.to_str().ok()
 }
 
 async fn pet_art(State(app): State<App>, Path(name): Path<String>) -> Response {
@@ -952,10 +977,40 @@ async fn weather_scene(State(app): State<App>, Path(id): Path<String>, headers: 
     ], image).into_response())
 }
 
+async fn load_libertify_catalog(app: &Miniapp, session: Session) -> Result<libertify::Catalog, Response> {
+    let db = app.data.db.clone();
+    tokio::task::spawn_blocking(move || libertify::Catalog::load(&db, session.guild, session.user))
+        .await
+        .map_err(failed)?
+        .map_err(failed)
+}
+
+async fn libertify_catalog(State(app): State<App>, headers: HeaderMap) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let catalog = load_libertify_catalog(&app, session).await?;
+    Ok(private_json(catalog.json()))
+}
+
+async fn libertify_track_audio(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let catalog = load_libertify_catalog(&app, session).await?;
+    let source = catalog.source(&id).cloned()
+        .ok_or_else(|| json_error("Трек не найден.", StatusCode::NOT_FOUND))?;
+    drop(catalog);
+    let audio = app.libertify_audio.get(&app.data.ytdlp, &source).await.map_err(|error| match error {
+        libertify::AudioError::Busy => json_error("Загрузка аудио занята.", StatusCode::SERVICE_UNAVAILABLE),
+        libertify::AudioError::Unavailable => json_error("Источник аудио недоступен.", StatusCode::BAD_GATEWAY),
+    })?;
+    Ok(libertify::audio_response(
+        audio.bytes, audio.content_type, "private, no-store", byte_range(&headers),
+    ))
+}
+
 pub fn router(app: App) -> axum::Router {
     axum::Router::new()
         .route("/", get(index))
         .route("/static/{name}", get(static_file))
+        .route("/static/libertify/{name}", get(libertify_asset))
         .route("/static/pets/{name}", get(pet_art))
         .route("/api/config", get(config))
         .route("/api/token", post(token))
@@ -963,6 +1018,8 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/ai/chats/{chat}", get(ai_chat))
         .route("/api/ai/send", post(ai_send).layer(DefaultBodyLimit::max(6 * 1024 * 1024)))
         .route("/api/ai/image/{turn}", get(ai_image))
+        .route("/api/libertify/catalog", get(libertify_catalog))
+        .route("/api/libertify/audio/{id}", get(libertify_track_audio))
         .route("/api/weather/search", get(weather_search))
         .route("/api/weather/forecast", get(weather_forecast))
         .route("/api/weather/scene/{id}", get(weather_scene))
@@ -999,7 +1056,9 @@ pub fn router(app: App) -> axum::Router {
 /// Запускает веб-сервер мини-приложения в фоне.
 pub fn start(ctx: serenity::Context, data: Shared, client_secret: String, listener: tokio::net::TcpListener) {
     start_game_cleanup(data.clone());
-    let app = Arc::new(Miniapp { data: data.clone(), ctx, client_secret, sessions: Default::default() });
+    let app = Arc::new(Miniapp {
+        data: data.clone(), ctx, client_secret, sessions: Default::default(), libertify_audio: Default::default(),
+    });
     tokio::spawn(async move {
         if let Ok(address) = listener.local_addr() {
             println!("Мини-приложение работает на http://{address} — пробрось его туннелем (см. README)");

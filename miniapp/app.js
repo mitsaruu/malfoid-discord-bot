@@ -40,6 +40,7 @@ let busy = false;     // ждём ответа сервера
 let activeGame = null;
 let aiChat = null;
 let weatherView = null;
+let libertifyView = null;
 let rocket = null;
 let casesView = null;
 const casesRoot = document.getElementById("cases");
@@ -55,8 +56,11 @@ const gameLobby = document.getElementById("game-lobby");
 const aiLink = document.getElementById("activity-ai-link");
 const weatherLink = document.getElementById("activity-weather-link");
 const weatherRoot = document.getElementById("weather");
+const libertifyLink = document.getElementById("activity-libertify-link");
+const libertifyRoot = document.getElementById("libertify");
 const navLinks = [...gameSwitch.querySelectorAll("button[data-game]")];
 if (aiLink) navLinks.push(aiLink);
+if (libertifyLink) navLinks.push(libertifyLink);
 if (weatherLink) navLinks.push(weatherLink);
 const gameLinks = [...navLinks, ...gameLobby.querySelectorAll("button[data-game]")];
 const wordsRetry = document.getElementById("words-retry");
@@ -92,6 +96,7 @@ window.addEventListener("message", (event) => {
     session = null;
     aiChat?.disconnect(reason);
     weatherView?.hide();
+    libertifyView?.disconnect();
     window.GameAudio?.stopGame();
     window.GameAudio?.setLobby(false);
     if (activeGame === "rocket" && rocket) rocket.disconnect(reason);
@@ -532,6 +537,10 @@ function openGame(game) {
     aiChat?.setWeatherActive?.(false);
     weatherView?.hide();
   }
+  if (activeGame === "libertify") {
+    aiChat?.setLibertifyActive?.(false);
+    libertifyView?.hide();
+  }
   if (activeGame === "rocket") rocket?.hide();
   if (activeGame === "cases") casesView?.hide();
   casinoViews.get(activeGame)?.hide();
@@ -542,6 +551,7 @@ function openGame(game) {
   const aiRoot = document.getElementById("ai-chat");
   if (aiRoot) aiRoot.hidden = game !== "ai";
   if (weatherRoot) weatherRoot.hidden = game !== "weather";
+  if (libertifyRoot) libertifyRoot.hidden = game !== "libertify";
   gameLobby.hidden = game !== "lobby";
   document.getElementById("app").hidden = !words;
   playersEl.hidden = !words;
@@ -559,6 +569,11 @@ function openGame(game) {
     document.title = "Чат с ИИ · Malfoid";
     document.documentElement.lang = "ru";
     aiChat?.show();
+  } else if (game === "libertify") {
+    document.title = "Libertify · Malfoid";
+    document.documentElement.lang = "ru";
+    aiChat?.setLibertifyActive?.(true);
+    libertifyView?.show();
   } else if (game === "weather") {
     document.title = "Погода · Malfoid";
     document.documentElement.lang = "ru";
@@ -678,6 +693,20 @@ async function start() {
         storageKey: `malfoid:weather:${login.user_id ?? "device"}`,
       });
       if (weatherLink) weatherLink.hidden = false;
+    }
+    if (typeof Libertify !== "undefined" && typeof LibertifyPlayer !== "undefined" && libertifyRoot) {
+      libertifyView = Libertify.mount({
+        root: libertifyRoot,
+        request: (path, signal) => api(path, undefined, { signal }),
+        audio: async (path, signal) => {
+          const response = await fetch(path, { headers: { Authorization: `Bearer ${session}` }, signal });
+          if (!response.ok) throw new Error("Источник не вернул аудио (" + response.status + ").");
+          return response.blob();
+        },
+        profile: activityProfile,
+        storageKey: `malfoid:libertify:${login.user_id ?? "device"}`,
+      });
+      if (libertifyLink) libertifyLink.hidden = false;
     }
     if (typeof createCasesView === "function" && casesRoot) {
       casesView = createCasesView({
