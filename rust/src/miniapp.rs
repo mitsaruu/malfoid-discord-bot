@@ -5,8 +5,9 @@
 use crate::pets::{self, Case};
 use crate::wordboard::{self, Player};
 use crate::words::{self, Lang};
-use crate::{ai_activity, ai_math, rocket, Shared};
-use axum::extract::{DefaultBodyLimit, FromRequest, Path, Request, State};
+use crate::{ai_activity, ai_math, rocket, weather, Shared};
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{DefaultBodyLimit, FromRequest, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -139,9 +140,9 @@ async fn index(State(app): State<App>) -> Response {
 /// Разрешённые файлы интерфейса.
 async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Response {
     match name.as_str() {
-        "style.css" | "ai-chat.css" | "cases.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "app.js" | "ai-chat.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "slots-portrait.png" => file(&app, &name, "image/png").await,
@@ -858,20 +859,20 @@ fn ai_activity_error(error: ai_activity::Error) -> Response {
     ([(header::CACHE_CONTROL, "private, no-store")], json_error(error.message(), error.status())).into_response()
 }
 
-fn ai_json(body: Value) -> Response {
+fn private_json(body: Value) -> Response {
     ([(header::CACHE_CONTROL, "private, no-store")], Json(body)).into_response()
 }
 
 async fn ai_overview(State(app): State<App>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
     let overview = ai_activity::overview(&app.data, session.user).map_err(ai_activity_error)?;
-    Ok(ai_json(overview))
+    Ok(private_json(overview))
 }
 
 async fn ai_chat(State(app): State<App>, Path(chat): Path<String>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
     let history = ai_activity::chat(&app.data, session.user, &chat).map_err(ai_activity_error)?;
-    Ok(ai_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
+    Ok(private_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
 }
 
 async fn ai_send(State(app): State<App>, incoming: Request) -> Reply {
@@ -888,7 +889,7 @@ async fn ai_send(State(app): State<App>, incoming: Request) -> Reply {
     let request = ai_activity::Request::from_json(&body).map_err(ai_activity_error)?;
     drop(body);
     let history = ai_activity::send(&app.data, session.user, request).await.map_err(ai_activity_error)?;
-    Ok(ai_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
+    Ok(private_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
 }
 
 async fn ai_image(State(app): State<App>, Path(turn): Path<String>, headers: HeaderMap) -> Reply {
@@ -899,6 +900,56 @@ async fn ai_image(State(app): State<App>, Path(turn): Path<String>, headers: Hea
         (header::CACHE_CONTROL, "private, no-store"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
     ], bytes).into_response())
+}
+
+type WeatherQuery = Result<Query<HashMap<String, String>>, QueryRejection>;
+
+fn weather_query_error(_: QueryRejection) -> Response {
+    json_error("Не удалось прочитать параметры запроса.", StatusCode::BAD_REQUEST)
+}
+
+async fn weather_search(State(app): State<App>, headers: HeaderMap, query: WeatherQuery) -> Reply {
+    app.authorized(&headers, None, false).await?;
+    let Query(query) = query.map_err(weather_query_error)?;
+    let name = query.get("name").ok_or_else(|| json_error("Укажите название города.", StatusCode::BAD_REQUEST))?;
+    if name.chars().take(121).count() > 120 {
+        return Err(json_error("Название города слишком длинное.", StatusCode::BAD_REQUEST));
+    }
+    let result = weather::search(&app.data.web, name).await
+        .map_err(|_| json_error("Поиск городов временно недоступен.", StatusCode::BAD_GATEWAY))?;
+    Ok(private_json(result))
+}
+
+async fn weather_forecast(State(app): State<App>, headers: HeaderMap, query: WeatherQuery) -> Reply {
+    app.authorized(&headers, None, false).await?;
+    let Query(query) = query.map_err(weather_query_error)?;
+    let coordinate = |key: &str, limit: f64| {
+        query.get(key)?.parse::<f64>().ok().filter(|value| (-limit..=limit).contains(value))
+    };
+    let (Some(latitude), Some(longitude)) = (coordinate("latitude", 90.0), coordinate("longitude", 180.0)) else {
+        return Err(json_error("Укажите допустимые широту и долготу.", StatusCode::BAD_REQUEST));
+    };
+    let result = weather::forecast(&app.data.web, latitude, longitude).await
+        .map_err(|_| json_error("Прогноз погоды временно недоступен.", StatusCode::BAD_GATEWAY))?;
+    Ok(private_json(result))
+}
+
+async fn weather_scene(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap, query: WeatherQuery) -> Reply {
+    app.authorized(&headers, None, false).await?;
+    let Query(query) = query.map_err(weather_query_error)?;
+    let width = match query.get("w").map(String::as_str) {
+        Some("1400") => 1400,
+        None | Some("2200") => 2200,
+        Some(_) => return Err(json_error("Допустимая ширина фона — 1400 или 2200.", StatusCode::BAD_REQUEST)),
+    };
+    let image = weather::scene(&id, width).await
+        .map_err(|_| json_error("Не удалось загрузить фон.", StatusCode::BAD_GATEWAY))?
+        .ok_or_else(|| json_error("Фон не найден.", StatusCode::NOT_FOUND))?;
+    Ok(([
+        (header::CONTENT_TYPE, "image/jpeg"),
+        (header::CACHE_CONTROL, "private, no-store"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ], image).into_response())
 }
 
 pub fn router(app: App) -> axum::Router {
@@ -912,6 +963,9 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/ai/chats/{chat}", get(ai_chat))
         .route("/api/ai/send", post(ai_send).layer(DefaultBodyLimit::max(6 * 1024 * 1024)))
         .route("/api/ai/image/{turn}", get(ai_image))
+        .route("/api/weather/search", get(weather_search))
+        .route("/api/weather/forecast", get(weather_forecast))
+        .route("/api/weather/scene/{id}", get(weather_scene))
         .route("/api/state", get(state))
         .route("/api/guess", post(guess))
         .route("/api/new", post(new_game))

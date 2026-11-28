@@ -356,8 +356,6 @@ fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
         admin::set_log_channel(),
         admin::show_warns(),
         admin::warns_clear(),
-        weather::weather(),
-        weather::weather_cities(),
         ai_commands::forget(),
         ai_commands::ai_limits(),
         ai_commands::summary(),
@@ -617,22 +615,23 @@ mod tests {
         for retired in [
             "slovo", "wort", "words", "rocket", "slots", "roulette", "admin_money",
             "ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed",
+            "weather", "weather_cities",
         ] {
             assert!(!names.contains(retired), "/{retired} is still in the guild payload");
         }
         assert!(!names.contains("welcome_channel"));
         assert!(names.contains("music_channel") && names.contains("status"));
-        for active in ["blackjack", "pets_collect", "pet_trade", "forget", "ai_limits", "summary", "quiz"] {
+        for active in ["help", "remind", "patchnotes", "blackjack", "pets_collect", "pet_trade", "forget", "ai_limits", "summary", "quiz"] {
             assert!(names.contains(active), "/{active} is missing from the guild payload");
         }
         #[cfg(feature = "voice")]
         {
-            assert_eq!(names.len(), 68);
+            assert_eq!(names.len(), 66);
             assert!(names.contains("favorites") && names.contains("history"));
         }
         #[cfg(not(feature = "voice"))]
         {
-            assert_eq!(names.len(), 47);
+            assert_eq!(names.len(), 45);
             assert!(!names.contains("favorites") && !names.contains("history"));
         }
     }
@@ -658,7 +657,7 @@ mod tests {
         let guild_payload = poise::builtins::create_application_commands(&commands);
         let expected = serde_json::to_value(guild_payload).unwrap();
         let entry_point = json!({"id": "42", "type": 4, "name": "launch", "description": "Open the Activity", "handler": 2});
-        let mut existing = ["ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed"]
+        let mut existing = ["ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed", "weather", "weather_cities"]
             .map(|name| json!({"type": 1, "name": name})).to_vec();
         existing.push(entry_point.clone());
         let (payload, count) = super::global_command_payload(&commands, existing).unwrap();
@@ -666,6 +665,7 @@ mod tests {
         assert_eq!(payload.len(), count + 1);
         assert_eq!(&payload[..count], expected.as_array().unwrap());
         assert_eq!(payload[count], entry_point);
+        assert!(payload.iter().all(|command| command["name"] != "weather" && command["name"] != "weather_cities"));
     }
 
     #[test]

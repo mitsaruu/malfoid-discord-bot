@@ -45,7 +45,8 @@ Hydrogen доступна каждому пользователю четыре �
 | Магазин ролей: `/shop`, `/shop_buy`, `/shop_add`, `/shop_remove` | готово; база проверена тестами, выдача ролей — нет |
 | Музыка: `/play` (YouTube, SoundCloud, Spotify), очередь в базе, `/skip`, `/pause`, `/resume`, `/queue`, `/remove_all`, `/setvolume`, `/leave`, кнопки ⏯️⏭️🔁🔀, `/autoplay`, `/playlist_save`, `/playlist_play`, `/playlists`, `/playlist_delete`, `/lyrics`, `/top_chart_month` | готово; очередь, плейлисты, топ и разбор ссылок проверены тестами, поиск, звук и автоплей через настоящий yt-dlp и страница Spotify — тоже. **В голосовом канале Discord не проверялось** |
 | Уровни: опыт за сообщения и голос, `/rank`, `/leaderboard`, `/money_leaderboard` | готово; картинки нарисованы и сверены с Python на глаз; начисление опыта в Discord не проверялось |
-| Сервер: `/remind`, `/reminders`, `/poll`, `/patchnotes`, `/patchnotes_channel`, `/games_channel`, `/log_channel`, `/warns`, `/warns_clear`, `/weather`, `/weather_cities` | готово; разбор времени, опросы, патчноуты, погода и база проверены тестами; в Discord не запускалось |
+| Сервер: `/remind`, `/reminders`, `/poll`, `/patchnotes`, `/patchnotes_channel`, `/games_channel`, `/log_channel`, `/warns`, `/warns_clear` | готово; разбор времени, опросы, патчноуты и база проверены тестами; в Discord не запускалось |
+| Погода в Mini App | поиск городов, текущая погода и прогноз на семь дней через Open-Meteo, фоны Unsplash |
 | Слова через `/games`: русский и немецкий языки, проверка по Викисловарю, картинки, ежедневные итоги в чате, веб-сервер мини-приложения | готово; правила, база и Викисловарь проверены тестами; запуск требует проверки в Discord |
 | Слова: `/wordstats`, `/wordtop`, `/wordduel` | готово; подсчёты и база проверены тестами; в Discord не запускалось |
 | Мелкие игры: `/dice`, `/roll`, `/predskazanie`, `/shar`, `/dick_growth`, `/dick_size`, `/dick_leaderboard` | готово, проверено тестами; в Discord не запускалось |
@@ -63,11 +64,21 @@ Hydrogen доступна каждому пользователю четыре �
 ## Сборка и тесты
 ```
 cargo test                          # тесты
-cargo test -- --ignored             # с интернетом: yt-dlp, Spotify, Викисловарь, погода, Gemini (нужен GEMINI_API_KEY)
+cargo test -- --ignored             # с интернетом: yt-dlp, Spotify, Викисловарь, Gemini (нужен GEMINI_API_KEY)
 cargo build --release               # бот целиком (нужен CMake)
 cargo build --release --no-default-features   # без музыки (CMake не нужен)
 ```
 Готовый файл — `target/release/musicbot` (на Windows — `musicbot.exe`).
+
+## Погода в Mini App
+
+Запросы используют `Authorization: Bearer <пропуск Mini App>` и тот же адрес, что и само мини-приложение.
+
+- `GET /api/weather/search?name=...` возвращает JSON Open-Meteo с результатами поиска городов на русском.
+- `GET /api/weather/forecast?latitude=...&longitude=...` возвращает JSON Open-Meteo с текущей погодой и почасовым и дневным прогнозом на семь дней. Время указано в часовом поясе города, скорость ветра — в км/ч.
+- `GET /api/weather/scene/{id}` отдаёт JPEG по идентификатору фона из интерфейса. Через `?w=1400` можно запросить уменьшенный вариант, по умолчанию ширина составляет 2200 пикселей.
+
+При запуске с `REGISTER_GLOBAL=1` или `TEST_GUILD_ID` бот заменяет список команд в выбранной области регистрации, удаляя из неё старые команды погоды. Сохранённые города остаются в базе.
 
 ## Запуск
 Бот берёт настройки из переменных окружения:

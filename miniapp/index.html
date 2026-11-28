@@ -12,7 +12,8 @@
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=3">
-  <link rel="stylesheet" href="static/ai-chat.css?v=2">
+  <link rel="stylesheet" href="static/ai-chat.css?v=3">
+  <link rel="stylesheet" href="static/weather.css?v=1">
 </head>
 <body>
   <div class="splash" id="splash">
@@ -35,6 +36,10 @@
       <button class="activity-ai-link" id="activity-ai-link" type="button" data-game="ai" aria-controls="ai-chat" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 3zM9 10h6"/></svg>
         Чат с ИИ
+      </button>
+      <button class="activity-ai-link" id="activity-weather-link" type="button" data-game="weather" aria-controls="weather" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a4 4 0 1 1 .5-8 6 6 0 0 1 11 1A3.5 3.5 0 0 1 18 17zM12 2v2m7 1-1 1M4 4l2 2"/></svg>
+        Погода
       </button>
       <section class="ai-sidebar-chats" aria-labelledby="ai-history-title">
         <button class="ai-new-chat" id="ai-new-chat" type="button">
@@ -73,6 +78,73 @@
     </aside>
 
     <div class="activity-content" id="activity-content">
+      <main class="weather-view" id="weather" aria-labelledby="weather-title" lang="ru" hidden>
+        <div class="scene" aria-hidden="true"><img alt=""><img alt=""></div>
+        <div class="veil" aria-hidden="true"></div>
+        <div class="weather-main">
+          <header class="top">
+            <div class="heading">
+              <button class="ai-icon-button weather-menu-toggle" id="weather-menu-toggle" type="button" aria-label="Открыть меню" aria-controls="activity-sidebar" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
+              </button>
+              <span class="heading-icon" data-icon="cloud"></span>
+              <h1 id="weather-title" tabindex="-1">Погода</h1>
+            </div>
+            <div class="tools">
+              <div class="search-wrap">
+                <form id="weather-search-form" class="search glass" role="search">
+                  <span data-icon="search"></span>
+                  <input id="weather-search" type="search" placeholder="Найти город" aria-label="Поиск города" maxlength="120" autocomplete="off" aria-controls="weather-suggestions" aria-expanded="false">
+                  <button type="submit" aria-label="Найти" data-icon="arrow"></button>
+                </form>
+                <div id="weather-suggestions" class="suggestions"></div>
+              </div>
+              <button class="control glass" id="weather-loc" type="button" title="Моё местоположение" aria-label="Моё местоположение">
+                <span data-icon="loc"></span><span class="loc-text">Моё местоположение</span>
+              </button>
+              <div class="units glass" role="group" aria-label="Единицы температуры">
+                <button id="weather-c" type="button" class="selected" aria-pressed="true">°C</button>
+                <button id="weather-f" type="button" aria-pressed="false">°F</button>
+              </div>
+            </div>
+          </header>
+          <div class="notice glass" id="weather-notice" hidden>
+            <span id="weather-notice-text" role="status"></span>
+            <button id="weather-retry" type="button">Повторить</button>
+          </div>
+          <div class="weather-grid" id="weather-panels" hidden>
+            <article class="current glass" aria-label="Текущая погода">
+              <div class="eyebrow"><span class="dot"></span>Текущая погода</div>
+              <div class="cityline"><span data-icon="pin"></span><h2 id="weather-city"></h2></div>
+              <p class="localtime" id="weather-localtime"></p>
+              <div class="reading">
+                <div class="temp" id="weather-temp"></div>
+                <div class="weather-large" id="weather-large-icon"></div>
+              </div>
+              <div class="condition" id="weather-condition"></div>
+              <div class="current-meta"><span id="weather-feels"></span><span id="weather-maxmin"></span></div>
+            </article>
+            <article class="panel glass hourly">
+              <div class="panel-title"><h3><span data-icon="clock"></span>Почасовой прогноз</h3><small>24 часа</small></div>
+              <div class="hour-strip" data-ai-no-swipe id="weather-hours" role="region" tabindex="0" aria-label="Прогноз по часам, прокрутите для просмотра"></div>
+              <svg class="chart" id="weather-chart" viewBox="0 0 500 104" role="img" aria-label="График температуры на ближайшие 12 часов"></svg>
+              <div class="summary-line" id="weather-summary"></div>
+            </article>
+            <article class="panel glass weekly">
+              <div class="panel-title"><h3><span data-icon="calendar"></span>Прогноз на неделю</h3><small>7 дней</small></div>
+              <div id="weather-week"></div>
+            </article>
+            <article class="panel glass metrics">
+              <div class="panel-title"><h3><span data-icon="sliders"></span>Подробнее о погоде</h3><small>Сейчас</small></div>
+              <div class="metrics-grid" id="weather-metrics"></div>
+            </article>
+          </div>
+          <footer class="foot">
+            <span>Источник прогноза · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
+            <span class="scene-credit" id="weather-credit"></span>
+          </footer>
+        </div>
+      </main>
       <main class="ai-chat" id="ai-chat" aria-labelledby="ai-title" data-mode="welcome" lang="ru" hidden>
         <header class="ai-topbar">
           <button class="ai-icon-button ai-menu-toggle" id="ai-menu-toggle" type="button" aria-label="Открыть меню" aria-controls="activity-sidebar" aria-expanded="false">
@@ -651,7 +723,8 @@
   <script src="static/cases-contract.js?v=2"></script>
   <script src="static/cases-leaderboard.js?v=4"></script>
   <script src="static/cases.js?v=25"></script>
-  <script src="static/ai-chat.js?v=2"></script>
-  <script src="static/app.js?v=15"></script>
+  <script src="static/ai-chat.js?v=3"></script>
+  <script src="static/weather.js?v=1"></script>
+  <script src="static/app.js?v=16"></script>
 </body>
 </html>

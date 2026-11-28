@@ -476,12 +476,13 @@ body[data-game="ai"] .ai-profile {
     overflow: hidden;
   }
 
-  body[data-game="ai"] .activity-sidebar {
+  body:is([data-game="ai"], [data-game="weather"]) .activity-sidebar {
     position: absolute;
     z-index: 3;
     inset: 0 auto 0 0;
     display: flex;
     width: min(320px, 88vw);
+    height: 100%;
     padding: calc(12px + env(safe-area-inset-top, 0px)) 12px
       calc(12px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px)))
       calc(12px + env(safe-area-inset-left, 0px));
@@ -492,20 +493,22 @@ body[data-game="ai"] .ai-profile {
     transform: translateX(-100%);
   }
 
-  body[data-game="ai"] .activity-shell[data-ai-menu="open"] .activity-sidebar {
+  body:is([data-game="ai"], [data-game="weather"]) .activity-shell[data-ai-menu="open"] .activity-sidebar {
     visibility: visible;
     transform: translateX(0);
     box-shadow: 18px 0 42px #0008;
   }
 
   body[data-game="ai"] .game-switch { max-height: min(44%, 350px); }
+  body[data-game="weather"] .game-switch { display: grid; }
 
   .activity-sidebar .ai-menu-close {
     position: absolute;
     inset: calc(6px + env(safe-area-inset-top, 0px)) 8px auto auto;
   }
 
-  body[data-game="ai"] .ai-menu-close, .ai-chat .ai-menu-toggle { display: inline-grid; }
+  body:is([data-game="ai"], [data-game="weather"]) .ai-menu-close,
+  .ai-chat .ai-menu-toggle { display: inline-grid; }
 
   .ai-backdrop { position: absolute; z-index: 2; inset: 0; background: #0009; }
   .ai-chat {

@@ -225,6 +225,7 @@ impl Database {
              );
              CREATE TABLE IF NOT EXISTS log_channel (guild_id INTEGER PRIMARY KEY, channel_id INTEGER);
              CREATE TABLE IF NOT EXISTS patchnotes_channel (guild_id INTEGER PRIMARY KEY, channel_id INTEGER, last_note TEXT);
+             -- Сохраняем города, записанные старыми версиями бота.
              CREATE TABLE IF NOT EXISTS weather_cities (
                  guild_id INTEGER, name TEXT, latitude REAL, longitude REAL,
                  PRIMARY KEY (guild_id, name)
@@ -1096,31 +1097,6 @@ impl Database {
         Ok(())
     }
 
-    // ---------- Погода ----------
-
-    /// Города сервера в том порядке, в каком их добавляли: (название, широта, долгота).
-    pub fn weather_cities(&self, guild: u64) -> rusqlite::Result<Vec<(String, f64, f64)>> {
-        let connection = self.lock();
-        let mut statement =
-            connection.prepare("SELECT name, latitude, longitude FROM weather_cities WHERE guild_id = ?1 ORDER BY rowid")?;
-        let rows = statement.query_map(params![guild as i64], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?.collect();
-        rows
-    }
-
-    /// Перезаписывает список городов сервера.
-    pub fn save_weather_cities(&self, guild: u64, cities: &[(String, f64, f64)]) -> rusqlite::Result<()> {
-        let mut connection = self.lock();
-        let transaction = connection.transaction()?;
-        transaction.execute("DELETE FROM weather_cities WHERE guild_id = ?1", params![guild as i64])?;
-        for (name, latitude, longitude) in cities {
-            transaction.execute(
-                "INSERT INTO weather_cities (guild_id, name, latitude, longitude) VALUES (?1, ?2, ?3, ?4)",
-                params![guild as i64, name, latitude, longitude],
-            )?;
-        }
-        transaction.commit()
-    }
-
     // ---------- Варны ----------
 
     /// Записывает варн. Возвращает, сколько всего варнов у человека.
@@ -1498,6 +1474,25 @@ mod tests {
     }
 
     #[test]
+    fn reopening_preserves_legacy_weather_cities() {
+        let file = TestDatabaseFile::new();
+        let db = Database::open(&file.0).unwrap();
+        db.lock().execute(
+            "INSERT INTO weather_cities (guild_id, name, latitude, longitude) VALUES (?1, ?2, ?3, ?4)",
+            params![7, "Берлин", 52.5, 13.4],
+        ).unwrap();
+        drop(db);
+
+        let reopened = Database::open(&file.0).unwrap();
+        let city: (String, f64, f64) = reopened.lock().query_row(
+            "SELECT name, latitude, longitude FROM weather_cities WHERE guild_id = ?1",
+            [7],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        ).unwrap();
+        assert_eq!(city, ("Берлин".into(), 52.5, 13.4));
+    }
+
+    #[test]
     fn opening_an_old_database_preserves_pets_and_wallets() {
         let file = TestDatabaseFile::new();
         let db = Database::open(&file.0).unwrap();
@@ -1718,7 +1713,7 @@ mod tests {
     }
 
     #[test]
-    fn channels_notes_cities_warns() {
+    fn channels_notes_warns() {
         let db = Database::in_memory().unwrap();
         db.set_games_channel(7, Some(55)).unwrap();
         db.set_games_channel(7, Some(66)).unwrap();
@@ -1736,11 +1731,6 @@ mod tests {
         assert_eq!(channels, [(7, 55, Some("v10".to_string())), (8, 56, None)]);
         db.set_patchnotes_channel(8, None).unwrap();
         assert_eq!(db.patchnotes_channels().unwrap().len(), 1);
-
-        assert!(db.weather_cities(7).unwrap().is_empty());
-        db.save_weather_cities(7, &[("📍 Берлин".into(), 52.5, 13.4), ("📍 Рим".into(), 41.9, 12.5)]).unwrap();
-        db.save_weather_cities(7, &[("📍 Рим".into(), 41.9, 12.5)]).unwrap();
-        assert_eq!(db.weather_cities(7).unwrap(), [("📍 Рим".to_string(), 41.9, 12.5)]);
 
         assert_eq!(db.add_warn(7, 1, 99, "спам", 100.0).unwrap(), 1);
         assert_eq!(db.add_warn(7, 1, 99, "флуд", 200.0).unwrap(), 2);

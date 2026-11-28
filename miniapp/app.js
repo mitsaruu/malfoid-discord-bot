@@ -39,6 +39,7 @@ let typed = "";       // что игрок сейчас набирает
 let busy = false;     // ждём ответа сервера
 let activeGame = null;
 let aiChat = null;
+let weatherView = null;
 let rocket = null;
 let casesView = null;
 const casesRoot = document.getElementById("cases");
@@ -52,8 +53,11 @@ const casinoViews = new Map();
 const gameSwitch = document.getElementById("game-switch");
 const gameLobby = document.getElementById("game-lobby");
 const aiLink = document.getElementById("activity-ai-link");
+const weatherLink = document.getElementById("activity-weather-link");
+const weatherRoot = document.getElementById("weather");
 const navLinks = [...gameSwitch.querySelectorAll("button[data-game]")];
 if (aiLink) navLinks.push(aiLink);
+if (weatherLink) navLinks.push(weatherLink);
 const gameLinks = [...navLinks, ...gameLobby.querySelectorAll("button[data-game]")];
 const wordsRetry = document.getElementById("words-retry");
 
@@ -87,6 +91,7 @@ window.addEventListener("message", (event) => {
     pending.clear();
     session = null;
     aiChat?.disconnect(reason);
+    weatherView?.hide();
     window.GameAudio?.stopGame();
     window.GameAudio?.setLobby(false);
     if (activeGame === "rocket" && rocket) rocket.disconnect(reason);
@@ -523,6 +528,10 @@ function openGame(game) {
   if (game === activeGame) return;
   window.GameAudio?.stopGame();
   if (activeGame === "ai") aiChat?.hide();
+  if (activeGame === "weather") {
+    aiChat?.setWeatherActive?.(false);
+    weatherView?.hide();
+  }
   if (activeGame === "rocket") rocket?.hide();
   if (activeGame === "cases") casesView?.hide();
   casinoViews.get(activeGame)?.hide();
@@ -532,6 +541,7 @@ function openGame(game) {
   const words = game === "words";
   const aiRoot = document.getElementById("ai-chat");
   if (aiRoot) aiRoot.hidden = game !== "ai";
+  if (weatherRoot) weatherRoot.hidden = game !== "weather";
   gameLobby.hidden = game !== "lobby";
   document.getElementById("app").hidden = !words;
   playersEl.hidden = !words;
@@ -549,6 +559,11 @@ function openGame(game) {
     document.title = "Чат с ИИ · Malfoid";
     document.documentElement.lang = "ru";
     aiChat?.show();
+  } else if (game === "weather") {
+    document.title = "Погода · Malfoid";
+    document.documentElement.lang = "ru";
+    aiChat?.setWeatherActive?.(true);
+    weatherView?.show();
   } else if (game === "lobby") {
     document.title = "Игры Malfoid";
     document.documentElement.lang = "ru";
@@ -596,7 +611,10 @@ function openGame(game) {
 
 for (const button of gameLinks) {
   button.addEventListener("click", () => {
-    if (activeGame === button.dataset.game) return;
+    if (activeGame === button.dataset.game) {
+      aiChat?.closeMenu?.();
+      return;
+    }
     openGame(button.dataset.game);
     const navButton = navLinks.find(link => link.dataset.game === activeGame);
     if (navButton && gameSwitch.contains(navButton) && gameSwitch.scrollWidth > gameSwitch.clientWidth) {
@@ -651,6 +669,15 @@ async function start() {
         profile: activityProfile,
       });
       if (aiLink) aiLink.hidden = false;
+    }
+    if (typeof Weather !== "undefined" && weatherRoot) {
+      weatherView = Weather.mount({
+        root: weatherRoot,
+        request: (path, signal) => api(path, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }),
+        image: (path, signal) => loadActivityImage(path, AbortSignal.any([signal, AbortSignal.timeout(10000)])),
+        storageKey: `malfoid:weather:${login.user_id ?? "device"}`,
+      });
+      if (weatherLink) weatherLink.hidden = false;
     }
     if (typeof createCasesView === "function" && casesRoot) {
       casesView = createCasesView({

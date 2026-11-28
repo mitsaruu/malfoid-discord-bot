@@ -181,7 +181,7 @@ test('a guess crossing midnight carries its old date and clears stale input', as
 
 test('switching games hides the previous view and stops refreshing word data', async () => {
   const panels = Object.fromEntries(
-    ['app', 'cases', 'ai-chat', 'rocket', 'poker', 'blackjack', 'mines', 'slots', 'roulette', 'coinflip', 'durak']
+    ['app', 'cases', 'ai-chat', 'weather', 'rocket', 'poker', 'blackjack', 'mines', 'slots', 'roulette', 'coinflip', 'durak']
       .map(id => [id, { hidden: true }]),
   );
   const calls = [];
@@ -196,6 +196,8 @@ test('switching games hides the previous view and stops refreshing word data', a
     helpEl: {}, playersEl: {}, gameLobby: { hidden: false }, gameSwitch: { querySelectorAll: () => [] }, navLinks: [],
     rocket: { show() { calls.push('show rocket'); }, hide() { calls.push('hide rocket'); } },
     casesRoot: panels.cases,
+    weatherRoot: panels.weather,
+    weatherView: { show() { calls.push('show weather'); }, hide() { calls.push('hide weather'); } },
     casesView: { show() { calls.push('show cases'); }, hide() { calls.push('hide cases'); } },
     aiChat: { show() { calls.push('show ai'); }, hide() { calls.push('hide ai'); } },
     window: { CasinoGames: { roulette: mount('roulette'), coinflip: mount('coinflip') } },
@@ -229,4 +231,10 @@ test('switching games hides the previous view and stops refreshing word data', a
   vm.runInContext('openGame("ai"); openGame("lobby")', context);
   assert.equal(panels['ai-chat'].hidden, true);
   assert.deepEqual(calls.slice(-2), ['show ai', 'hide ai']);
+  vm.runInContext('openGame("weather")', context);
+  assert.equal(panels.weather.hidden, false);
+  assert.equal(context.gameLobby.hidden, true);
+  vm.runInContext('openGame("lobby")', context);
+  assert.equal(panels.weather.hidden, true);
+  assert.deepEqual(calls.slice(-2), ['show weather', 'hide weather']);
 });
