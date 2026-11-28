@@ -63,7 +63,17 @@ const Libertify = (() => {
     };
   }
 
-  function mount({ root, request, audio: loadAudio, profile, storageKey }) {
+  function spotifyTrackId(value) {
+    try {
+      const url = new URL(value.trim());
+      if (url.origin !== "https://open.spotify.com" || url.username || url.password) return null;
+      return url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?track\/([a-zA-Z0-9]{22})\/?$/)?.[1] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function mount({ root, request, audio: loadAudio, openExternal, profile, storageKey }) {
     const find = name => root.querySelector("[data-lib-" + name + "]");
     const all = name => [...root.querySelectorAll("[data-lib-" + name + "]")];
     for (const item of all("icon")) item.innerHTML = icon(item.dataset.libIcon);
@@ -86,6 +96,9 @@ const Libertify = (() => {
     let catalogStatus = "";
     let catalogueLoaded = false;
     let catalogueRequest;
+    let spotifyIds = new Map();
+    let spotifyPreview;
+    let spotifySearch;
     let currentTrack;
     let state;
     let returnFocus;
@@ -130,7 +143,42 @@ const Libertify = (() => {
         element.classList.add("lib-atlas");
       }
       element.setAttribute("aria-hidden", "true");
+      if (item?.spotifyId) {
+        element.classList.add("lib-atlas");
+        const image = node("img", "lib-spotify-cover");
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.onerror = () => image.remove();
+        image.src = "api/libertify/spotify-cover/" + encodeURIComponent(item.spotifyId);
+        element.append(image);
+      }
       return element;
+    }
+
+    function withSpotify(item) {
+      const id = spotifyIds.get(item.id) || item.spotifyId;
+      return /^[a-z0-9]{22}$/i.test(id || "") ? { ...item, spotifyId: id } : item;
+    }
+
+    function spotifyLink(id) {
+      if (!/^[a-z0-9]{22}$/i.test(id || "")) return null;
+      const link = node("a", "lib-spotify-link");
+      link.href = "https://open.spotify.com/track/" + id;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = "Открыть трек в Spotify";
+      const logo = node("img");
+      logo.src = "static/libertify-spotify.svg";
+      logo.alt = link.title;
+      link.append(logo);
+      if (openExternal) link.addEventListener("click", event => {
+        event.preventDefault();
+        openExternal(link.href).catch(() => {
+          find("notice").textContent = "Discord не смог открыть ссылку Spotify.";
+        });
+      });
+      return link;
     }
 
     function iconButton(action, picture, label, primary = false) {
@@ -218,7 +266,9 @@ const Libertify = (() => {
 
     function buildPlayer(track) {
       const info = node("div", "lib-track-meta");
-      info.append(trackPreview(track), iconButton("favorite", "heart", "В любимое"), iconButton("mobile-toggle", "play", "Воспроизвести", true));
+      info.append(trackPreview(track));
+      if (track.spotifyId) info.append(spotifyLink(track.spotifyId));
+      info.append(iconButton("favorite", "heart", "В любимое"), iconButton("mobile-toggle", "play", "Воспроизвести", true));
       const center = node("div");
       center.append(transport(), progressControls());
       const more = node("div", "lib-player-extras");
@@ -244,6 +294,7 @@ const Libertify = (() => {
       const identity = node("div", "lib-now-meta");
       const labels = node("div");
       labels.append(node("h3", "", track.title), node("p", "", track.artist));
+      if (track.spotifyId) labels.append(spotifyLink(track.spotifyId));
       identity.append(labels, iconButton("favorite", "heart", "В любимое"));
       const openQueue = node("button", "lib-queue-button", "Очередь");
       openQueue.type = "button";
@@ -256,7 +307,8 @@ const Libertify = (() => {
 
     function shelf(element, items, type, emptyText) {
       if (!items.length) return element.replaceChildren(empty(emptyText));
-      element.replaceChildren(...items.map(item => {
+      element.replaceChildren(...items.map(entry => {
+        const item = withSpotify(entry);
         const button = node("button", "lib-art-card");
         button.type = "button";
         button.append(artwork(item), node("strong", "lib-name", item.title), node("span", "lib-byline", item.artist || item.description));
@@ -273,13 +325,19 @@ const Libertify = (() => {
         }
         button.setAttribute("aria-current", String(item.id === state.track?.id));
         button.onclick = () => player.playQueue([item], 0, "Недавно слушали");
+        if (item.spotifyId) {
+          const card = node("div", "lib-linked-card");
+          card.append(button, spotifyLink(item.spotifyId));
+          return card;
+        }
         return button;
       }));
     }
 
     function trackRows(element, items, emptyText, queueTitle) {
       if (!items.length) return element.replaceChildren(empty(emptyText));
-      element.replaceChildren(...items.map((track, index) => {
+      element.replaceChildren(...items.map((item, index) => {
+        const track = withSpotify(item);
         const row = node("div", "lib-row");
         const main = node("button", "lib-song");
         main.type = "button";
@@ -293,16 +351,116 @@ const Libertify = (() => {
         like.setAttribute("aria-pressed", String(pressed));
         like.setAttribute("aria-label", pressed ? "Убрать из любимого" : "В любимое");
         like.onclick = () => player.toggleFavorite(track);
-        row.append(main, like);
+        row.append(main);
+        if (track.spotifyId) row.append(spotifyLink(track.spotifyId));
+        row.append(like);
         return row;
       }));
     }
 
+    function spotifyCard(id, data, failed = false) {
+      const card = node("article", "lib-spotify-preview");
+      if (data?.hasCover) card.append(artwork({ id, spotifyId: id }));
+      const info = node("div");
+      info.append(node("strong", "", data?.title || (failed ? "Карточка временно недоступна" : "Загружаем карточку…")));
+      if (data?.artist) info.append(node("span", "lib-byline", data.artist));
+      info.append(spotifyLink(id));
+      card.append(info);
+      return card;
+    }
+
+    function previewCard(id) {
+      if (spotifyPreview?.id !== id) {
+        spotifyPreview?.controller.abort();
+        const controller = new AbortController();
+        const preview = { id, controller };
+        spotifyPreview = preview;
+        request("api/libertify/spotify/" + id, AbortSignal.any([
+          connection.signal, controller.signal, AbortSignal.timeout(8000),
+        ])).then(data => { preview.data = data; })
+          .catch(() => { preview.failed = true; })
+          .finally(() => {
+            if (!disconnected && !controller.signal.aborted && selection === "search" && spotifyTrackId(query) === id) {
+              renderResults();
+            }
+          });
+      }
+      const { data, failed } = spotifyPreview;
+      const card = spotifyCard(id, data, failed);
+      if (failed) {
+        const retry = node("button", "lib-queue-button", "Повторить");
+        retry.type = "button";
+        retry.onclick = () => {
+          spotifyPreview = undefined;
+          renderResults();
+        };
+        card.lastElementChild.append(retry);
+      }
+      return card;
+    }
+
+    function cancelSpotifySearch() {
+      if (!spotifySearch) return;
+      clearTimeout(spotifySearch.timer);
+      spotifySearch.controller.abort();
+      spotifySearch = undefined;
+    }
+
+    function spotifyResults(destination, term) {
+      if (spotifySearch?.term !== term) {
+        cancelSpotifySearch();
+        const controller = new AbortController();
+        const search = { term, controller };
+        spotifySearch = search;
+        search.timer = setTimeout(async () => {
+          try {
+            const data = await request("api/libertify/spotify/search?q=" + encodeURIComponent(term), AbortSignal.any([
+              connection.signal, controller.signal, AbortSignal.timeout(10000),
+            ]));
+            search.tracks = Array.isArray(data.tracks) ? data.tracks.filter(track => /^[a-z0-9]{22}$/i.test(track.id || "")) : [];
+          } catch {
+            search.failed = true;
+          }
+          if (!disconnected && !controller.signal.aborted && selection === "search") renderResults();
+        }, 350);
+      }
+      destination.append(node("h3", "", "Spotify"));
+      if (spotifySearch.failed) {
+        const retry = node("button", "lib-spotify-retry", "Повторить поиск Spotify");
+        retry.type = "button";
+        retry.onclick = () => { cancelSpotifySearch(); renderResults(); };
+        destination.append(empty("Поиск Spotify временно недоступен."), retry);
+      } else if (spotifySearch.tracks?.length) {
+        const results = node("div", "lib-spotify-results");
+        results.append(...spotifySearch.tracks.map(track => spotifyCard(track.id, track)));
+        destination.append(results);
+      } else {
+        destination.append(empty(spotifySearch.tracks ? "Spotify не нашёл треков." : "Ищем в Spotify…"));
+      }
+    }
+
     function renderResults() {
-      const result = catalogSearch(tracks, playlists, query);
       const destination = find("results");
+      const id = spotifyTrackId(query);
+      const term = query.trim();
+      const showSpotify = !id && [...term].length >= 2 && [...term].length <= 120 && !/^https?:\/\//i.test(term);
+      if (!showSpotify) cancelSpotifySearch();
+      if (!id && spotifyPreview) {
+        spotifyPreview.controller.abort();
+        spotifyPreview = undefined;
+      }
+      if (id) {
+        destination.replaceChildren(previewCard(id));
+        const matches = tracks.filter(track => track.spotifyId === id);
+        if (matches.length) {
+          const songs = node("div", "lib-results");
+          destination.append(node("h3", "", "В каталоге Libertify"), songs);
+          trackRows(songs, matches, "", "Поиск");
+        }
+        return;
+      }
+      const result = catalogSearch(tracks, playlists, query);
       if (!catalogueLoaded) return destination.replaceChildren(empty("Загружаем каталог…"));
-      if (!result.tracks.length && !result.playlists.length) return destination.replaceChildren(empty("Ничего не найдено."));
       const collection = node("div", "lib-shelf");
       collection.dataset.aiNoSwipe = "";
       const songs = node("div", "lib-results");
@@ -312,9 +470,11 @@ const Libertify = (() => {
         shelf(collection, result.playlists, "playlists", "");
       }
       if (result.tracks.length) {
-        destination.append(node("h3", "", "Треки"), songs);
+        destination.append(node("h3", "", "Треки Libertify"), songs);
         trackRows(songs, result.tracks, "", "Поиск");
       }
+      if (showSpotify) spotifyResults(destination, term);
+      else if (!result.tracks.length && !result.playlists.length) destination.append(empty("Ничего не найдено."));
     }
 
     function render() {
@@ -322,11 +482,12 @@ const Libertify = (() => {
       const problem = find("notice");
       if (problem) problem.textContent = state.loading ? "Загружаем аудио…" : state.needsGesture ? "Нажмите «Воспроизвести», чтобы продолжить." : state.error || "";
       status.textContent = catalogStatus;
-      const nextId = state.track?.id;
+      const track = state.track && withSpotify(state.track);
+      const nextId = track && track.id + "/" + (track.spotifyId || "");
       playerBox.hidden = !nextId;
       if (nextId && currentTrack !== nextId) {
-        buildPlayer(state.track);
-        buildNow(state.track);
+        buildPlayer(track);
+        buildNow(track);
       }
       currentTrack = nextId;
       updateButtons();
@@ -462,6 +623,7 @@ const Libertify = (() => {
         playlists = demoPlaylists;
         catalogStatus = "Демокаталог · оригинальные инструментальные фрагменты";
       }
+      spotifyIds = new Map(tracks.filter(track => track.spotifyId).map(track => [track.id, track.spotifyId]));
       featured = collection();
       if (featured && !playlists.length) playlists = [featured];
       find("feature").toggleAttribute("data-demo", featured?.id === "demo:waves");
@@ -498,13 +660,14 @@ const Libertify = (() => {
       },
       disconnect() {
         disconnected = true;
+        cancelSpotifySearch();
         connection.abort();
         player.destroy();
       },
     };
   }
 
-  return { mount, formatTime, catalogSearch };
+  return { mount, formatTime, catalogSearch, spotifyTrackId };
 })();
 
 if (typeof module !== "undefined") module.exports = Libertify;

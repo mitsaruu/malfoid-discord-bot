@@ -3,7 +3,7 @@
 
   const repeatModes = ['off', 'all', 'one'];
   const recentLimit = 50;
-  const trackFields = ['title', 'artist', 'album', 'cover', 'art', 'duration', 'demo', 'src'];
+  const trackFields = ['title', 'artist', 'album', 'cover', 'art', 'duration', 'demo', 'src', 'spotifyId'];
   const validId = id => (typeof id === 'string' && id.length > 0) || Number.isFinite(id);
   const sameId = (a, b) => String(a) === String(b);
   const nonnegative = value => Number.isFinite(value) ? Math.max(0, value) : 0;

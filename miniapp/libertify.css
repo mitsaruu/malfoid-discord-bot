@@ -160,6 +160,24 @@ body[data-game="libertify"] .activity-content { padding: 0; }
   background-size: cover; background-position: center;
 }
 .lib-cover.lib-atlas { background-image: url("libertify-art.webp"); background-size: 300% 200%; background-position: var(--lib-x) var(--lib-y); }
+.lib-spotify-cover { display: block; width: 100%; height: 100%; object-fit: contain; background: #132336; }
+.lib-spotify-link {
+  display: inline-flex; align-items: center; width: max-content; color: inherit; flex: none;
+  padding: 6px; border-radius: 6px;
+}
+.lib-spotify-link img { display: block; width: 70px; height: auto; }
+.lib-spotify-link:is(:hover, :focus-visible) { outline: 1px solid var(--lib-mint); }
+.lib-linked-card { min-width: 0; scroll-snap-align: start; }
+.lib-linked-card > .lib-art-card { width: 100%; }
+.lib-spotify-preview {
+  display: flex; align-items: center; gap: 14px; padding: 12px;
+  border: 1px solid var(--lib-line); border-radius: 12px; background: #182b3b; margin-bottom: 10px;
+}
+.lib-spotify-preview .lib-cover { width: clamp(52px, 14vw, 90px); }
+.lib-spotify-preview strong { display: block; overflow-wrap: anywhere; }
+.lib-spotify-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 253px), 1fr)); gap: 10px; }
+.lib-spotify-results .lib-spotify-preview { margin-bottom: 0; }
+.lib-spotify-retry { justify-self: start; border: 1px solid var(--lib-line); border-radius: 8px; background: #a8dfff10; padding: 7px 12px; }
 .lib-art-card .lib-cover { width: 100%; }
 .lib-name, .lib-byline { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; min-width: 0; }
 .lib-art-card > :is(.lib-name,.lib-byline) { width: 100%; }
@@ -221,7 +239,7 @@ body[data-game="libertify"] .activity-content { padding: 0; }
 .lib-now .lib-icon.is-primary { width: 64px; height: 64px; }
 .lib-now .lib-icon.is-primary svg { width: 30px; height: 30px; }
 .lib-now .lib-progress input { width: 100%; }
-.lib-now .lib-queue-button { gap: 8px; display: inline-flex; align-items: center; border: 1px solid var(--lib-line); border-radius: 10px; background: #a8dfff10; padding: 9px 12px; }
+:is(.lib-now, .lib-spotify-preview) .lib-queue-button { gap: 8px; display: inline-flex; align-items: center; border: 1px solid var(--lib-line); border-radius: 10px; background: #a8dfff10; padding: 9px 12px; }
 .lib-queue {
   position: absolute; z-index: 6; inset: auto 15px calc(var(--lib-dock) + 12px) auto; width: min(420px, calc(100% - 30px)); max-height: min(51dvh, 460px); overflow: auto;
   padding: 14px;

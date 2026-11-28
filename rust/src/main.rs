@@ -46,7 +46,6 @@ mod roulette;
 mod shop;
 #[cfg(feature = "voice")]
 mod music;
-#[cfg(feature = "voice")]
 mod spotify;
 mod text;
 mod wagers;

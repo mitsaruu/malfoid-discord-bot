@@ -991,6 +991,42 @@ async fn libertify_catalog(State(app): State<App>, headers: HeaderMap) -> Reply 
     Ok(private_json(catalog.json()))
 }
 
+async fn libertify_spotify_preview(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
+    app.authorized(&headers, None, false).await?;
+    if !crate::spotify::valid_track_id(&id) {
+        return Err(json_error("Некорректная ссылка на трек Spotify.", StatusCode::BAD_REQUEST));
+    }
+    let preview = crate::spotify::track_preview(&id).await
+        .map_err(|_| json_error("Карточка Spotify сейчас недоступна.", StatusCode::BAD_GATEWAY))?;
+    let has_cover = preview.has_cover();
+    Ok(private_json(json!({ "title": preview.title, "artist": preview.artist, "hasCover": has_cover })))
+}
+
+async fn libertify_spotify_search(State(app): State<App>, headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Reply {
+    app.authorized(&headers, None, false).await?;
+    let term = query.get("q").map_or("", |q| q.trim());
+    if !(2..=120).contains(&term.chars().take(121).count()) {
+        return Err(json_error("Введите от 2 до 120 символов для поиска.", StatusCode::BAD_REQUEST));
+    }
+    let tracks = crate::spotify::search_tracks(term).await
+        .map_err(|_| json_error("Поиск Spotify сейчас недоступен.", StatusCode::BAD_GATEWAY))?;
+    Ok(private_json(json!({ "tracks": tracks })))
+}
+
+async fn libertify_spotify_cover(Path(id): Path<String>) -> Reply {
+    if !crate::spotify::valid_track_id(&id) {
+        return Err(StatusCode::NOT_FOUND.into_response());
+    }
+    let (mime, bytes) = crate::spotify::track_preview_image(&id).await
+        .map_err(|_| StatusCode::BAD_GATEWAY.into_response())?
+        .ok_or_else(|| StatusCode::NOT_FOUND.into_response())?;
+    Ok(([
+        (header::CONTENT_TYPE, mime),
+        (header::CACHE_CONTROL, "public, max-age=3600"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ], bytes).into_response())
+}
+
 async fn libertify_track_audio(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
     let catalog = load_libertify_catalog(&app, session).await?;
@@ -1019,6 +1055,9 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/ai/send", post(ai_send).layer(DefaultBodyLimit::max(6 * 1024 * 1024)))
         .route("/api/ai/image/{turn}", get(ai_image))
         .route("/api/libertify/catalog", get(libertify_catalog))
+        .route("/api/libertify/spotify/{id}", get(libertify_spotify_preview))
+        .route("/api/libertify/spotify/search", get(libertify_spotify_search))
+        .route("/api/libertify/spotify-cover/{id}", get(libertify_spotify_cover))
         .route("/api/libertify/audio/{id}", get(libertify_track_audio))
         .route("/api/weather/search", get(weather_search))
         .route("/api/weather/forecast", get(weather_forecast))

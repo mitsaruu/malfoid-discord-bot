@@ -119,11 +119,14 @@ test('a static source loads and plays in the same gesture, with one audio across
 
 test('recents reflect playing events and put each track at the front once', async () => {
   const { audio, player } = fixture();
-  await player.playQueue([a, b]);
+  const spotifyId = '4cOdK2wGLETKBW3PvgPWqT';
+  await player.playQueue([{ ...a, spotifyId }, b]);
   assert.deepEqual(player.getSnapshot().recent, []);
   audio.playing();
   audio.playing();
   assert.deepEqual(player.getSnapshot().recent.map(track => track.id), ['a']);
+  assert.equal(player.getSnapshot().recent[0].spotifyId, spotifyId);
+  assert.equal(audio.src, '/a.mp3');
   await player.next();
   audio.playing();
   await player.previous();

@@ -698,6 +698,7 @@ async function start() {
       libertifyView = Libertify.mount({
         root: libertifyRoot,
         request: (path, signal) => api(path, undefined, { signal }),
+        openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
         audio: async (path, signal) => {
           const response = await fetch(path, { headers: { Authorization: `Bearer ${session}` }, signal });
           if (!response.ok) throw new Error("Источник не вернул аудио (" + response.status + ").");

@@ -76,6 +76,7 @@ struct Track {
     album: Option<String>,
     duration: Option<f64>,
     cover: Option<String>,
+    spotify_id: Option<String>,
 }
 
 fn first_text<'a>(values: impl IntoIterator<Item = Option<&'a str>>) -> Option<&'a str> {
@@ -133,6 +134,9 @@ impl Track {
             .find(|seconds| *seconds > 0.0)
         });
         self.cover = self.cover.take().or_else(|| cover_url(details));
+        if self.spotify_id.is_none() {
+            self.spotify_id = details["original"].as_str().and_then(crate::spotify::exact_track_id);
+        }
     }
 
     fn json(&self, id: &str) -> Value {
@@ -147,6 +151,9 @@ impl Track {
         }
         if let Some(cover) = &self.cover {
             track["cover"] = json!(cover);
+        }
+        if let Some(id) = &self.spotify_id {
+            track["spotifyId"] = json!(id);
         }
         track
     }
@@ -256,6 +263,7 @@ impl Catalog {
                 album: None,
                 duration: None,
                 cover: None,
+                spotify_id: None,
             }
         });
         track.merge(row.title.as_deref(), &details);
@@ -408,6 +416,7 @@ async fn read_bounded(reader: impl AsyncRead + Unpin, limit: u64) -> std::io::Re
 
 pub(super) fn ui_asset_type(name: &str) -> Option<&'static str> {
     match name {
+        "libertify-spotify.svg" => Some("image/svg+xml"),
         "libertify.js" | "libertify-player.js" => Some("text/javascript; charset=utf-8"),
         "libertify.css" => Some("text/css; charset=utf-8"),
         "libertify-art.webp" | "libertify-hero.webp" => Some("image/webp"),
@@ -491,6 +500,22 @@ mod tests {
     use axum::http::{header, StatusCode};
     use rusqlite::params;
     use serde_json::{json, Value};
+
+    #[test]
+    fn spotify_origin_is_kept_separate_from_the_playback_source() {
+        let mut catalog = Catalog::default();
+        let id = catalog.add(StoredTrack {
+            url: "https://youtu.be/AbCdEf123_0".into(),
+            title: Some("Playable upload".into()),
+            details: Some(json!({
+                "original": "https://open.spotify.com/intl-ru/track/4cOdK2wGLETKBW3PvgPWqT?si=x",
+                "spotify_query": "Rick Astley - Never Gonna Give You Up"
+            }).to_string()),
+        }).unwrap();
+        assert_eq!(catalog.json()["tracks"][0]["spotifyId"], "4cOdK2wGLETKBW3PvgPWqT");
+        assert_eq!(catalog.json()["tracks"][0]["title"], "Playable upload");
+        assert_eq!(catalog.source(&id).unwrap().url(), "https://www.youtube.com/watch?v=AbCdEf123_0");
+    }
 
     #[test]
     fn catalog_scopes_tracks_and_deduplicates_provider_aliases() {
