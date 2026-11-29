@@ -206,10 +206,10 @@ pub async fn server_settings(
             |r| r.get::<_, i64>(0).map(|id| id as u64),
         )
         .ok();
-    let mut text=format!("Игры: {}\nМузыка: {}\nЛоги: {}\nПатчноуты: {}\nУтро/вечер: {}\n\nИИ: {}\nМини-приложение: {}\nАнти-спам: {}",
+    let mut text=format!("Игры: {}\nМузыка: {}\nЛоги: {}\nПатчноуты: {}\nУтро/вечер: {}\n\nИИ в Discord: {}\nGemini: {}\nМини-приложение: {}\nАнти-спам: {}",
         channel(data.db.games_channel(guild.get())?),channel(crate::music_channels::channel(&data.db,guild.get())?),channel(data.db.log_channel(guild.get())?),channel(patch),
         daily.unwrap_or_else(|| "выключены".into()),
-        data.ai.ready(),data.miniapp_ready(),if data.chat.settings.antispam { "включён" } else { "выключен" });
+        data.ai.discord_ready(),data.ai.ready(),data.miniapp_ready(),if data.chat.settings.antispam { "включён" } else { "выключен" });
     #[cfg(feature = "voice")]
     {
         text.push_str(&format!(

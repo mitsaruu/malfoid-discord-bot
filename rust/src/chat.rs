@@ -502,7 +502,7 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
 /// Не больше bot_reply_limit раз подряд в канале — иначе два бота с ИИ переписывались бы бесконечно.
 async fn bot_message(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId, message: &serenity::Message) {
     let bot = ctx.cache.current_user().id;
-    if !(data.chat.settings.reply_to_bots && data.ai.ready() && is_addressed_to_bot(bot, message)) {
+    if !(data.chat.settings.reply_to_bots && data.ai.discord_ready() && is_addressed_to_bot(bot, message)) {
         return;
     }
     {
@@ -534,7 +534,7 @@ pub async fn on_message(ctx: &serenity::Context, data: &Data, message: &serenity
     if check_spam(ctx, data, guild, message).await {
         return; // спам — сообщения удалены, человеку выдан варн
     }
-    if data.ai.ready() && is_addressed_to_bot(bot, message) {
+    if data.ai.discord_ready() && is_addressed_to_bot(bot, message) {
         ai_reply(ctx, data, guild, message).await;
     } else {
         auto_reply(ctx, data, guild, message).await;
@@ -584,7 +584,7 @@ pub fn start_chatter_loop(ctx: serenity::Context, data: Shared) {
         timer.tick().await; // первый «тик» срабатывает сразу — пропускаем его
         loop {
             timer.tick().await;
-            if !data.ai.ready() || data.chat.settings.chatter_chance <= 0 {
+            if !data.ai.discord_ready() || data.chat.settings.chatter_chance <= 0 {
                 continue;
             }
             let now = db::now();

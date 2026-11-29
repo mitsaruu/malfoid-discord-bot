@@ -1,4 +1,4 @@
-//! Ядро ИИ: запросы к Gemini, характер и правила, лимиты и память разговора.
+//! Ядро ИИ: генерация ответов, характер, лимиты и память разговоров.
 //! Команды (/summary, /quiz…) — в ai_commands.rs.
 
 use crate::moderation::Requester;
@@ -171,6 +171,7 @@ impl AiSettings {
 pub struct AiState {
     pub settings: AiSettings,
     pub key: Option<String>, // ключ Gemini; None — ИИ не настроен
+    discord_key: Option<String>,
     /// Сколько раз кто спрашивал: участник → (дата, вопросов за эту дату, время последнего вопроса). После перезапуска — с нуля.
     usage: Mutex<HashMap<u64, (String, i64, f64)>>,
     recent_requests: Mutex<VecDeque<Instant>>,
@@ -189,6 +190,7 @@ impl AiState {
         Self {
             settings: AiSettings::load(settings),
             key: key.filter(|key| !key.is_empty()),
+            discord_key: None,
             usage: Default::default(),
             recent_requests: Default::default(),
             last_quota_error: Default::default(),
@@ -204,6 +206,15 @@ impl AiState {
 
     pub fn ready(&self) -> bool {
         self.key.is_some()
+    }
+
+    pub(crate) fn with_discord_key(mut self, key: Option<String>) -> Self {
+        self.discord_key = key.map(|key| key.trim().to_owned()).filter(|key| !key.is_empty());
+        self
+    }
+
+    pub(crate) fn discord_ready(&self) -> bool {
+        self.discord_key.is_some()
     }
 
     /// Личный счётчик человека на сегодня: (сколько вопросов задал, время последнего).
@@ -340,9 +351,9 @@ impl std::fmt::Display for AiError {
         match self {
             AiError::HydrogenLimit => formatter.write_str(error_text(self)),
             AiError::Busy => write!(formatter, "очередь запросов ИИ заполнена"),
-            AiError::Quota => write!(formatter, "лимит запросов к Gemini исчерпан (429)"),
-            AiError::Overloaded => write!(formatter, "Gemini перегружен (5xx)"),
-            AiError::Network(details) => write!(formatter, "Сетевая ошибка Gemini: {details}"),
+            AiError::Quota => write!(formatter, "лимит запросов к ИИ исчерпан (429)"),
+            AiError::Overloaded => write!(formatter, "провайдер ИИ перегружен (5xx)"),
+            AiError::Network(details) => write!(formatter, "Сетевая ошибка ИИ: {details}"),
             AiError::Other(details) => write!(formatter, "{details}"),
         }
     }
@@ -355,9 +366,9 @@ pub fn error_text(error: &AiError) -> &'static str {
     match error {
         AiError::HydrogenLimit => "Лимит Hydrogen на сегодня закончился: 3 ответа в сутки. Сброс в 00:00 МСК.",
         AiError::Busy => "Сейчас слишком много запросов к ИИ. Попробуй чуть позже.",
-        AiError::Quota => "😵 Лимит бесплатных запросов к ИИ на сейчас исчерпан. Попробуй позже (подробнее — /ai_limits).",
-        AiError::Overloaded => "😵 ИИ у Google сейчас перегружен, попробуй через пару минут.",
-        AiError::Network(_) => "😵 Не удалось дождаться ответа ИИ: проблема соединения с Google. Попробуй позже.",
+        AiError::Quota => "😵 Лимит запросов к ИИ на сейчас исчерпан. Попробуй позже.",
+        AiError::Overloaded => "😵 ИИ сейчас перегружен, попробуй через пару минут.",
+        AiError::Network(_) => "😵 Проблема соединения с ИИ. Попробуй позже.",
         AiError::Other(_) => "😵 ИИ сейчас недоступен, попробуй чуть позже.",
     }
 }
@@ -479,16 +490,69 @@ pub async fn generate(data: &Data, system: &str, turns: &[Turn]) -> Result<Answe
     generate_selected(data, system, turns, RequestOptions::default()).await
 }
 
-const DISCORD_CHAT_OPTIONS: RequestOptions<'static> = RequestOptions {
-    model: ModelChoice::FlashLite,
-    thinking: Some(ThinkingLevel::Medium),
-    user: None,
-    delivery: None,
-    activity_owns_quota: false,
-};
+const DISCORD_MODEL: &str = "gpt-6-luna";
+const DISCORD_API: &str = "https://ai.starimg.ru/v1/chat/completions";
+static DISCORD_CLIENT: std::sync::LazyLock<Result<reqwest::Client, reqwest::Error>> =
+    std::sync::LazyLock::new(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(60))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+    });
+
+fn discord_request(system: &str, turns: &[Turn]) -> Value {
+    let mut messages = vec![json!({ "role": "system", "content": system })];
+    messages.extend(turns.iter().map(|turn| {
+        let role = if turn.role == "model" { "assistant" } else { "user" };
+        if turn.images.is_empty() {
+            return json!({ "role": role, "content": turn.text });
+        }
+        let mut content = vec![json!({ "type": "text", "text": turn.text })];
+        for (bytes, mime) in &turn.images {
+            let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+            content.push(json!({ "type": "image_url", "image_url": { "url": format!("data:{mime};base64,{data}") } }));
+        }
+        json!({ "role": role, "content": content })
+    }));
+    json!({
+        "model": DISCORD_MODEL, "reasoning_effort": "high", "max_completion_tokens": MAX_TOKENS,
+        "messages": messages,
+    })
+}
+
+fn discord_answer(response: &Value) -> Answer {
+    let choice = &response["choices"][0];
+    Answer {
+        text: choice["message"]["content"].as_str().unwrap_or_default().trim().to_owned(),
+        cut: choice["finish_reason"] == "length",
+    }
+}
 
 pub(crate) async fn generate_discord_chat(data: &Data, system: &str, turns: &[Turn]) -> Result<Answer, AiError> {
-    generate_selected(data, system, turns, DISCORD_CHAT_OPTIONS).await
+    let key = data.ai.discord_key.as_deref().ok_or_else(|| AiError::Other("нет ключа STARIMG_API_KEY".into()))?;
+    let _slot = data.ai.generation_slots.try_acquire().map_err(|_| AiError::Busy)?;
+    let client = DISCORD_CLIENT.as_ref().map_err(|_| AiError::Other("не удалось создать HTTP-клиент ИИ".into()))?;
+    let body = discord_request(system, turns).to_string();
+    for attempt in 0..=1 {
+        let response = client.post(DISCORD_API).bearer_auth(key)
+            .header("Content-Type", "application/json").body(body.clone())
+            .send().await.map_err(transport_error)?;
+        let status = response.status();
+        if status.is_server_error() && attempt == 0 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            continue;
+        }
+        if status.is_server_error() { return Err(AiError::Overloaded); }
+        if status.as_u16() == 429 { return Err(AiError::Quota); }
+        if !status.is_success() {
+            return Err(AiError::Other(format!("Шлюз Discord-ИИ ответил HTTP {status}")));
+        }
+        let text = response.text().await.map_err(transport_error)?;
+        let result = serde_json::from_str(&text)
+            .map_err(|_| AiError::Other("Шлюз Discord-ИИ вернул некорректный ответ".into()))?;
+        return Ok(discord_answer(&result));
+    }
+    Err(AiError::Overloaded)
 }
 
 const ACTIVITY_RULES: &str = "Отвечай на языке пользователя нейтральным и естественным тоном. \
@@ -1026,12 +1090,31 @@ mod tests {
     }
 
     #[test]
-    fn discord_pins_flash_lite_medium_without_fallback() {
-        let defaults = settings("[ai]\nmodel = gemini-4-hydrogen\nfallback_model = secondary\nthinking_level = high\n");
-        let selected = request_settings(&defaults, DISCORD_CHAT_OPTIONS);
-        assert_eq!(selected.model, FLASH_LITE_MODEL);
-        assert_eq!(selected.thinking_level.as_deref(), Some("medium"));
-        assert!(selected.fallback_model.is_none());
+    fn discord_request_pins_luna_high_and_encodes_history_and_images() {
+        let turns = [
+            Turn { role: "model".into(), text: "Предыдущий ответ".into(), images: Vec::new() },
+            Turn { role: "user".into(), text: "Что на картинке?".into(), images: vec![(vec![0, 1, 2], "image/png".into())] },
+        ];
+        let payload = discord_request("Характер Малфоид", &turns);
+        assert_eq!(payload["model"], "gpt-6-luna");
+        assert_eq!(payload["reasoning_effort"], "high");
+        assert_eq!(payload["messages"][0], json!({"role":"system","content":"Характер Малфоид"}));
+        assert_eq!(payload["messages"][1], json!({"role":"assistant","content":"Предыдущий ответ"}));
+        assert_eq!(payload["messages"][2]["content"][0]["text"], "Что на картинке?");
+        assert_eq!(payload["messages"][2]["content"][1]["image_url"]["url"], "data:image/png;base64,AAEC");
+        let answer = discord_answer(&json!({"choices":[{"message":{"content":"  ответ  ","reasoning_content":"мысли"},"finish_reason":"length"}]}));
+        assert_eq!(answer, Answer { text: "ответ".into(), cut: true });
+    }
+
+    #[test]
+    fn discord_key_is_independent_of_the_gemini_key() {
+        let settings = crate::config::Settings::default();
+        let gemini = AiState::new(&settings, Some("gemini".into())).with_discord_key(Some("  ".into()));
+        assert!(gemini.ready());
+        assert!(!gemini.discord_ready());
+        let discord = AiState::new(&settings, None).with_discord_key(Some("gateway".into()));
+        assert!(!discord.ready());
+        assert!(discord.discord_ready());
     }
 
     #[test]
@@ -1315,10 +1398,8 @@ mod tests {
         let system = system_prompt(&data);
         let main = call_gemini(&data, &models.0, &system, &[Turn::user("Тест: ответь одним словом «работает».")]).await;
         println!("основная модель {}: {main:?}", models.0);
-        // Потом полный путь чата Discord: память разговора, повторы, запасная модель
-        let answer = ask(&data, "Сколько будет 2+2? Ответь коротко.", "Тестер", 1, Vec::new(), Extras::default()).await;
-        println!("ask: {answer:?}");
-        assert!(matches!(&answer, Ok(text) if !text.is_empty()), "{answer:?}");
+        let answer = generate(&data, &system, &[Turn::user("Сколько будет 2+2? Ответь коротко.")]).await;
+        assert!(matches!(&answer, Ok(answer) if !answer.text.is_empty()), "{answer:?}");
         assert!(main.is_ok(), "основная модель не ответила: {main:?}");
     }
 

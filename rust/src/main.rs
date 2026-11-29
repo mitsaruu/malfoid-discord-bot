@@ -147,7 +147,8 @@ impl Data {
             shop: Default::default(),
             levels: levels::LevelSettings::load(settings),
             growth: fun::GrowthSettings::load(settings),
-            ai: ai::AiState::new(settings, std::env::var("GEMINI_API_KEY").ok()),
+            ai: ai::AiState::new(settings, std::env::var("GEMINI_API_KEY").ok())
+                .with_discord_key(std::env::var("STARIMG_API_KEY").ok()),
             quiz: ai_commands::QuizSettings::load(settings),
             chat: chat::ChatState::new(settings),
             warn_punishments: moderation::parse_warn_punishments(&settings.text("moderation", "warn_punishments", "3: 60, 5: 1440, 7: 10080")),

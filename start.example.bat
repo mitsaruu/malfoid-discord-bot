@@ -6,6 +6,8 @@ set DISCORD_TOKEN=сюда_токен_бота
 set SPOTIFY_CLIENT_ID=сюда_client_id
 set SPOTIFY_CLIENT_SECRET=сюда_client_secret
 set GEMINI_API_KEY=сюда_ключ_gemini
+rem Ключ шлюза ai.starimg.ru для ответов в Discord.
+rem set STARIMG_API_KEY=
 rem Для мини-приложения /words и /rocket: Developer Portal -> OAuth2 -> Client Secret
 set DISCORD_CLIENT_SECRET=сюда_client_secret_приложения
 cd /d "%~dp0"
