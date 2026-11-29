@@ -1030,9 +1030,18 @@ async fn libertify_spotify_cover(Path(id): Path<String>) -> Reply {
 async fn libertify_track_audio(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
     let catalog = load_libertify_catalog(&app, session).await?;
-    let source = catalog.source(&id).cloned()
-        .ok_or_else(|| json_error("Трек не найден.", StatusCode::NOT_FOUND))?;
+    let spotify_id = id.strip_prefix("sp-").filter(|id| crate::spotify::valid_track_id(id));
+    let source = catalog.source(&id).or_else(|| catalog.source_for_spotify(spotify_id?)).cloned();
     drop(catalog);
+    #[cfg(feature = "voice")]
+    let source = match (source, spotify_id) {
+        (None, Some(spotify_id)) => libertify::resolve_spotify(&app.data, spotify_id).await
+            .map_err(|_| json_error("Поиск источника аудио временно недоступен.", StatusCode::BAD_GATEWAY))?
+            .ok_or_else(|| json_error("Не удалось найти совпадающую версию трека для воспроизведения.", StatusCode::NOT_FOUND))?,
+        (source, _) => source.ok_or_else(|| json_error("Трек не найден.", StatusCode::NOT_FOUND))?,
+    };
+    #[cfg(not(feature = "voice"))]
+    let source = source.ok_or_else(|| json_error("Трек не найден.", StatusCode::NOT_FOUND))?;
     let audio = app.libertify_audio.get(&app.data.ytdlp, &source).await.map_err(|error| match error {
         libertify::AudioError::Busy => json_error("Загрузка аудио занята.", StatusCode::SERVICE_UNAVAILABLE),
         libertify::AudioError::Unavailable => json_error("Источник аудио недоступен.", StatusCode::BAD_GATEWAY),

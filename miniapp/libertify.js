@@ -365,6 +365,15 @@ const Libertify = (() => {
       info.append(node("strong", "", data?.title || (failed ? "Карточка временно недоступна" : "Загружаем карточку…")));
       if (data?.artist) info.append(node("span", "lib-byline", data.artist));
       info.append(spotifyLink(id));
+      if (data?.title) {
+        const play = iconButton("spotify-play", "play", "Слушать в Libertify");
+        play.onclick = () => {
+          const known = tracks.find(track => track.spotifyId === id);
+          void player.playQueue([known || { id: "sp-" + id, spotifyId: id, title: data.title, artist: data.artist }], 0, "Поиск Spotify");
+        };
+        card.append(info, play);
+        return card;
+      }
       card.append(info);
       return card;
     }

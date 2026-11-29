@@ -40,7 +40,7 @@ Hydrogen доступна каждому пользователю четыре �
 | Часть | Состояние |
 |---|---|
 | Основа: запуск, настройки, база | готово, проверено тестами |
-| Экономика: `/balance`, `/work`, `/daily`, `/give_money`, `/coinflip`, `/blackjack` | готово, проверено тестами; рулетка и слоты доступны через `/games` |
+| Экономика: `/work`, `/daily`, `/give_money`, `/blackjack` | баланс, орёл или решка, рулетка и слоты доступны через `/games` |
 | Питомцы: `/case`, `/cases`, `/pets`, `/pets_collect`, `/pet_feed`, `/pet_sell`, `/pet_battle`, `/pet_trade` | цена продажи задана по виду, накопленный доход начисляется отдельно; проверено тестами |
 | Магазин ролей: `/shop`, `/shop_buy`, `/shop_add`, `/shop_remove` | готово; база проверена тестами, выдача ролей — нет |
 | Музыка: `/play` (YouTube, SoundCloud, Spotify), очередь в базе, `/skip`, `/pause`, `/resume`, `/queue`, `/remove_all`, `/setvolume`, `/leave`, кнопки ⏯️⏭️🔁🔀, `/autoplay`, `/playlist_save`, `/playlist_play`, `/playlists`, `/playlist_delete`, `/lyrics`, `/top_chart_month` | готово; очередь, плейлисты, топ и разбор ссылок проверены тестами, поиск, звук и автоплей через настоящий yt-dlp и страница Spotify — тоже. **В голосовом канале Discord не проверялось** |

@@ -282,6 +282,39 @@ impl Catalog {
     pub(super) fn source(&self, id: &str) -> Option<&Source> {
         self.tracks.get(id).map(|track| &track.source)
     }
+
+    pub(super) fn source_for_spotify(&self, id: &str) -> Option<&Source> {
+        self.track_order.iter().map(|key| &self.tracks[key])
+            .find(|track| track.spotify_id.as_deref() == Some(id))
+            .map(|track| &track.source)
+    }
+}
+
+#[cfg(feature = "voice")]
+pub(super) async fn resolve_spotify(data: &crate::Data, id: &str) -> Result<Option<Source>, crate::Error> {
+    let (query, duration) = crate::spotify::playback_query(id).await?;
+    let candidates = crate::music_qol::candidates(data, &query, 5).await?;
+    Ok(match_playback_source(&query, duration, candidates))
+}
+
+#[cfg(feature = "voice")]
+fn match_playback_source(query: &str, duration: Option<f64>, mut candidates: Vec<Value>) -> Option<Source> {
+    const VERSIONS: &[&str] = &["live", "remix", "cover", "karaoke", "sped", "slowed", "ultra", "nightcore", "instrumental", "acoustic"];
+    let version_flags = |title: &str| {
+        let title = title.to_lowercase();
+        let tokens: HashSet<_> = title.split(|ch: char| !ch.is_alphanumeric()).collect();
+        VERSIONS.iter().filter(|variant| tokens.contains(**variant)).copied().collect::<Vec<_>>()
+    };
+    let wanted = version_flags(query);
+    candidates.retain(|item| {
+        item["webpage_url"].as_str().and_then(Source::parse).is_some()
+            && item["title"].as_str().is_some_and(|title| version_flags(title) == wanted)
+    });
+    let ranked = crate::music_qol::ranked(query, duration, candidates);
+    if !crate::music_qol::confident(query, duration, &ranked) {
+        return None;
+    }
+    Source::parse(ranked.first()?["webpage_url"].as_str()?)
 }
 
 struct StoredTrack {
@@ -515,6 +548,24 @@ mod tests {
         assert_eq!(catalog.json()["tracks"][0]["spotifyId"], "4cOdK2wGLETKBW3PvgPWqT");
         assert_eq!(catalog.json()["tracks"][0]["title"], "Playable upload");
         assert_eq!(catalog.source(&id).unwrap().url(), "https://www.youtube.com/watch?v=AbCdEf123_0");
+    }
+
+    #[cfg(feature = "voice")]
+    #[test]
+    fn spotify_playback_uses_an_exact_version_of_the_recording() {
+        let original = json!({
+            "title": "Txmy - Solace", "duration": 214,
+            "webpage_url": "https://youtu.be/AbCdEf123_0",
+        });
+        let slowed = json!({
+            "title": "Txmy - Solace (Slowed)", "duration": 220,
+            "webpage_url": "https://youtu.be/ZZZZZZZZZZZ",
+        });
+        assert!(match_playback_source("Txmy - Solace (Slowed)", Some(220.0), vec![original.clone()]).is_none());
+        assert_eq!(
+            match_playback_source("Txmy - Solace (Slowed)", Some(220.0), vec![original, slowed]).unwrap().id(),
+            "yt-ZZZZZZZZZZZ",
+        );
     }
 
     #[test]

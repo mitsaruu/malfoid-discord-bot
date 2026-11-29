@@ -62,6 +62,23 @@ pub(crate) async fn search_tracks(query: &str) -> Result<Vec<Value>, crate::Erro
     }).collect())
 }
 
+#[cfg(feature = "voice")]
+pub(crate) async fn playback_query(id: &str) -> Result<(String, Option<f64>), crate::Error> {
+    let _permit = SEARCH_REQUESTS.try_acquire().map_err(|_| "Spotify is busy")?;
+    let client = PREVIEW_CLIENT.as_ref().map_err(|error| error.to_string())?;
+    let token = search_token(client).await?;
+    let market = std::env::var("SPOTIFY_MARKET").unwrap_or_else(|_| "DE".into());
+    let response = client.get(format!("https://api.spotify.com/v1/tracks/{id}"))
+        .query(&[("market", market)]).bearer_auth(token).send().await?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        *SEARCH_TOKEN.lock().await = None;
+    }
+    let data: Value = serde_json::from_slice(&preview_body(response, 64 * 1024).await?)?;
+    let title = data["name"].as_str().ok_or("Spotify did not return a track title")?;
+    let artist = data["artists"][0]["name"].as_str().ok_or("Spotify did not return a track artist")?;
+    Ok((format!("{artist} - {title}"), data["duration_ms"].as_f64().map(|ms| ms / 1000.0)))
+}
+
 pub(crate) fn valid_track_id(id: &str) -> bool {
     id.len() == 22 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }

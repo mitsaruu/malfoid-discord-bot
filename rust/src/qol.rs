@@ -55,7 +55,6 @@ fn section(name: &str) -> usize {
         || matches!(
             name,
             "work"
-                | "balance"
                 | "daily"
                 | "give_money"
                 | "blackjack"

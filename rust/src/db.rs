@@ -403,15 +403,6 @@ impl Database {
         Ok(())
     }
 
-    /// Место в рейтинге богатства = сколько участников богаче, плюс один.
-    pub fn money_position(&self, guild: u64, balance: i64) -> rusqlite::Result<i64> {
-        self.lock().query_row(
-            "SELECT COUNT(*) FROM economy WHERE guild_id = ?1 AND balance > ?2",
-            params![guild as i64, balance],
-            |row| Ok(row.get::<_, i64>(0)? + 1),
-        )
-    }
-
     /// Ежедневный бонус: (день последнего бонуса, дней подряд) или None, если ещё не забирал.
     #[cfg(test)]
     pub fn daily_bonus(&self, guild: u64, user: u64) -> rusqlite::Result<Option<(String, i64)>> {
@@ -1481,8 +1472,6 @@ mod tests {
         assert_eq!(db.add_money(7, 1, "Alice", 500, 250).unwrap(), 750);
         assert_eq!(db.add_money(7, 1, "Алиса", 500, -50).unwrap(), 700);
         assert_eq!(db.wallet(7, 2, "Bob", 500).unwrap().0, 500);
-        assert_eq!(db.money_position(7, 500).unwrap(), 2); // Алиса богаче Боба
-        assert_eq!(db.money_position(7, 700).unwrap(), 1);
         db.record_work(7, 2, 300, 1234.5).unwrap();
         assert_eq!(db.wallet(7, 2, "Bob", 500).unwrap(), (800, 1234.5));
         // другой сервер — другой кошелёк

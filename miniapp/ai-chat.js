@@ -11,6 +11,7 @@ function createAiChat({ request, image, profile }) {
   const menuToggle = byId("ai-menu-toggle");
   const weatherToggle = byId("weather-menu-toggle");
   const libertifyToggle = byId("libertify-menu-toggle");
+  const gameToggle = byId("game-menu-toggle");
   const menuClose = byId("ai-menu-close");
   const backdrop = byId("ai-backdrop");
   const historyList = byId("ai-history-list");
@@ -415,15 +416,16 @@ function createAiChat({ request, image, profile }) {
 
   function setMenu(open, restoreFocus = true) {
     const wasOpen = menuOpen;
-    const drawerActive = visible || weatherActive || libertifyActive;
-    const toggle = libertifyActive ? libertifyToggle : weatherActive ? weatherToggle : menuToggle;
+    const drawerActive = visible || weatherActive || libertifyActive || Boolean(document.body.dataset?.game);
+    const toggle = libertifyActive ? libertifyToggle : weatherActive ? weatherToggle : visible ? menuToggle : gameToggle;
     menuOpen = open && drawerActive && mobile.matches;
     sidebar.inert = drawerActive && mobile.matches && !menuOpen;
     content.inert = menuOpen;
     menuToggle.setAttribute("aria-expanded", String(visible && menuOpen));
     weatherToggle?.setAttribute("aria-expanded", String(weatherActive && menuOpen));
     libertifyToggle?.setAttribute("aria-expanded", String(libertifyActive && menuOpen));
-    backdrop.hidden = !menuOpen;
+    gameToggle?.setAttribute("aria-expanded", String(toggle === gameToggle && menuOpen));
+    backdrop.hidden = !drawerActive || !mobile.matches;
     if (menuOpen) {
       shell.dataset.aiMenu = "open";
       sidebar.setAttribute("role", "dialog");
@@ -460,18 +462,30 @@ function createAiChat({ request, image, profile }) {
     if (!touch) return;
     const dx = touch.clientX - gesture.x;
     const dy = touch.clientY - gesture.y;
-    const forward = gesture.open ? -dx : dx;
+    const forward = dx * gesture.direction;
     if (finished) {
       if (forward >= 56 && forward >= Math.abs(dy) * 1.5) {
         if (event.cancelable) event.preventDefault();
         setMenu(!gesture.open);
       }
-      gesture = null;
+      resetGesture();
     } else if ((Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) || forward < -10) {
-      gesture = null;
-    } else if (forward > 10 && forward >= Math.abs(dy) * 1.5 && event.cancelable) {
-      event.preventDefault();
+      resetGesture();
+    } else if (forward > 10 && forward >= Math.abs(dy) * 1.5) {
+      if (event.cancelable) event.preventDefault();
+      const distance = Math.min(1, forward / (sidebar.clientWidth || 320));
+      const progress = gesture.open ? 1 - distance : distance;
+      shell.dataset.menuDragging = "";
+      shell.style.setProperty("--drawer-offset", `${(1 - progress) * 100}%`);
+      shell.style.setProperty("--drawer-opacity", String(progress));
     }
+  }
+
+  function resetGesture() {
+    gesture = null;
+    delete shell.dataset.menuDragging;
+    shell.style.removeProperty("--drawer-offset");
+    shell.style.removeProperty("--drawer-opacity");
   }
 
   function updateChoices() {
@@ -531,9 +545,11 @@ function createAiChat({ request, image, profile }) {
   menuToggle.addEventListener("click", () => setMenu(!menuOpen));
   weatherToggle?.addEventListener("click", () => setMenu(!menuOpen));
   libertifyToggle?.addEventListener("click", () => setMenu(!menuOpen));
+  gameToggle?.addEventListener("click", () => setMenu(!menuOpen));
   menuClose.addEventListener("click", () => setMenu(false));
   backdrop.addEventListener("click", () => setMenu(false));
   mobile.addEventListener("change", () => {
+    resetGesture();
     setMenu(false);
     updateViewport();
   });
@@ -553,15 +569,16 @@ function createAiChat({ request, image, profile }) {
     }
   });
   shell.addEventListener("touchstart", event => {
-    gesture = null;
-    if ((!visible && !weatherActive && !libertifyActive) || !mobile.matches || event.touches.length !== 1 || event.target.closest?.(ignoreSwipe)) return;
+    resetGesture();
+    if (!mobile.matches || event.touches.length !== 1 || event.target.closest?.(ignoreSwipe)) return;
     const touch = event.touches[0];
-    if (!menuOpen && touch.clientX > 24) return;
-    gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: menuOpen };
+    const left = touch.clientX <= 24;
+    if (!menuOpen && !left && touch.clientX < window.innerWidth - 24) return;
+    gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: menuOpen, direction: menuOpen || left ? 1 : -1 };
   }, { passive: true });
   shell.addEventListener("touchmove", event => finishGesture(event, false), { passive: false });
   shell.addEventListener("touchend", event => finishGesture(event, true), { passive: false });
-  shell.addEventListener("touchcancel", () => { gesture = null; });
+  shell.addEventListener("touchcancel", resetGesture);
   viewport?.addEventListener("resize", updateViewport);
   viewport?.addEventListener("scroll", updateViewport);
   document.addEventListener("visibilitychange", () => {
@@ -594,15 +611,16 @@ function createAiChat({ request, image, profile }) {
   return {
     setWeatherActive(active) {
       weatherActive = active;
-      gesture = null;
+      resetGesture();
       setMenu(false, false);
     },
     setLibertifyActive(active) {
       libertifyActive = active;
-      gesture = null;
+      resetGesture();
       setMenu(false, false);
     },
     closeMenu() {
+      resetGesture();
       setMenu(false);
     },
     show() {

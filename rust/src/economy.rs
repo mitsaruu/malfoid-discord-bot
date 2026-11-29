@@ -1,4 +1,4 @@
-//! Экономика: /balance, /work, /daily, /give_money. Тексты и правила — как в bot.py.
+//! Экономика: /work, /daily, /give_money. Тексты и правила — как в bot.py.
 
 use crate::db::Wallet;
 use crate::reply::{display_name, insufficient_money, say, user_name, whisper};
@@ -185,33 +185,6 @@ pub(crate) fn settle_bet_on(
     let net = (multiplier - 1) * bet; // ограниченные таблицей игры множители и MAX_BET
     let new_balance = db::change_balance(tx, wallet.guild, wallet.user, net)?;
     Ok(Ok((bet, new_balance)))
-}
-
-/// Посмотреть баланс монет
-#[poise::command(slash_command, guild_only)]
-pub async fn balance(
-    ctx: Context<'_>,
-    #[description = "Чей баланс посмотреть (если не выбрать — твой)"] member: Option<serenity::User>,
-) -> Result<(), Error> {
-    let (data, guild) = (ctx.data(), ctx.guild_id().unwrap().get());
-    let own = member.as_ref().is_none_or(|member| member.id == ctx.author().id);
-    let user = member.unwrap_or_else(|| ctx.author().clone());
-    if user.bot {
-        return whisper(ctx, "У ботов кошельков нет 🙂").await;
-    }
-    let (balance, last_work) = data.db.wallet(guild, user.id.get(), &user_name(&user), data.economy.start_balance)?;
-    let mut text = format!(
-        "💰 Баланс <@{}>: **{}** · место в рейтинге **#{}**",
-        user.id, money_text(balance), data.db.money_position(guild, balance)?);
-    if own {
-        let passed = db::now() - last_work;
-        if passed >= data.economy.work_cooldown as f64 {
-            text += "\n✅ Можно поработать: /work";
-        } else {
-            text += &format!("\n⏳ Следующая смена через {}", time_left_text(data.economy.work_cooldown as f64 - passed));
-        }
-    }
-    say(ctx, text).await
 }
 
 /// Поработать и заработать монеты

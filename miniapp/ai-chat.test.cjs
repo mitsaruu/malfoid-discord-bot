@@ -5,14 +5,15 @@ const test = require("node:test");
 const { runInNewContext } = require("node:vm");
 
 function fixture(request, {
-  image = async () => null, clock = { Date, setTimeout, clearTimeout }, legacyMarkup = false,
+  image = async () => null, clock = { Date, setTimeout, clearTimeout }, legacyMarkup = false, mobile = false,
 } = {}) {
   class Element extends EventTarget {
     hidden = false;
     value = "";
     dataset = {};
     children = [];
-    style = { setProperty() {}, removeProperty() {} };
+    styleValues = new Map();
+    style = { setProperty: (key, value) => this.styleValues.set(key, value), removeProperty: key => this.styleValues.delete(key) };
     setAttribute() {}
     removeAttribute() {}
     replaceChildren(...children) { this.children = children; }
@@ -33,7 +34,8 @@ function fixture(request, {
     visibilityState: "visible",
   });
   const window = Object.assign(new EventTarget(), {
-    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    innerWidth: 390,
+    matchMedia: () => Object.assign(new EventTarget(), { matches: mobile }),
   });
   const source = readFileSync(join(__dirname, "ai-chat.js"), "utf8");
   const createView = runInNewContext(source + "\ncreateAiChat", {
@@ -56,6 +58,40 @@ function change(node, value, type = "change") {
   node.value = value;
   node.dispatchEvent(new Event(type));
 }
+
+test("the mobile drawer follows a swipe from the right edge and snaps closed or open", () => {
+  const { view, get } = fixture(async () => ({}), { mobile: true });
+  view.setWeatherActive(true);
+  const shell = get("activity-shell");
+  const touch = (type, x, y) => {
+    const event = new Event(type, { cancelable: true });
+    const point = { clientX: x, clientY: y, identifier: 7 };
+    Object.assign(event, { touches: [point], changedTouches: [point] });
+    shell.dispatchEvent(event);
+    return event;
+  };
+
+  touch("touchstart", 389, 100);
+  assert.equal(touch("touchmove", 350, 101).defaultPrevented, true);
+  assert.equal(shell.styleValues.get("--drawer-offset"), "87.8125%");
+  touch("touchend", 350, 101);
+  assert.equal(shell.dataset.aiMenu, undefined);
+  assert.equal(shell.styleValues.has("--drawer-offset"), false);
+
+  touch("touchstart", 389, 100);
+  touch("touchmove", 320, 103);
+  touch("touchend", 320, 103);
+  assert.equal(shell.dataset.aiMenu, "open");
+
+  touch("touchstart", 270, 100);
+  touch("touchmove", 339, 101);
+  touch("touchend", 339, 101);
+  assert.equal(shell.dataset.aiMenu, undefined);
+  assert.equal(get("activity-content").inert, false);
+
+  get("weather-menu-toggle").dispatchEvent(new Event("click"));
+  assert.equal(shell.dataset.aiMenu, "open");
+});
 
 test("a failed upload keeps the draft and preview, and retries with the original ID at zero quota", async t => {
   const calls = [];

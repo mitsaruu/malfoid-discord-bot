@@ -546,6 +546,7 @@ function openGame(game) {
   casinoViews.get(activeGame)?.hide();
   activeGame = game;
   document.body.dataset.game = game;
+  aiChat?.closeMenu?.();
   window.GameAudio?.setLobby(game === "lobby");
   const words = game === "words";
   const aiRoot = document.getElementById("ai-chat");
@@ -701,7 +702,10 @@ async function start() {
         openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
         audio: async (path, signal) => {
           const response = await fetch(path, { headers: { Authorization: `Bearer ${session}` }, signal });
-          if (!response.ok) throw new Error("Источник не вернул аудио (" + response.status + ").");
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || "Источник не вернул аудио (" + response.status + ").");
+          }
           return response.blob();
         },
         profile: activityProfile,

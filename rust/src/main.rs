@@ -322,7 +322,6 @@ fn start_fast_loop(http: std::sync::Arc<serenity::Http>, data: Shared) {
 
 fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
     vec![
-        economy::balance(),
         economy::work(),
         economy::daily(),
         economy::give_money(),
@@ -613,7 +612,7 @@ mod tests {
         let games = list.iter().find(|c| c["name"] == "games").unwrap();
         assert!(games["options"].as_array().is_none_or(Vec::is_empty));
         for retired in [
-            "slovo", "wort", "words", "rocket", "slots", "roulette", "admin_money",
+            "balance", "slovo", "wort", "words", "rocket", "mines", "poker", "durak", "slots", "roulette", "admin_money",
             "ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed",
             "weather", "weather_cities",
         ] {
@@ -626,12 +625,12 @@ mod tests {
         }
         #[cfg(feature = "voice")]
         {
-            assert_eq!(names.len(), 66);
+            assert_eq!(names.len(), 65);
             assert!(names.contains("favorites") && names.contains("history"));
         }
         #[cfg(not(feature = "voice"))]
         {
-            assert_eq!(names.len(), 45);
+            assert_eq!(names.len(), 44);
             assert!(!names.contains("favorites") && !names.contains("history"));
         }
     }

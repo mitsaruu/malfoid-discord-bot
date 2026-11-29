@@ -56,10 +56,14 @@
 .ai-games-title,
 .ai-menu-toggle,
 .ai-menu-close,
-body[data-game="ai"] :is(.activity-ai-link, .game-audio) {
+body[data-game="ai"] :is(#activity-ai-link, .game-audio),
+.game-menu-bar,
+.ai-backdrop {
   display: none;
 }
 
+.activity-sections { display: grid; gap: 4px; flex: none; }
+.activity-sections > button[hidden] { display: none; }
 body[data-game="ai"] { overflow: hidden; overscroll-behavior: none; }
 
 body[data-game="ai"] .activity-shell {
@@ -462,6 +466,8 @@ body[data-game="ai"] .ai-profile {
 .ai-preview .ai-icon-button { width: 34px; height: 34px; }
 
 @media (max-width: 780px) {
+  .activity-shell { overflow-x: clip; }
+  body:has(.activity-shell[data-ai-menu="open"]) { overflow: hidden; }
   body:not([data-game="ai"]) .activity-shell {
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
@@ -476,41 +482,57 @@ body[data-game="ai"] .ai-profile {
     overflow: hidden;
   }
 
-  body:is([data-game="ai"], [data-game="weather"], [data-game="libertify"]) .activity-sidebar {
-    position: absolute;
-    z-index: 3;
-    inset: 0 auto 0 0;
+  .activity-shell .activity-sidebar {
+    position: fixed;
+    z-index: 30;
+    inset: 0 0 0 auto;
     display: flex;
     width: min(320px, 88vw);
     height: 100%;
     padding: calc(12px + env(safe-area-inset-top, 0px)) 12px
-      calc(12px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px)))
-      calc(12px + env(safe-area-inset-left, 0px));
+      calc(12px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px))) 12px;
     border-bottom: 0;
-    border-inline-end: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line);
     overflow-y: auto;
     visibility: hidden;
-    transform: translateX(-100%);
+    transform: translateX(var(--drawer-offset, 100%));
+    transition: transform 250ms cubic-bezier(.2,.75,.25,1), visibility 0s 250ms;
   }
 
-  body:is([data-game="ai"], [data-game="weather"], [data-game="libertify"]) .activity-shell[data-ai-menu="open"] .activity-sidebar {
+  body[data-game="ai"] .activity-shell .activity-sidebar { position: absolute; }
+  .activity-shell:is([data-ai-menu="open"], [data-menu-dragging]) .activity-sidebar {
     visibility: visible;
-    transform: translateX(0);
-    box-shadow: 18px 0 42px #0008;
+    transition-delay: 0s;
+    box-shadow: -18px 0 42px #0008;
   }
+  .activity-shell[data-ai-menu="open"] .activity-sidebar { transform: translateX(var(--drawer-offset, 0%)); }
 
   body[data-game="ai"] .game-switch { max-height: min(44%, 350px); }
-  body:is([data-game="weather"], [data-game="libertify"]) .game-switch { display: grid; }
+  .activity-sidebar .game-switch { display: grid; overflow-x: hidden; }
 
   .activity-sidebar .ai-menu-close {
     position: absolute;
     inset: calc(6px + env(safe-area-inset-top, 0px)) 8px auto auto;
   }
 
-  body:is([data-game="ai"], [data-game="weather"], [data-game="libertify"]) .ai-menu-close,
-  .ai-chat .ai-menu-toggle { display: inline-grid; }
+  .activity-sidebar .ai-menu-close, .ai-chat .ai-menu-toggle { display: inline-grid; }
 
-  .ai-backdrop { position: absolute; z-index: 2; inset: 0; background: #0009; }
+  .activity-shell .ai-backdrop {
+    position: fixed; z-index: 29; inset: 0; display: block; background: #0009;
+    opacity: var(--drawer-opacity, 0); visibility: hidden; pointer-events: none;
+    transition: opacity 250ms ease, visibility 0s 250ms;
+  }
+  .activity-shell .ai-backdrop[hidden] { display: none; }
+  .activity-shell:is([data-ai-menu="open"], [data-menu-dragging]) .ai-backdrop {
+    visibility: visible; transition-delay: 0s;
+  }
+  .activity-shell[data-ai-menu="open"] .ai-backdrop {
+    opacity: var(--drawer-opacity, 1); pointer-events: auto;
+  }
+  .activity-shell[data-menu-dragging] :is(.activity-sidebar, .ai-backdrop) { transition: none; }
+  body:not(:is([data-game="ai"], [data-game="weather"], [data-game="libertify"])) .game-menu-bar {
+    display: flex; position: sticky; top: 0; z-index: 10; width: max-content; margin-bottom: 8px;
+  }
   .ai-chat {
     --ai-gutter: 12px;
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
@@ -526,4 +548,8 @@ body[data-game="ai"] .ai-profile {
   .ai-compose-area { padding-bottom: calc(9px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px))); }
   .ai-turn { gap: 16px; }
   .ai-composer textarea { max-height: min(112px, 19dvh, calc(var(--ai-viewport-height, 100dvh) * .28)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-shell :is(.activity-sidebar, .ai-backdrop) { transition: none; }
 }
