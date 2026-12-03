@@ -490,7 +490,7 @@ pub async fn generate(data: &Data, system: &str, turns: &[Turn]) -> Result<Answe
     generate_selected(data, system, turns, RequestOptions::default()).await
 }
 
-const DISCORD_MODEL: &str = "gpt-6-luna";
+const DISCORD_MODEL: &str = "gpt-6.1-terra";
 const DISCORD_API: &str = "https://ai.starimg.ru/v1/chat/completions";
 static DISCORD_CLIENT: std::sync::LazyLock<Result<reqwest::Client, reqwest::Error>> =
     std::sync::LazyLock::new(|| {
@@ -1090,13 +1090,13 @@ mod tests {
     }
 
     #[test]
-    fn discord_request_pins_luna_high_and_encodes_history_and_images() {
+    fn discord_request_pins_terra_high_and_encodes_history_and_images() {
         let turns = [
             Turn { role: "model".into(), text: "Предыдущий ответ".into(), images: Vec::new() },
             Turn { role: "user".into(), text: "Что на картинке?".into(), images: vec![(vec![0, 1, 2], "image/png".into())] },
         ];
         let payload = discord_request("Характер Малфоид", &turns);
-        assert_eq!(payload["model"], "gpt-6-luna");
+        assert_eq!(payload["model"], "gpt-6.1-terra");
         assert_eq!(payload["reasoning_effort"], "high");
         assert_eq!(payload["messages"][0], json!({"role":"system","content":"Характер Малфоид"}));
         assert_eq!(payload["messages"][1], json!({"role":"assistant","content":"Предыдущий ответ"}));
