@@ -7,14 +7,15 @@ use crate::{
 };
 use poise::serenity_prelude as s;
 use rand::Rng;
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-const WAIT: Duration = Duration::from_secs(15);
-const MAX_ROUND: Duration = Duration::from_secs(60);
+const BET_WINDOW: Duration = Duration::from_secs(15);
+const SPIN_TIME: Duration = Duration::from_secs(5);
+const RESULT_TIME: Duration = Duration::from_secs(3);
 const MIN_BET: i64 = 10;
 const MAX_BETS: usize = 50;
 const HISTORY_LIMIT: i64 = 10;
@@ -95,7 +96,9 @@ struct Bet {
 
 impl Bet {
     fn payout(&self, number: Option<u8>) -> i64 {
-        number.map_or(self.amount, |number| self.amount * self.space.multiplier(number))
+        number.map_or(self.amount, |number| {
+            self.amount * self.space.multiplier(number)
+        })
     }
 
     fn public_snapshot(&self, payout: Option<i64>) -> Value {
@@ -112,11 +115,30 @@ impl Bet {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Betting,
+    Spinning(u8),
+    Refunding,
+    Results,
+}
+
 struct Round {
-    started: Instant,
+    id: u64,
+    phase: Phase,
     deadline: Instant,
     bets: Vec<Bet>,
-    refund_pending: bool,
+}
+
+impl Round {
+    fn new(now: Instant) -> Self {
+        Self {
+            id: new_id(),
+            phase: Phase::Betting,
+            deadline: now + BET_WINDOW,
+            bets: Vec::new(),
+        }
+    }
 }
 
 struct Completed {
@@ -126,28 +148,17 @@ struct Completed {
 }
 
 struct Table {
-    // Shared by clients who saw an idle table and clients who saw it open.
-    round_id: u64,
-    round: Option<Round>,
+    round: Round,
     last_result: Option<Completed>,
-}
-
-impl Default for Table {
-    fn default() -> Self {
-        Self {
-            round_id: new_id(),
-            round: None,
-            last_result: None,
-        }
-    }
+    // Keep retry receipts from the latest wagered round through any number of empty spins.
+    last_wagered_round: Option<Completed>,
 }
 
 fn new_id() -> u64 {
     rand::random::<u64>() | (1 << 63)
 }
 
-fn read_history(db: &Database, guild: u64) -> rusqlite::Result<Vec<Value>> {
-    let connection = db.lock();
+fn read_history(connection: &Connection, guild: u64) -> rusqlite::Result<Vec<Value>> {
     let mut query = connection.prepare(
         "SELECT round_id, number FROM miniapp_roulette_history
          WHERE guild_id = ?1 ORDER BY id DESC LIMIT ?2",
@@ -194,24 +205,46 @@ impl Completed {
 }
 
 impl Table {
-    fn maintain(&mut self, db: &Database, guild: u64, now: Instant) {
-        let Some(round) = self.round.as_mut().filter(|round| now >= round.deadline) else {
+    fn new(now: Instant) -> Self {
+        Self {
+            round: Round::new(now),
+            last_result: None,
+            last_wagered_round: None,
+        }
+    }
+
+    fn maintain(&mut self, db: &Database, guild: u64, clock: &impl Fn() -> Instant) {
+        let now = clock();
+        let round = &mut self.round;
+        if now < round.deadline {
             return;
-        };
-        // Choose the result only once betting has closed, under the same lock as placement.
+        }
+        if round.phase == Phase::Betting {
+            // Choose the number once under the same lock as wager placement.
+            round.phase = Phase::Spinning(rand::rng().random_range(0..=36));
+            round.deadline += SPIN_TIME;
+            if now < round.deadline {
+                return;
+            }
+        }
+        if round.phase == Phase::Results {
+            self.round = Round::new(now);
+            return;
+        }
         let mut number = None;
-        if !round.refund_pending {
-            let drawn = rand::rng().random_range(0..=36);
+        if let Phase::Spinning(drawn) = round.phase {
             let payouts: Vec<_> = round
                 .bets
                 .iter()
                 .map(|bet| (bet.ticket, bet.payout(Some(drawn))))
                 .collect();
             let settled = db.transaction(|tx| {
-                wagers::settle_on(tx, self.round_id, &payouts)?;
+                if !payouts.is_empty() {
+                    wagers::settle_on(tx, round.id, &payouts)?;
+                }
                 tx.execute(
                     "INSERT INTO miniapp_roulette_history (guild_id, round_id, number) VALUES (?1, ?2, ?3)",
-                    params![guild as i64, self.round_id as i64, drawn],
+                    params![guild as i64, round.id as i64, drawn],
                 )?;
                 tx.execute(
                     "DELETE FROM miniapp_roulette_history WHERE id IN (
@@ -225,30 +258,35 @@ impl Table {
             match settled {
                 Ok(()) => number = Some(drawn),
                 Err(error) => {
-                    eprintln!(
-                        "Mini App roulette {}: settlement failed: {error}",
-                        self.round_id
-                    );
-                    round.refund_pending = true;
+                    eprintln!("Mini App roulette {}: settlement failed: {error}", round.id);
+                    // Empty spins have no escrow to refund. Retry history with the same draw.
+                    if round.bets.is_empty() {
+                        return;
+                    }
+                    round.phase = Phase::Refunding;
                 }
             }
         }
-        if round.refund_pending {
-            if let Err(error) = wagers::refund(db, Some(self.round_id)) {
-                eprintln!(
-                    "Mini App roulette {}: refund failed: {error}",
-                    self.round_id
-                );
+        if round.phase == Phase::Refunding {
+            if let Err(error) = wagers::refund(db, Some(round.id)) {
+                eprintln!("Mini App roulette {}: refund failed: {error}", round.id);
                 return;
             }
         }
-        let round = self.round.take().unwrap();
-        self.last_result = Some(Completed {
-            id: self.round_id,
+        let completed = Completed {
+            id: round.id,
             number,
-            bets: round.bets,
-        });
-        self.round_id = new_id();
+            bets: std::mem::take(&mut round.bets),
+        };
+        let has_wagers = !completed.bets.is_empty();
+        let previous = self.last_result.replace(completed);
+        if has_wagers {
+            self.last_wagered_round = None;
+        } else if let Some(wagered) = previous.filter(|result| !result.bets.is_empty()) {
+            self.last_wagered_round = Some(wagered);
+        }
+        round.phase = Phase::Results;
+        round.deadline = clock() + RESULT_TIME;
     }
 
     fn snapshot(
@@ -259,15 +297,35 @@ impl Table {
         bet_error: Option<String>,
         history: Vec<Value>,
     ) -> Value {
-        let round = self.round.as_ref().map(|round| {
+        let (phase, duration) = match self.round.phase {
+            Phase::Betting => ("betting", BET_WINDOW),
+            Phase::Spinning(_) => ("spinning", SPIN_TIME),
+            Phase::Refunding => ("refunding", Duration::ZERO),
+            Phase::Results => ("results", RESULT_TIME),
+        };
+        let bets = if self.round.phase == Phase::Results {
+            &self.last_result.as_ref().unwrap().bets
+        } else {
+            &self.round.bets
+        };
+        let mut round = json!({
+            "id": self.round.id.to_string(),
+            "phase": phase,
+            "duration_ms": duration.as_millis() as u64,
+            "remaining_ms": self.round.deadline.saturating_duration_since(now).as_millis() as u64,
+            "bet_count": bets.len(),
+            "player_count": bets.iter().map(|bet| bet.user).collect::<HashSet<_>>().len(),
+            "bets": bets.iter().map(|bet| bet.public_snapshot(None)).collect::<Vec<_>>(),
+            "your_bets": own_bets(bets, user),
+        });
+        if let Phase::Spinning(number) = self.round.phase {
+            round["number"] = json!(number);
+        }
+        let last_wagered_round = self.last_wagered_round.as_ref().map(|result| {
             json!({
-                "id": self.round_id.to_string(),
-                "remaining_ms": round.deadline.saturating_duration_since(now).as_millis() as u64,
-                "refunding": round.refund_pending,
-                "bet_count": round.bets.len(),
-                "player_count": round.bets.iter().map(|bet| bet.user).collect::<HashSet<_>>().len(),
-                "bets": round.bets.iter().map(|bet| bet.public_snapshot(None)).collect::<Vec<_>>(),
-                "your_bets": own_bets(&round.bets, user),
+                "id": result.id.to_string(),
+                "refunded": result.number.is_none(),
+                "your_bets": own_bets(&result.bets, user),
             })
         });
         json!({
@@ -276,27 +334,26 @@ impl Table {
             "min_bet": MIN_BET,
             "max_bet": MAX_BET,
             "max_bets": MAX_BETS,
-            "round_id": self.round_id.to_string(),
+            "round_id": self.round.id.to_string(),
             "round": round,
             "last_result": self.last_result.as_ref().map(|last| last.snapshot(user)),
+            "last_wagered_round": last_wagered_round,
             "history": history,
             "bet_error": bet_error,
         })
     }
 
     fn accepted(&self, wager: &Wager<'_>, user: u64) -> bool {
-        let bets = if wager.round_id == self.round_id {
-            self.round.as_ref().map(|round| &round.bets)
-        } else {
-            self.last_result
-                .as_ref()
-                .filter(|last| last.id == wager.round_id)
-                .map(|last| &last.bets)
-        };
-        bets.is_some_and(|bets| {
+        let matches = |bets: &[Bet]| {
             bets.iter()
                 .any(|bet| bet.user == user && bet.request_id == wager.request_id)
-        })
+        };
+        (wager.round_id == self.round.id && matches(&self.round.bets))
+            || self
+                .last_result
+                .iter()
+                .chain(&self.last_wagered_round)
+                .any(|result| result.id == wager.round_id && matches(&result.bets))
     }
 }
 
@@ -346,6 +403,14 @@ impl<'a> Wager<'a> {
 pub struct State(Mutex<HashMap<u64, Table>>);
 
 impl State {
+    fn register_guilds(&self, guilds: impl IntoIterator<Item = u64>, clock: impl Fn() -> Instant) {
+        let mut tables = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        let now = clock();
+        for guild in guilds {
+            tables.entry(guild).or_insert_with(|| Table::new(now));
+        }
+    }
+
     fn act(
         &self,
         db: &Database,
@@ -363,65 +428,63 @@ impl State {
             _ => return Ok(Err("Неизвестное действие рулетки.".into())),
         };
         let mut tables = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        let table = tables.entry(wallet.guild).or_default();
-        table.maintain(db, wallet.guild, clock());
+        let table = tables
+            .entry(wallet.guild)
+            .or_insert_with(|| Table::new(clock()));
+        table.maintain(db, wallet.guild, &clock);
 
         let mut bet_error = None;
-        let balance = if let Some(wager) = wager.filter(|wager| !table.accepted(wager, wallet.user))
-        {
-            let (balance, placed) = db.transaction(|tx| {
-                let (balance, _) = wallet.open(tx)?;
-                // Check the deadline after acquiring SQLite, which can block behind other games.
-                let now = clock();
-                let round_id = table.round_id;
-                if wager.round_id != round_id || table.round.as_ref().is_some_and(|round| now >= round.deadline) {
-                    return Ok((balance, Err("Раунд уже закрыт." .into())));
-                }
-                if table.round.as_ref().is_some_and(|round| round.bets.len() >= MAX_BETS) {
-                    return Ok((balance, Err("В этом раунде уже 50 ставок.".into())));
-                }
-                let ticket = if table.round.is_none() {
-                    let in_use = tx.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM game_wagers WHERE round_id = ?1 OR ticket = ?1)",
-                        [round_id as i64],
-                        |row| row.get::<_, bool>(0),
-                    )?;
-                    if in_use {
-                        return Ok((balance, Err("Не удалось открыть раунд. Обновите игру.".into())));
+        if let Some(wager) = wager.filter(|wager| !table.accepted(wager, wallet.user)) {
+            let round = &mut table.round;
+            if wager.round_id != round.id || round.phase != Phase::Betting {
+                bet_error = Some("Раунд уже закрыт.".into());
+            } else {
+                let placed = db.transaction(|tx| {
+                    wallet.open(tx)?;
+                    // SQLite can block behind other games. Check the deadline with the lock held.
+                    if clock() >= round.deadline {
+                        return Ok(Err("Раунд уже закрыт.".into()));
                     }
-                    round_id
-                } else {
-                    new_id()
-                };
-                match wagers::place_on(tx, round_id, ticket, wallet.guild, wallet.user, wager.bet, MIN_BET)? {
-                    Ok(amount) => Ok((balance - amount, Ok((now, Bet {
-                        ticket,
-                        user: wallet.user,
-                        name: wallet.name.to_owned(),
-                        amount,
-                        key: wager.key,
-                        space: wager.space,
-                        request_id: wager.request_id.to_owned(),
-                    })))),
-                    Err(error) => Ok((balance, Err(error))),
+                    if round.bets.len() >= MAX_BETS {
+                        return Ok(Err("В этом раунде уже 50 ставок.".into()));
+                    }
+                    let ticket = if round.bets.is_empty() {
+                        let in_use = tx.query_row(
+                            "SELECT EXISTS(SELECT 1 FROM game_wagers WHERE round_id = ?1 OR ticket = ?1)",
+                            [round.id as i64],
+                            |row| row.get::<_, bool>(0),
+                        )?;
+                        if in_use {
+                            return Ok(Err("Не удалось принять ставку. Дождитесь следующего раунда.".into()));
+                        }
+                        round.id
+                    } else {
+                        new_id()
+                    };
+                    Ok(wagers::place_on(tx, round.id, ticket, wallet.guild, wallet.user, wager.bet, MIN_BET)?
+                        .map(|amount| Bet {
+                            ticket,
+                            user: wallet.user,
+                            name: wallet.name.to_owned(),
+                            amount,
+                            key: wager.key,
+                            space: wager.space,
+                            request_id: wager.request_id.to_owned(),
+                        }))
+                })?;
+                match placed {
+                    Ok(bet) => round.bets.push(bet),
+                    Err(error) => bet_error = Some(error),
                 }
-            })?;
-            match placed {
-                Ok((now, bet)) => {
-                    let round = table.round.get_or_insert_with(|| Round {
-                        started: now,
-                        deadline: now + WAIT,
-                        bets: Vec::new(),
-                        refund_pending: false,
-                    });
-                    round.deadline = (now + WAIT).min(round.started + MAX_ROUND);
-                    round.bets.push(bet);
-                }
-                Err(error) => bet_error = Some(error),
+                table.maintain(db, wallet.guild, &clock);
             }
-            balance
-        } else {
-            wallet.open(&db.lock())?.0
+        }
+        let (balance, history) = {
+            let connection = db.lock();
+            (
+                wallet.open(&connection)?.0,
+                read_history(&connection, wallet.guild)?,
+            )
         };
 
         // A wager rejection carries an authoritative snapshot. Transport failures can
@@ -431,14 +494,14 @@ impl State {
             balance,
             clock(),
             bet_error,
-            read_history(db, wallet.guild)?,
+            history,
         )))
     }
 
-    fn sweep(&self, db: &Database, now: Instant) {
+    fn sweep(&self, db: &Database, clock: impl Fn() -> Instant) {
         let mut tables = self.0.lock().unwrap_or_else(|error| error.into_inner());
         for (&guild, table) in tables.iter_mut() {
-            table.maintain(db, guild, now);
+            table.maintain(db, guild, &clock);
         }
     }
 }
@@ -465,8 +528,15 @@ pub fn handle(
     )
 }
 
+/// Start tables for guilds announced by the gateway, before anyone opens the Activity.
+pub fn register_guilds(data: &Data, guilds: impl IntoIterator<Item = u64>) {
+    if data.miniapp_ready() {
+        data.roulette.register_guilds(guilds, Instant::now);
+    }
+}
+
 pub fn sweep(data: &Data) {
-    data.roulette.sweep(&data.db, Instant::now());
+    data.roulette.sweep(&data.db, Instant::now);
 }
 
 /// Route the rules button on historical Discord messages to the Activity.
@@ -509,11 +579,15 @@ mod tests {
         }
 
         fn call(&self, user: u64, seconds: u64, action: &str, body: Value) -> Value {
+            self.call_in(10, user, seconds, action, body)
+        }
+
+        fn call_in(&self, guild: u64, user: u64, seconds: u64, action: &str, body: Value) -> Value {
             self.state
                 .act(
                     &self.db,
                     crate::db::Wallet {
-                        guild: 10,
+                        guild,
                         user,
                         name: "Игрок",
                         start: 500,
@@ -528,28 +602,103 @@ mod tests {
     }
 
     #[test]
-    fn minimum_bet_opens_a_round_and_settles_once() {
+    fn registered_guilds_run_before_their_first_visitor() {
         let f = Fixture::new();
-        let idle = f.call(1, 0, "state", json!({}));
-        assert_eq!(idle["min_bet"], 10);
+        f.state.register_guilds([10], || f.now);
+        f.state
+            .register_guilds([10, 11], || f.now + Duration::from_secs(10));
+        for seconds in [15, 20, 20, 23] {
+            f.state
+                .sweep(&f.db, || f.now + Duration::from_secs(seconds));
+        }
+
+        let next = f.call(1, 23, "state", json!({}));
+        assert_eq!(next["round"]["phase"], "betting");
+        assert_eq!(next["round"]["remaining_ms"], 15000);
+        assert_eq!(next["round"]["bet_count"], 0);
+        let previous = &next["last_result"];
+        assert!(previous["number"].as_u64().unwrap() <= 36);
+        assert_ne!(next["round_id"], previous["id"]);
+        assert_eq!(
+            next["history"],
+            json!([{"id": previous["id"], "number": previous["number"]}])
+        );
+
+        let other = f.call_in(11, 1, 23, "state", json!({}));
+        assert_eq!(other["round"]["phase"], "betting");
+        assert_eq!(other["round"]["remaining_ms"], 2000);
+        assert_eq!(other["history"], json!([]));
+    }
+
+    #[test]
+    fn an_empty_spin_keeps_its_number_when_history_temporarily_fails() {
+        let f = Fixture::new();
+        f.call(1, 0, "state", json!({}));
+        let spinning = f.call(1, 15, "state", json!({}));
+        f.db.lock()
+            .execute_batch(
+                "CREATE TRIGGER reject_roulette_history BEFORE INSERT ON miniapp_roulette_history
+             BEGIN SELECT RAISE(ABORT, 'history unavailable'); END;",
+            )
+            .unwrap();
+        let pending = f.call(1, 20, "state", json!({}));
+        assert_eq!(pending["round"]["phase"], "spinning");
+        assert_eq!(pending["round"]["number"], spinning["round"]["number"]);
+        assert!(pending["last_result"].is_null());
+
+        f.db.lock()
+            .execute_batch("DROP TRIGGER reject_roulette_history")
+            .unwrap();
+        let settled = f.call(1, 21, "state", json!({}));
+        assert_eq!(settled["round"]["phase"], "results");
+        assert_eq!(
+            settled["last_result"]["number"],
+            spinning["round"]["number"]
+        );
+        assert_eq!(settled["history"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn minimum_bet_uses_the_open_window_and_settles_once() {
+        let f = Fixture::new();
+        let open = f.call(1, 0, "state", json!({}));
+        assert_eq!(open["min_bet"], 10);
+        assert_eq!(open["round"]["phase"], "betting");
+        assert_eq!(open["round"]["bet_count"], 0);
+        assert_eq!(open["round"]["remaining_ms"], 15000);
         let body = json!({
-            "round_id": idle["round_id"], "request_id": "minimum", "bet": "10", "space": "0",
+            "round_id": open["round_id"], "request_id": "minimum", "bet": "10", "space": "0",
         });
-        let placed = f.call(1, 0, "bet", body.clone());
+        let placed = f.call(1, 10, "bet", body.clone());
         assert!(placed["bet_error"].is_null());
         assert_eq!(placed["min_bet"], 10);
         assert_eq!(placed["balance"], 490);
-        assert_eq!(placed["round"]["remaining_ms"], 15000);
+        assert_eq!(placed["round"]["remaining_ms"], 5000);
         assert_eq!(placed["round"]["your_bets"][0]["amount"], 10);
-        let retry = f.call(1, 1, "bet", body.clone());
+        let retry = f.call(1, 11, "bet", body.clone());
         assert_eq!(retry["round"]["bet_count"], 1);
         assert_eq!(retry["balance"], 490);
-        assert_eq!(retry["round"]["remaining_ms"], 14000);
+        assert_eq!(retry["round"]["remaining_ms"], 4000);
 
-        let settled = f.call(1, 15, "bet", body);
+        let spinning = f.call(1, 15, "bet", body.clone());
+        assert_eq!(spinning["round"]["phase"], "spinning");
+        assert_eq!(spinning["round"]["remaining_ms"], 5000);
+        assert_eq!(spinning["balance"], 490);
+        assert!(spinning["bet_error"].is_null());
+        assert!(spinning["last_result"].is_null());
+        assert_eq!(spinning["history"], json!([]));
+        let joined = f.call(2, 18, "state", json!({}));
+        assert_eq!(joined["round"]["remaining_ms"], 2000);
+        assert_eq!(joined["round"]["id"], spinning["round"]["id"]);
+        assert_eq!(joined["round"]["number"], spinning["round"]["number"]);
+
+        let settled = f.call(1, 20, "bet", body);
         let number = settled["last_result"]["number"].as_u64().unwrap();
         assert!(settled["bet_error"].is_null());
-        assert!(settled["round"].is_null());
+        assert_eq!(settled["round"]["phase"], "results");
+        assert_eq!(settled["round"]["remaining_ms"], 3000);
+        assert_eq!(settled["round"]["id"], open["round_id"]);
+        assert_eq!(number, spinning["round"]["number"]);
         assert_eq!(settled["balance"], if number == 0 { 850 } else { 490 });
         assert_eq!(
             settled["last_result"]["players"][0]["net"],
@@ -561,12 +710,22 @@ mod tests {
     fn public_bets_keep_each_stake_and_report_exact_round_payouts() {
         let f = Fixture::new();
         let idle = f.call(3, 0, "state", json!({}));
-        let stakes = [(1, "red", 10), (1, "red", 13), (2, "black", 17), (2, "0", 19)];
+        let stakes = [
+            (1, "red", 10),
+            (1, "red", 13),
+            (2, "black", 17),
+            (2, "0", 19),
+        ];
         for (i, (user, space, amount)) in stakes.into_iter().enumerate() {
-            let placed = f.call(user, 0, "bet", json!({
-                "round_id": idle["round_id"], "request_id": format!("private-{i}"),
-                "bet": amount.to_string(), "space": space,
-            }));
+            let placed = f.call(
+                user,
+                0,
+                "bet",
+                json!({
+                    "round_id": idle["round_id"], "request_id": format!("private-{i}"),
+                    "bet": amount.to_string(), "space": space,
+                }),
+            );
             assert!(placed["bet_error"].is_null());
         }
         let open = f.call(3, 0, "state", json!({}));
@@ -574,15 +733,18 @@ mod tests {
         let public = open["round"]["bets"].as_array().unwrap();
         assert_eq!(public.len(), stakes.len());
         for (row, (user, space, amount)) in public.iter().zip(stakes) {
-            assert_eq!(row, &json!({
-                "user_id": user.to_string(), "name": "Игрок", "space": space, "amount": amount,
-            }));
+            assert_eq!(
+                row,
+                &json!({
+                    "user_id": user.to_string(), "name": "Игрок", "space": space, "amount": amount,
+                })
+            );
         }
 
-        let settled = f.call(3, 15, "state", json!({}));
+        let settled = f.call(3, 20, "state", json!({}));
         let result = &settled["last_result"];
         assert_eq!(result["id"], open["round"]["id"]);
-        assert!(settled["round"].is_null());
+        assert_eq!(settled["round"]["phase"], "results");
         let number = result["number"].as_u64().unwrap() as u8;
         let mut totals = [0; 2];
         let paid = result["bets"].as_array().unwrap();
@@ -600,17 +762,21 @@ mod tests {
             totals[user as usize - 1] += amount * (multiplier - 1);
         }
         for (index, net) in totals.into_iter().enumerate() {
-            let player = f.call(index as u64 + 1, 15, "state", json!({}));
+            let player = f.call(index as u64 + 1, 21, "state", json!({}));
             assert_eq!(player["balance"], 500 + net);
             assert_eq!(player["last_result"]["bets"], result["bets"]);
         }
-        let next = f.call(3, 16, "bet", json!({
-            "round_id": settled["round_id"], "request_id": "next", "bet": "20", "space": "even",
+        let next_open = f.call(3, 23, "state", json!({}));
+        let next = f.call(3, 23, "bet", json!({
+            "round_id": next_open["round_id"], "request_id": "next", "bet": "20", "space": "even",
         }));
         assert_ne!(next["round"]["id"], result["id"]);
-        assert_eq!(next["round"]["bets"], json!([
-            {"user_id": "3", "name": "Игрок", "space": "even", "amount": 20}
-        ]));
+        assert_eq!(
+            next["round"]["bets"],
+            json!([
+                {"user_id": "3", "name": "Игрок", "space": "even", "amount": 20}
+            ])
+        );
         assert_eq!(next["last_result"]["bets"], result["bets"]);
     }
 
@@ -619,80 +785,94 @@ mod tests {
         let f = Fixture::new();
         let mut expected = Vec::new();
         for step in 0..12_u64 {
-            let now = step * 20;
-            let idle = f.call(1, now, "state", json!({}));
-            let placed = f.call(1, now, "bet", json!({
-                "round_id": idle["round_id"], "request_id": "test", "bet": "10", "space": "0",
-            }));
-            assert!(placed["bet_error"].is_null());
-            assert_eq!(placed["history"], json!(expected));
-            let settled = f.call(1, now + 15, "state", json!({}));
-            expected.insert(0, json!({
-                "id": idle["round_id"], "number": settled["last_result"]["number"],
-            }));
+            let now = step * 23;
+            let open = f.call(1, now, "state", json!({}));
+            assert_eq!(open["history"], json!(expected));
+            assert_eq!(open["round"]["bet_count"], 0);
+            f.state
+                .sweep(&f.db, || f.now + Duration::from_secs(now + 15));
+            f.state
+                .sweep(&f.db, || f.now + Duration::from_secs(now + 20));
+            let settled = f.call(1, now + 20, "state", json!({}));
+            let number = settled["last_result"]["number"].as_u64().unwrap();
+            assert!(number <= 36);
+            expected.insert(
+                0,
+                json!({
+                    "id": open["round_id"], "number": number,
+                }),
+            );
             expected.truncate(HISTORY_LIMIT as usize);
             assert_eq!(settled["history"], json!(expected));
         }
         let restarted = State::default();
-        let after_restart = |guild| restarted.act(
-            &f.db, Wallet { guild, user: 1, name: "Игрок", start: 500 },
-            "state", &json!({}), Instant::now,
-        ).unwrap().unwrap();
+        let after_restart = |guild| {
+            restarted
+                .act(
+                    &f.db,
+                    Wallet {
+                        guild,
+                        user: 1,
+                        name: "Игрок",
+                        start: 500,
+                    },
+                    "state",
+                    &json!({}),
+                    Instant::now,
+                )
+                .unwrap()
+                .unwrap()
+        };
         assert_eq!(after_restart(10)["history"], json!(expected));
         assert_eq!(after_restart(11)["history"], json!([]));
-        let stored: i64 = f.db.lock().query_row(
-            "SELECT COUNT(*) FROM miniapp_roulette_history", [], |row| row.get(0),
-        ).unwrap();
+        let stored: i64 =
+            f.db.lock()
+                .query_row("SELECT COUNT(*) FROM miniapp_roulette_history", [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
         assert_eq!(stored, HISTORY_LIMIT);
     }
 
     #[test]
-    fn wagers_below_ten_do_not_open_a_round() {
+    fn wagers_below_ten_leave_the_open_round_empty() {
         let f = Fixture::new();
         let idle = f.call(1, 0, "state", json!({}));
         for bet in ["0", "-1", "1", "9"] {
-            let rejected = f.call(1, 0, "bet", json!({
-                "round_id": idle["round_id"], "request_id": bet, "bet": bet, "space": "red",
-            }));
+            let rejected = f.call(
+                1,
+                0,
+                "bet",
+                json!({
+                    "round_id": idle["round_id"], "request_id": bet, "bet": bet, "space": "red",
+                }),
+            );
             assert!(rejected["bet_error"].is_string());
             assert_eq!(rejected["balance"], 500);
             assert_eq!(rejected["round_id"], idle["round_id"]);
-            assert!(rejected["round"].is_null());
+            assert_eq!(rejected["round"]["bet_count"], 0);
         }
     }
 
     #[test]
-    fn shared_round_extends_to_hard_cap_and_rejects_stale_wagers() {
+    fn rejects_new_bets_at_the_deadline_in_results_and_on_stale_rounds() {
         let f = Fixture::new();
-        let idle = f.call(1, 0, "state", serde_json::json!({}));
-        for (index, seconds) in [0, 14, 28, 42, 56].into_iter().enumerate() {
-            let body = serde_json::json!({
-                "round_id": idle["round_id"], "request_id": index.to_string(),
-                "bet": "10", "space": "red",
-            });
-            let state = f.call((index % 2 + 1) as u64, seconds, "bet", body);
-            assert!(state["bet_error"].is_null());
-            assert!(state["last_result"].is_null());
-            assert!(state["round"].get("number").is_none());
-            assert_eq!(state["round"]["bet_count"], index + 1);
-            assert_eq!(
-                state["round"]["remaining_ms"],
-                if seconds == 56 { 4000 } else { 15000 }
-            );
+        let open = f.call(1, 0, "state", json!({}));
+        let wager = |request_id| {
+            json!({
+                "round_id": open["round_id"], "request_id": request_id, "bet": "10", "space": "red",
+            })
+        };
+        let placed = f.call(1, 14, "bet", wager("before"));
+        assert!(placed["bet_error"].is_null());
+        assert!(placed["round"].get("number").is_none());
+        assert_eq!(placed["round"]["remaining_ms"], 1000);
+        for (second, phase) in [(15, "spinning"), (20, "results"), (23, "betting")] {
+            let late = f.call(2, second, "bet", wager("late"));
+            assert!(late["bet_error"].is_string());
+            assert_eq!(late["balance"], 500);
+            assert_eq!(late["round"]["phase"], phase);
         }
-        let late = f.call(
-            2,
-            60,
-            "bet",
-            serde_json::json!({
-                "round_id": idle["round_id"], "request_id": "late", "bet": "10", "space": "red",
-            }),
-        );
-        assert!(late["bet_error"].is_string());
-        assert_ne!(late["round_id"], idle["round_id"]);
-        assert!(late["round"].is_null());
-        assert!(late["last_result"]["number"].as_u64().unwrap() <= 36);
-        assert_eq!(late["last_result"]["players"].as_array().unwrap().len(), 2);
         assert_eq!(wagers::refund(&f.db, None).unwrap(), 0);
     }
 
@@ -712,8 +892,8 @@ mod tests {
                 assert_eq!(state["round"]["your_bets"][0]["request_id"], "retry");
             }
         });
-        f.state.sweep(&f.db, f.now + Duration::from_secs(15));
-        let settled = f.call(1, 15, "bet", body);
+        f.state.sweep(&f.db, || f.now + Duration::from_secs(20));
+        let settled = f.call(1, 20, "bet", body.clone());
         let number = settled["last_result"]["number"].as_u64().unwrap();
         let balance = if number == 0 { 18000 } else { 0 };
         assert!(settled["bet_error"].is_null());
@@ -723,7 +903,16 @@ mod tests {
             settled["last_result"]["your_bets"][0]["request_id"],
             "retry"
         );
-        assert!(settled["round"].is_null());
+        assert_eq!(settled["round"]["phase"], "results");
+        f.state.sweep(&f.db, || f.now + Duration::from_secs(23));
+        f.state.sweep(&f.db, || f.now + Duration::from_secs(43));
+        let retry = f.call(1, 44, "bet", body);
+        assert!(retry["bet_error"].is_null());
+        assert_eq!(retry["balance"], balance);
+        assert_eq!(
+            retry["last_wagered_round"]["your_bets"][0]["request_id"],
+            "retry"
+        );
         assert_eq!(wagers::refund(&f.db, None).unwrap(), 0);
     }
 
@@ -750,13 +939,13 @@ mod tests {
         };
         // Every possible outcome owes this wallet a payout, which cannot fit.
         set_balance(i64::MAX);
-        let pending = f.call(1, 15, "state", json!({}));
-        assert_eq!(pending["round"]["refunding"], true);
+        let pending = f.call(1, 20, "state", json!({}));
+        assert_eq!(pending["round"]["phase"], "refunding");
         assert_eq!(pending["round"]["remaining_ms"], 0);
         assert!(pending["last_result"].is_null());
         let rejected = f.call(
             2,
-            16,
+            21,
             "bet",
             json!({"round_id": idle["round_id"], "request_id": "closed", "bet": "10", "space": "0"}),
         );
@@ -764,12 +953,12 @@ mod tests {
         assert_eq!(rejected["balance"], 500);
 
         set_balance(470);
-        let now = f.now + Duration::from_secs(17);
-        f.state.sweep(&f.db, now);
-        f.state.sweep(&f.db, now);
-        let settled = f.call(1, 17, "state", json!({}));
+        let now = f.now + Duration::from_secs(22);
+        f.state.sweep(&f.db, || now);
+        f.state.sweep(&f.db, || now);
+        let settled = f.call(1, 22, "state", json!({}));
         assert_eq!(settled["balance"], 500);
-        assert!(settled["round"].is_null());
+        assert_eq!(settled["round"]["phase"], "results");
         assert_eq!(settled["last_result"]["refunded"], true);
         assert!(settled["last_result"]["number"].is_null());
         assert_eq!(settled["history"], json!([]));

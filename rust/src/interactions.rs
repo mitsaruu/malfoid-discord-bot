@@ -22,14 +22,13 @@ pub fn error_context(ctx: Context<'_>) -> String {
 /// None — команда сама выбирает тип или видимость своего первого ответа.
 fn defer_privately(command: &str) -> Option<bool> {
     if matches!(command, "games"
-        | "give_money" | "blackjack" | "shop_buy" | "pet_trade" | "wordduel" | "dick_growth")
+        | "give_money" | "blackjack" | "shop_buy" | "pet_trade" | "wordduel")
     {
         return None;
     }
     Some(matches!(command,
         "help" | "status" | "music_channel" | "server_settings" | "favorites" | "history" | "ai_limits" | "summary" | "remind" | "reminders" | "lyrics" |
         "patchnotes" | "patchnotes_channel" | "log_channel" | "shop_add" | "shop_remove" | "daily_test"
-        | "warns" | "warns_clear"
     ))
 }
 
@@ -84,7 +83,6 @@ mod tests {
     #[test]
     fn activity_and_private_commands_keep_their_response_type() {
         assert_eq!(defer_privately("games"), None);
-        assert_eq!(defer_privately("warns"), Some(true));
         assert_eq!(defer_privately("favorites"), Some(true));
         assert_eq!(defer_privately("history"), Some(true));
         assert_eq!(defer_privately("remind"), Some(true));

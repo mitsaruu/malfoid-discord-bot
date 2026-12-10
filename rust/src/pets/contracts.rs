@@ -1,6 +1,6 @@
 use super::{
     consume_stakes, db, insert_owned_pet, owned_stakes, stake_value, value, Database,
-    PetSettings, PetStakes, Species, Wallet, MAX_PET_LIMIT, SPECIES, UPGRADE_SCALE,
+    PetSettings, PetStakes, Species, Wallet, MAX_PET_LEVEL, MAX_PET_LIMIT, SPECIES, UPGRADE_SCALE,
 };
 use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -122,9 +122,9 @@ fn contract_stakes(
 }
 
 pub(crate) fn contract_quote(
-    database: &Database, wallet: Wallet<'_>, stakes: &BTreeMap<i64, i64>, max_level: i64,
+    database: &Database, wallet: Wallet<'_>, stakes: &BTreeMap<i64, i64>,
 ) -> rusqlite::Result<Result<ContractQuote, String>> {
-    Ok(contract_stakes(&database.lock(), wallet, stakes, max_level)?.map(|(_, odds)| odds.quote))
+    Ok(contract_stakes(&database.lock(), wallet, stakes, MAX_PET_LEVEL)?.map(|(_, odds)| odds.quote))
 }
 
 pub(crate) fn sign_contract(
@@ -132,7 +132,7 @@ pub(crate) fn sign_contract(
     settings: &PetSettings, mut draw: impl FnMut(u32) -> u32,
 ) -> rusqlite::Result<Result<ContractResult, String>> {
     database.transaction(|tx| {
-        let (selected, odds) = match contract_stakes(tx, wallet, stakes, settings.max_level)? {
+        let (selected, odds) = match contract_stakes(tx, wallet, stakes, MAX_PET_LEVEL)? {
             Ok(contract) => contract,
             Err(message) => return Ok(Err(message)),
         };
@@ -159,7 +159,7 @@ mod tests {
         let sample = contract_odds(810, 20).unwrap();
         assert_eq!((sample.chance, sample.quote.range), (3369, (330, 1500)));
 
-        for max_level in [1, 20] {
+        for max_level in [1, MAX_PET_LEVEL] {
             let limit = max_stake(max_level);
             assert!(contract_odds(i128::from(limit + 1), max_level).is_none());
             for stake in (720..limit).step_by(30).chain([limit]) {
@@ -198,11 +198,11 @@ mod tests {
         let b = db.add_pet(7, 1, "valera", now, 0).unwrap();
         let c = db.add_pet(7, 1, "valera", now, 0).unwrap();
         let stakes = [(a, 1), (b, 1), (c, 1)].into();
-        let quote = contract_quote(&db, wallet, &stakes, settings.max_level).unwrap().unwrap();
+        let quote = contract_quote(&db, wallet, &stakes).unwrap().unwrap();
         assert_eq!(quote.stake, 900);
-        let chance = contract_odds(i128::from(quote.stake), settings.max_level).unwrap().chance;
+        let chance = contract_odds(i128::from(quote.stake), MAX_PET_LEVEL).unwrap().chance;
         let sign = |bets, expected, draw| sign_contract(&db, wallet, bets, expected, &settings, draw);
-        assert!(contract_quote(&db, wallet, &[(a, 1), (b, 1)].into(), settings.max_level).unwrap().is_err());
+        assert!(contract_quote(&db, wallet, &[(a, 1), (b, 1)].into()).unwrap().is_err());
         let wrong = |_: u32| panic!("invalid contract must not draw");
         assert!(sign_contract(&db, wallet, &[(a, 1), (b, 1), (foreign, 1)].into(),
             &quote, &settings, wrong).unwrap().is_err());
@@ -232,8 +232,8 @@ mod tests {
             super::super::move_pet(&db, wallet, pet_id, false, None, now).unwrap().unwrap();
             (pet_id, 1)
         }).collect();
-        let quote = contract_quote(&db, wallet, &stakes, settings.max_level).unwrap().unwrap();
-        let chance = contract_odds(i128::from(quote.stake), settings.max_level).unwrap().chance;
+        let quote = contract_quote(&db, wallet, &stakes).unwrap().unwrap();
+        let chance = contract_odds(i128::from(quote.stake), MAX_PET_LEVEL).unwrap().chance;
         let result = sign_contract(&db, wallet, &stakes, &quote, &settings,
             |limit| if limit == UPGRADE_SCALE { chance } else { 0 }).unwrap().unwrap();
         assert!(!result.dearer && result.prize.price() < quote.stake);
@@ -247,15 +247,15 @@ mod tests {
     fn an_over_limit_contract_cannot_consume_the_stake() {
         let db = Database::in_memory().unwrap();
         let settings = PetSettings::load(&Settings::default());
-        assert_eq!(max_stake(settings.max_level), 54_205);
+        assert_eq!(max_stake(MAX_PET_LEVEL), 18_857);
         let wallet = Wallet { guild: 7, user: 1, name: "Alice", start: 50 };
         let stakes = (0..4).map(|_| {
             let id = db.add_pet(7, 1, "foidka_romana", db::now(), 0).unwrap();
             (id, 1)
         }).collect();
         let before = db.user_pets(7, 1).unwrap();
-        let error = contract_quote(&db, wallet, &stakes, settings.max_level).unwrap().unwrap_err();
-        assert!(error.contains("54 205"), "{error}");
+        let error = contract_quote(&db, wallet, &stakes).unwrap().unwrap_err();
+        assert!(error.contains("18 857"), "{error}");
         let stale = ContractQuote { stake: 66_000, range: (30_000, 94_860) };
         let result = sign_contract(&db, wallet, &stakes, &stale, &settings, |_| panic!("over limit draw")).unwrap();
         assert!(result.is_err());

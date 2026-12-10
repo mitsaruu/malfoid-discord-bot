@@ -1,11 +1,8 @@
-//! Мелкие игры: /dice, /roll, /predskazanie, /shar и шуточная игра /dick_growth, /dick_size, /dick_leaderboard.
+//! Мелкие игры: /dice, /roll, /predskazanie и /shar.
 
 use crate::ai::{self, Turn};
-use crate::cards::{Picture, Row};
-use crate::levels::{avatar_by_id, render_table, send_png};
-use crate::reply::{display_name, whisper};
-use crate::text::{hours_text, plural, time_left_text};
-use crate::{db, Context, Error};
+use crate::text::plural;
+use crate::{Context, Error};
 use poise::serenity_prelude as serenity;
 use rand::seq::IndexedRandom;
 use rand::Rng;
@@ -148,128 +145,6 @@ pub async fn shar(
     Ok(())
 }
 
-/// Настройки шуточной игры из settings.ini, раздел [dick_game].
-pub struct GrowthSettings {
-    pub min: i64,      // самое большое уменьшение за раз (см)
-    pub max: i64,      // самое большое увеличение за раз (см)
-    pub cooldown: i64, // как часто можно играть (в секундах)
-}
-
-impl GrowthSettings {
-    pub fn load(settings: &crate::config::Settings) -> Self {
-        let (a, b) = (settings.int("dick_game", "growth_min", -10), settings.int("dick_game", "growth_max", 10));
-        Self { min: a.min(b), max: a.max(b), cooldown: settings.int("dick_game", "growth_cooldown_hours", 24) * 3600 }
-    }
-}
-
-/// Что написать после попытки: (новый размер, текст без упоминания игрока в начале).
-pub fn growth_result(size: i64, change: i64) -> (i64, String) {
-    let new_size = size.saturating_add(change).max(0);
-    let text = if change > 0 {
-        format!("твой член вырос на **{change} см**! Теперь он **{new_size} см**.")
-    } else if change < 0 && new_size < size {
-        format!("твой член уменьшился на **{} см**… Теперь он **{new_size} см**.", size - new_size)
-    } else if change < 0 {
-        // хотел уменьшиться, но уже 0
-        format!("твой член должен был уменьшиться на {} см, но меньше уже некуда. Сейчас **0 см**.", change.unsigned_abs())
-    } else {
-        format!("твой член без изменений: всё те же **{new_size} см**.")
-    };
-    (new_size, text)
-}
-
-/// Изменить размер (раз в сутки, случайно в плюс или в минус)
-#[poise::command(slash_command, guild_only)]
-pub async fn dick_growth(ctx: Context<'_>) -> Result<(), Error> {
-    let (data, guild, user) = (ctx.data(), ctx.guild_id().unwrap().get(), ctx.author().id.get());
-    let growth = &data.growth;
-    let name = display_name(ctx).await;
-    let change = rand::rng().random_range(growth.min..=growth.max);
-    let result = data.db.transaction(|tx| {
-        use rusqlite::{params, OptionalExtension};
-        let key = [guild as i64, user as i64];
-        let (size, last_growth) = tx.query_row(
-            "SELECT COALESCE(size,0), COALESCE(last_growth,0) FROM dick WHERE guild_id=?1 AND user_id=?2",
-            key, |row| Ok((row.get::<_, i64>(0)?, row.get::<_, f64>(1)?)),
-        ).optional()?.unwrap_or_default();
-        let now = db::now();
-        let remaining = growth.cooldown as f64 - (now - last_growth);
-        if remaining > 0.0 {
-            return Ok(Err((size, remaining)));
-        }
-        let updated = growth_result(size, change);
-        tx.execute(
-            "INSERT INTO dick(guild_id,user_id,name,size,last_growth) VALUES(?1,?2,?3,?4,?5)
-             ON CONFLICT(guild_id,user_id) DO UPDATE SET
-                 name=excluded.name, size=excluded.size, last_growth=excluded.last_growth",
-            params![key[0], key[1], name, updated.0, now],
-        )?;
-        Ok(Ok(updated))
-    })?;
-    let (new_size, text) = match result {
-        Ok(updated) => updated,
-        Err((size, remaining)) => {
-        return whisper(ctx, format!(
-            "⏳ Расти можно раз в {}. Следующая попытка через **{}**.\nСейчас у тебя **{size} см**.",
-            hours_text(growth.cooldown), time_left_text(remaining))).await;
-        }
-    };
-    let icon = if change > 0 { "📈" } else if change < 0 { "📉" } else { "😐" };
-    ctx.say(format!(
-        "{icon} <@{user}>, {text}\nМесто в рейтинге: **#{}**. Следующая попытка — через {}.",
-        data.db.dick_position(guild, new_size)?, hours_text(growth.cooldown))).await?;
-    Ok(())
-}
-
-/// Посмотреть размер
-#[poise::command(slash_command, guild_only)]
-pub async fn dick_size(
-    ctx: Context<'_>,
-    #[description = "Чей размер посмотреть (если не выбрать — твой)"] member: Option<serenity::User>,
-) -> Result<(), Error> {
-    let (data, guild) = (ctx.data(), ctx.guild_id().unwrap().get());
-    let own = member.as_ref().is_none_or(|member| member.id == ctx.author().id);
-    let user = member.map_or(ctx.author().id, |member| member.id);
-    let (size, last_growth) = data.db.dick(guild, user.get())?;
-    let mut text = format!("📏 Размер у <@{user}>: **{size} см** · место в рейтинге **#{}**", data.db.dick_position(guild, size)?);
-    if own {
-        // про время до следующей попытки пишем только самому игроку
-        let passed = db::now() - last_growth;
-        if passed >= data.growth.cooldown as f64 {
-            text += "\n✅ Можно расти: /dick_growth";
-        } else {
-            text += &format!("\n⏳ Следующая попытка через {}", time_left_text(data.growth.cooldown as f64 - passed));
-        }
-    }
-    ctx.say(text).await?;
-    Ok(())
-}
-
-/// Таблица рейтинга (топ-10)
-#[poise::command(slash_command, guild_only)]
-pub async fn dick_leaderboard(ctx: Context<'_>) -> Result<(), Error> {
-    let (data, guild) = (ctx.data(), ctx.guild_id().unwrap());
-    let top = data.db.top_dick(guild.get())?;
-    if top.is_empty() {
-        ctx.say("Пока никто не играл — начни с /dick_growth!").await?;
-        return Ok(());
-    }
-    ctx.defer().await?;
-    let biggest = top.iter().map(|(_, _, size)| *size).max().unwrap_or(1).max(1);
-    let mut rows = Vec::new();
-    for (user, name, size) in top {
-        rows.push(Row {
-            name,
-            picture: Picture::Avatar(avatar_by_id(ctx.serenity_context(), data, user).await),
-            progress: size as f64 / biggest as f64,
-            pill: format!("{size} см"),
-            hint: "размер".to_string(),
-        });
-    }
-    let server = guild.name(ctx).unwrap_or_default();
-    send_png(ctx, render_table(data, "РЕЙТИНГ ЧЛЕНОВ", server, "", rows, "dick_bg").await, "dick_leaderboard.png").await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -316,17 +191,5 @@ mod tests {
                 assert!(choices.contains(&ball_answer(&choices, reply)));
             }
         }
-    }
-
-    #[test]
-    fn growth_texts() {
-        assert_eq!(growth_result(10, 5), (15, "твой член вырос на **5 см**! Теперь он **15 см**.".to_string()));
-        assert_eq!(growth_result(10, -4), (6, "твой член уменьшился на **4 см**… Теперь он **6 см**.".to_string()));
-        assert_eq!(growth_result(3, -8).0, 0);
-        assert!(growth_result(3, -8).1.starts_with("твой член уменьшился на **3 см**"));
-        assert!(growth_result(0, -8).1.contains("меньше уже некуда"));
-        assert!(growth_result(7, 0).1.contains("без изменений"));
-        let growth = GrowthSettings::load(&crate::config::Settings::default());
-        assert_eq!((growth.min, growth.max, growth.cooldown), (-10, 10, 86400));
     }
 }

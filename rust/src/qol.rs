@@ -2,6 +2,7 @@
 use crate::{Context, Error, Shared};
 use poise::serenity_prelude as s;
 
+#[cfg(feature = "voice")]
 pub async fn confirm(ctx: Context<'_>, text: impl Into<String>) -> Result<bool, Error> {
     let accepted = crate::reply::challenge(
         ctx,
@@ -63,7 +64,6 @@ fn section(name: &str) -> usize {
     {
         1
     } else if name.starts_with("word")
-        || name.starts_with("dick")
         || matches!(
             name,
             "games" | "dice" | "roll" | "predskazanie" | "shar" | "rank" | "leaderboard"
@@ -228,7 +228,6 @@ pub async fn server_settings(
         (s::Permissions::ATTACH_FILES, "Прикреплять файлы"),
         (s::Permissions::READ_MESSAGE_HISTORY, "Читать историю"),
         (s::Permissions::MANAGE_MESSAGES, "Удалять спам"),
-        (s::Permissions::MODERATE_MEMBERS, "Тайм-ауты"),
         (s::Permissions::MANAGE_ROLES, "Управлять ролями"),
     ]
     .into_iter()
@@ -267,7 +266,7 @@ pub async fn server_settings(
     } else {
         text.push_str("\nДля проверки голосовых прав зайди в голосовой канал.");
     }
-    text.push_str("\nДля магазина и тайм-аутов роль бота также должна быть выше роли участника.");
+    text.push_str("\nДля выдачи ролей из магазина роль бота должна быть выше этих ролей.");
     ctx.send(
         poise::CreateReply::default()
             .embed(

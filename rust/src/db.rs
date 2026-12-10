@@ -16,7 +16,7 @@ pub struct Pet {
     pub inactive_since: Option<f64>,
 }
 
-fn pet_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Pet> {
+pub(crate) fn pet_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Pet> {
     Ok(Pet {
         id: row.get(0)?,
         species: row.get(1)?,
@@ -132,6 +132,13 @@ impl Database {
                  last_work REAL,
                  PRIMARY KEY (guild_id, user_id)
              );
+             CREATE TABLE IF NOT EXISTS recent_income (
+                 guild_id INTEGER NOT NULL,
+                 user_id  INTEGER NOT NULL,
+                 day      INTEGER NOT NULL,
+                 amount   INTEGER NOT NULL,
+                 PRIMARY KEY (guild_id, user_id, day)
+             );
              CREATE TABLE IF NOT EXISTS daily_bonus (
                  guild_id INTEGER,
                  user_id  INTEGER,
@@ -203,14 +210,6 @@ impl Database {
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
                  guild_id INTEGER, channel_id INTEGER, lang TEXT, day TEXT, user1 INTEGER, user2 INTEGER, bet INTEGER
              );
-             CREATE TABLE IF NOT EXISTS dick (
-                 guild_id    INTEGER,
-                 user_id     INTEGER,
-                 name        TEXT,
-                 size        INTEGER DEFAULT 0,
-                 last_growth REAL    DEFAULT 0,
-                 PRIMARY KEY (guild_id, user_id)
-             );
              CREATE TABLE IF NOT EXISTS reminders (
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
                  guild_id INTEGER, channel_id INTEGER, user_id INTEGER, due REAL, text TEXT
@@ -229,10 +228,6 @@ impl Database {
              CREATE TABLE IF NOT EXISTS weather_cities (
                  guild_id INTEGER, name TEXT, latitude REAL, longitude REAL,
                  PRIMARY KEY (guild_id, name)
-             );
-             CREATE TABLE IF NOT EXISTS warns (
-                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 guild_id INTEGER, user_id INTEGER, moderator_id INTEGER, reason TEXT, created REAL
              );
              CREATE TABLE IF NOT EXISTS ai_history (
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -386,6 +381,7 @@ impl Database {
     }
 
     /// Прибавляет монеты (отрицательное число — отнимает). Возвращает новый баланс.
+    #[cfg(test)]
     pub fn add_money(&self, guild: u64, user: u64, name: &str, start_balance: i64, amount: i64) -> rusqlite::Result<i64> {
         self.transaction(|tx| {
             Wallet { guild, user, name, start: start_balance }.open(tx)?;
@@ -901,43 +897,6 @@ impl Database {
         Ok(found.is_some())
     }
 
-    /// Шуточная игра: (размер, время последней попытки). Новичок начинает с 0 см.
-    pub fn dick(&self, guild: u64, user: u64) -> rusqlite::Result<(i64, f64)> {
-        let row = self
-            .lock()
-            .query_row(
-                "SELECT size, last_growth FROM dick WHERE guild_id = ?1 AND user_id = ?2",
-                params![guild as i64, user as i64],
-                |row| Ok((row.get::<_, Option<i64>>(0)?.unwrap_or(0), row.get::<_, Option<f64>>(1)?.unwrap_or(0.0))),
-            )
-            .optional()?;
-        Ok(row.unwrap_or((0, 0.0)))
-    }
-
-    #[cfg(test)]
-    pub fn set_dick(&self, guild: u64, user: u64, name: &str, size: i64, time: f64) -> rusqlite::Result<()> {
-        self.lock().execute(
-            "INSERT INTO dick (guild_id, user_id, name, size, last_growth) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (guild_id, user_id) DO UPDATE SET
-                 name = excluded.name, size = excluded.size, last_growth = excluded.last_growth",
-            params![guild as i64, user as i64, name, size, time],
-        )?;
-        Ok(())
-    }
-
-    /// Место в рейтинге игры = сколько участников с размером больше, плюс один.
-    pub fn dick_position(&self, guild: u64, size: i64) -> rusqlite::Result<i64> {
-        self.lock().query_row(
-            "SELECT COUNT(*) FROM dick WHERE guild_id = ?1 AND size > ?2",
-            params![guild as i64, size],
-            |row| Ok(row.get::<_, i64>(0)? + 1),
-        )
-    }
-
-    pub fn top_dick(&self, guild: u64) -> rusqlite::Result<Vec<(u64, String, i64)>> {
-        self.top("SELECT user_id, name, size FROM dick WHERE guild_id = ?1 ORDER BY size DESC, name LIMIT 10", guild)
-    }
-
     // ---------- Напоминания ----------
 
     pub fn add_reminder(&self, guild: u64, channel: u64, user: u64, due: f64, text: &str) -> rusqlite::Result<()> {
@@ -1102,49 +1061,6 @@ impl Database {
     pub fn set_last_patchnote(&self, guild: u64, note: &str) -> rusqlite::Result<()> {
         self.lock().execute("UPDATE patchnotes_channel SET last_note = ?1 WHERE guild_id = ?2", params![note, guild as i64])?;
         Ok(())
-    }
-
-    // ---------- Варны ----------
-
-    /// Записывает варн. Возвращает, сколько всего варнов у человека.
-    #[allow(dead_code)] // понадобится модерации через ИИ и анти-спаму
-    pub fn add_warn(&self, guild: u64, user: u64, moderator: u64, reason: &str, time: f64) -> rusqlite::Result<i64> {
-        let connection = self.lock();
-        connection.execute(
-            "INSERT INTO warns (guild_id, user_id, moderator_id, reason, created) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![guild as i64, user as i64, moderator as i64, reason, time],
-        )?;
-        connection.query_row(
-            "SELECT COUNT(*) FROM warns WHERE guild_id = ?1 AND user_id = ?2",
-            params![guild as i64, user as i64],
-            |row| row.get(0),
-        )
-    }
-
-    /// Последние 10 варнов человека (кто выдал, причина, когда) и сколько их всего.
-    #[allow(clippy::type_complexity)]
-    pub fn warns(&self, guild: u64, user: u64) -> rusqlite::Result<(Vec<(u64, String, f64)>, i64)> {
-        let connection = self.lock();
-        let mut statement = connection.prepare(
-            "SELECT moderator_id, reason, created FROM warns WHERE guild_id = ?1 AND user_id = ?2 ORDER BY id DESC LIMIT 10",
-        )?;
-        let rows: rusqlite::Result<Vec<(u64, String, f64)>> = statement
-            .query_map(params![guild as i64, user as i64], |row| {
-                Ok((row.get::<_, i64>(0)? as u64, row.get::<_, Option<String>>(1)?.unwrap_or_default(),
-                    row.get::<_, Option<f64>>(2)?.unwrap_or(0.0)))
-            })?
-            .collect();
-        let total = connection.query_row(
-            "SELECT COUNT(*) FROM warns WHERE guild_id = ?1 AND user_id = ?2",
-            params![guild as i64, user as i64],
-            |row| row.get(0),
-        )?;
-        Ok((rows?, total))
-    }
-
-    /// Снимает все варны. Возвращает, сколько их было.
-    pub fn clear_warns(&self, guild: u64, user: u64) -> rusqlite::Result<usize> {
-        self.lock().execute("DELETE FROM warns WHERE guild_id = ?1 AND user_id = ?2", params![guild as i64, user as i64])
     }
 
     // ---------- ИИ ----------
@@ -1654,7 +1570,7 @@ mod tests {
     }
 
     #[test]
-    fn duel_and_growth_rows() {
+    fn duel_rows() {
         let db = Database::in_memory().unwrap();
         db.word_start("word_daily", 7, 1, "2026-11-10", "apfel").unwrap();
         db.set_word_guesses("word_daily", 7, 1, "2026-11-10", "kerze,apfel").unwrap();
@@ -1679,13 +1595,6 @@ mod tests {
         db.add_money_by_id(7, 1, 400).unwrap();
         assert_eq!(db.wallet(7, 1, "Alice", 500).unwrap().0, 900);
 
-        assert_eq!(db.dick(7, 1).unwrap(), (0, 0.0));
-        db.set_dick(7, 1, "Alice", 12, 100.0).unwrap();
-        db.set_dick(7, 2, "Bob", 30, 100.0).unwrap();
-        db.set_dick(7, 1, "Alice", 15, 200.0).unwrap();
-        assert_eq!(db.dick(7, 1).unwrap(), (15, 200.0));
-        assert_eq!((db.dick_position(7, 15).unwrap(), db.dick_position(7, 30).unwrap()), (2, 1));
-        assert_eq!(db.top_dick(7).unwrap()[0], (2, "Bob".to_string(), 30));
     }
 
     #[test]
@@ -1718,7 +1627,7 @@ mod tests {
     }
 
     #[test]
-    fn channels_notes_warns() {
+    fn channels_and_notes() {
         let db = Database::in_memory().unwrap();
         db.set_games_channel(7, Some(55)).unwrap();
         db.set_games_channel(7, Some(66)).unwrap();
@@ -1737,12 +1646,6 @@ mod tests {
         db.set_patchnotes_channel(8, None).unwrap();
         assert_eq!(db.patchnotes_channels().unwrap().len(), 1);
 
-        assert_eq!(db.add_warn(7, 1, 99, "спам", 100.0).unwrap(), 1);
-        assert_eq!(db.add_warn(7, 1, 99, "флуд", 200.0).unwrap(), 2);
-        let (rows, total) = db.warns(7, 1).unwrap();
-        assert_eq!((total, rows[0].clone()), (2, (99, "флуд".to_string(), 200.0))); // последний — первым
-        assert_eq!(db.clear_warns(7, 1).unwrap(), 2);
-        assert_eq!(db.warns(7, 1).unwrap().1, 0);
     }
 
     #[test]

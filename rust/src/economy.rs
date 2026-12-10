@@ -8,9 +8,14 @@ use chrono::{Duration, NaiveDate, TimeZone};
 use poise::serenity_prelude as serenity;
 use rand::seq::IndexedRandom;
 use rand::Rng;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, OptionalExtension, Transaction};
 
 pub const MAX_BET: i64 = 1_000_000;
+const INCOME_DAYS: i64 = 7;
+const WORK_BONUS_CAP: i64 = 100;
+const DAILY_BONUS_CAP: i64 = 200;
+// This much qualified income is enough to reach either cap.
+const INCOME_CAP: i64 = INCOME_DAYS * 2_000;
 const ALL_IN_WORDS: [&str; 7] = ["all", "все", "всё", "ва-банк", "вабанк", "allin", "all-in"];
 const WORK_TEXTS: [&str; 10] = [
     "Ремонт осциллографа в лаборатории",
@@ -40,7 +45,7 @@ pub struct EconomySettings {
 
 impl EconomySettings {
     pub fn load(settings: &crate::config::Settings) -> Self {
-        let (a, b) = (settings.int("economy", "work_min", 150), settings.int("economy", "work_max", 400));
+        let (a, b) = (settings.int("economy", "work_min", 250), settings.int("economy", "work_max", 500));
         let zone = settings.text("economy", "timezone", "Europe/Moscow");
         Self {
             start_balance: settings.int("economy", "start_balance", 500),
@@ -48,7 +53,7 @@ impl EconomySettings {
             work_min: a.min(b).max(0),
             work_max: a.max(b).max(0),
             min_bet: settings.int("economy", "min_bet", 10).max(1),
-            daily_bonus: settings.int("economy", "daily_bonus", 200).max(0),
+            daily_bonus: settings.int("economy", "daily_bonus", 350).max(0),
             daily_streak_bonus: settings.int("economy", "daily_streak_bonus", 50).max(0),
             daily_streak_max: settings.int("economy", "daily_streak_max", 7).max(1),
             timezone: zone.parse().unwrap_or_else(|_| {
@@ -96,25 +101,79 @@ pub fn parse_bet(text: &str, balance: i64, min_bet: i64) -> Result<i64, String> 
     Ok(bet)
 }
 
+fn income_day(now: f64) -> i64 {
+    (now / 86_400.0).floor() as i64
+}
+
+/// Credits only renewable income sources. Transfers, claims and adjustments use change_balance.
+pub(crate) fn credit_regular_income(
+    tx: &Transaction<'_>, wallet: Wallet<'_>, amount: i64, now: f64,
+) -> rusqlite::Result<i64> {
+    wallet.open(tx)?;
+    let balance = db::change_balance(tx, wallet.guild, wallet.user, amount)?;
+    if amount > 0 {
+        let day = income_day(now);
+        tx.execute(
+            "INSERT INTO recent_income (guild_id, user_id, day, amount) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (guild_id, user_id, day) DO UPDATE SET amount = MIN(?5, recent_income.amount + excluded.amount)",
+            params![wallet.guild as i64, wallet.user as i64, day, amount.min(INCOME_CAP), INCOME_CAP],
+        )?;
+        tx.execute(
+            "DELETE FROM recent_income WHERE guild_id = ?1 AND user_id = ?2 AND day < ?3",
+            params![wallet.guild as i64, wallet.user as i64, day - INCOME_DAYS + 1],
+        )?;
+    }
+    Ok(balance)
+}
+
+fn recent_income(tx: &Transaction<'_>, wallet: Wallet<'_>, now: f64) -> rusqlite::Result<i64> {
+    let day = income_day(now);
+    tx.query_row(
+        "SELECT COALESCE(SUM(amount), 0) FROM recent_income
+         WHERE guild_id = ?1 AND user_id = ?2 AND day BETWEEN ?3 AND ?4",
+        params![wallet.guild as i64, wallet.user as i64, day - INCOME_DAYS + 1, day],
+        |row| row.get(0),
+    )
+}
+
+struct Claim {
+    base: i64,
+    bonus: i64,
+    balance: i64,
+}
+
+impl Claim {
+    fn total(&self) -> i64 {
+        self.base + self.bonus
+    }
+}
+
+fn credit_claim(tx: &Transaction<'_>, wallet: Wallet<'_>, base: i64, bonus: i64) -> rusqlite::Result<Claim> {
+    let total = base.checked_add(bonus).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, base))?;
+    let balance = db::change_balance(tx, wallet.guild, wallet.user, total)?;
+    Ok(Claim { base, bonus, balance })
+}
+
 fn claim_work(
     database: &db::Database,
     wallet: Wallet<'_>,
     earned: i64,
     time: f64,
     cooldown: i64,
-) -> rusqlite::Result<Result<i64, (i64, f64)>> {
+) -> rusqlite::Result<Result<Claim, (i64, f64)>> {
     database.transaction(|tx| {
         let (balance, last_work) = wallet.open(tx)?;
         let remaining = last_work + cooldown as f64 - time;
         if remaining > 0.0 {
             return Ok(Err((balance, remaining)));
         }
-        let balance = db::change_balance(tx, wallet.guild, wallet.user, earned)?;
+        let bonus = (recent_income(tx, wallet, time)? / (INCOME_DAYS * 20)).min(WORK_BONUS_CAP);
+        let claim = credit_claim(tx, wallet, earned, bonus)?;
         tx.execute(
             "UPDATE economy SET last_work = ?3 WHERE guild_id = ?1 AND user_id = ?2",
             params![wallet.guild as i64, wallet.user as i64, time],
         )?;
-        Ok(Ok(balance))
+        Ok(Ok(claim))
     })
 }
 
@@ -123,7 +182,8 @@ fn claim_daily(
     wallet: Wallet<'_>,
     economy: &EconomySettings,
     today: NaiveDate,
-) -> rusqlite::Result<Result<(i64, i64, i64), i64>> {
+    time: f64,
+) -> rusqlite::Result<Result<(i64, Claim), i64>> {
     database.transaction(|tx| {
         let last = tx.query_row(
             "SELECT last_day, streak FROM daily_bonus WHERE guild_id = ?1 AND user_id = ?2",
@@ -134,14 +194,14 @@ fn claim_daily(
             return Ok(Err(last.map_or(0, |(_, streak)| streak)));
         };
         wallet.open(tx)?;
-        let reward = economy.daily_reward(streak);
-        let balance = db::change_balance(tx, wallet.guild, wallet.user, reward)?;
+        let bonus = (recent_income(tx, wallet, time)? / (INCOME_DAYS * 10)).min(DAILY_BONUS_CAP);
+        let claim = credit_claim(tx, wallet, economy.daily_reward(streak), bonus)?;
         tx.execute(
             "INSERT INTO daily_bonus (guild_id, user_id, last_day, streak) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (guild_id, user_id) DO UPDATE SET last_day = excluded.last_day, streak = excluded.streak",
             params![wallet.guild as i64, wallet.user as i64, today.to_string(), streak],
         )?;
-        Ok(Ok((streak, reward, balance)))
+        Ok(Ok((streak, claim)))
     })
 }
 
@@ -198,15 +258,16 @@ pub async fn work(ctx: Context<'_>) -> Result<(), Error> {
         (rng.random_range(economy.work_min..=economy.work_max), *WORK_TEXTS.choose(&mut rng).unwrap())
     };
     let wallet = Wallet { guild, user, name: &name, start: economy.start_balance };
-    let balance = match claim_work(&data.db, wallet, earned, db::now(), economy.work_cooldown)? {
-        Ok(balance) => balance,
+    let claim = match claim_work(&data.db, wallet, earned, db::now(), economy.work_cooldown)? {
+        Ok(claim) => claim,
         Err((balance, remaining)) => return whisper(ctx, format!(
             "⏳ Рано! Следующая смена через **{}**. Баланс: {}.",
             time_left_text(remaining), money_text(balance))).await,
     };
     say(ctx, format!(
-        "💼 {job} — <@{user}> получает **+{}**.\nБаланс: **{}**. Следующая смена — через {}.",
-        money_text(earned), money_text(balance), hours_text(economy.work_cooldown))).await
+        "💼 {job} — <@{user}> получает **+{}**.\nБаза: {} · Бонус за активность: {}\nБаланс: **{}**. Следующая смена — через {}.",
+        money_text(claim.total()), money_text(claim.base), money_text(claim.bonus),
+        money_text(claim.balance), hours_text(economy.work_cooldown))).await
 }
 
 /// Забрать ежедневный бонус (каждый день подряд — больше)
@@ -217,23 +278,23 @@ pub async fn daily(ctx: Context<'_>) -> Result<(), Error> {
     let name = display_name(ctx).await;
     let today = chrono::Utc::now().with_timezone(&economy.timezone).date_naive();
     let wallet = Wallet { guild, user, name: &name, start: economy.start_balance };
-    let (streak, reward, balance) = match claim_daily(&data.db, wallet, economy, today)? {
+    let (streak, claim) = match claim_daily(&data.db, wallet, economy, today, db::now())? {
         Ok(grant) => grant,
         Err(streak) => {
             let midnight = (today + Duration::days(1)).and_hms_opt(0, 0, 0).unwrap();
             let tomorrow = economy.timezone.from_local_datetime(&midnight).earliest().map(|time| time.timestamp()).unwrap_or(0);
             return whisper(ctx, format!(
-                "🎁 Сегодняшний бонус уже забран. Следующий — <t:{tomorrow}:R> (+{}).",
+                "🎁 Сегодняшний бонус уже забран. Следующий — <t:{tomorrow}:R> (база {}).",
                 money_text(economy.daily_reward(streak.saturating_add(1))))).await;
         }
     };
     let mut text = format!(
-        "🎁 <@{user}> забирает ежедневный бонус: **+{}**. Баланс: **{}**.\n🔥 Дней подряд: **{streak}**",
-        money_text(reward), money_text(balance));
+        "🎁 <@{user}> получает **+{}**.\nБаза с учётом серии: {} · Бонус за активность: {}\nБаланс: **{}**. 🔥 Дней подряд: **{streak}**",
+        money_text(claim.total()), money_text(claim.base), money_text(claim.bonus), money_text(claim.balance));
     if streak < economy.daily_streak_max {
-        text += &format!(" — завтра будет +{}.", money_text(economy.daily_reward(streak + 1)));
+        text += &format!(" — база завтра {}.", money_text(economy.daily_reward(streak + 1)));
     } else {
-        text += " — это максимальный бонус, главное не пропускать.";
+        text += " — база достигла максимума серии.";
     }
     say(ctx, text).await
 }
@@ -307,7 +368,7 @@ mod tests {
     fn daily_rewards_grow_and_stop() {
         let economy = settings();
         let rewards: Vec<i64> = (1..=9).map(|streak| economy.daily_reward(streak)).collect();
-        assert_eq!(rewards, [200, 250, 300, 350, 400, 450, 500, 500, 500]);
+        assert_eq!(rewards, [350, 400, 450, 500, 550, 600, 650, 650, 650]);
     }
 
     #[test]
@@ -336,6 +397,38 @@ mod tests {
     fn default_settings() {
         let economy = settings();
         assert_eq!((economy.start_balance, economy.work_cooldown, economy.work_min, economy.work_max, economy.min_bet),
-                   (500, 8 * 3600, 150, 400, 10));
+                   (500, 8 * 3600, 250, 500, 10));
+    }
+
+    #[test]
+    fn activity_bonus_uses_qualified_recent_earnings_without_compounding() {
+        let database = db::Database::in_memory().unwrap();
+        let economy = settings();
+        let wallet = Wallet { guild: 7, user: 1, name: "Alice", start: 500 };
+        let other_guild = Wallet { guild: 8, ..wallet };
+        let recipient = Wallet { user: 2, ..wallet };
+        let time = 10.0 * 86_400.0;
+        let today = NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
+
+        let new_work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
+        let (_, new_daily) = claim_daily(&database, wallet, &economy, today, time).unwrap().unwrap();
+        assert_eq!((new_work.bonus, new_daily.bonus), (0, 0));
+        transfer_money(&database, wallet, recipient, 100).unwrap().unwrap();
+        database.add_money(7, 1, "Alice", 500, 50_000).unwrap();
+        database.transaction(|tx| {
+            credit_regular_income(tx, wallet, 70_000, time - 7.0 * 86_400.0)?;
+            credit_regular_income(tx, other_guild, 70_000, time)?;
+            credit_regular_income(tx, wallet, 7_000, time)?;
+            Ok(())
+        }).unwrap();
+        let work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
+        let (_, daily) = claim_daily(&database, wallet, &economy, today.succ_opt().unwrap(), time + 86_400.0)
+            .unwrap().unwrap();
+        assert_eq!((work.base, work.bonus, daily.base, daily.bonus), (250, 50, 400, 100));
+        database.transaction(|tx| credit_regular_income(tx, wallet, 70_000, time)).unwrap();
+        let work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
+        let (_, daily) = claim_daily(&database, wallet, &economy, today + Duration::days(2), time + 2.0 * 86_400.0)
+            .unwrap().unwrap();
+        assert_eq!((work.bonus, daily.bonus), (100, 200));
     }
 }

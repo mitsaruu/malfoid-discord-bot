@@ -3,7 +3,7 @@
 
 use crate::admin::report_error;
 use crate::ai::{self, is_letter};
-use crate::moderation::{self, Requester};
+use crate::moderation;
 use crate::reply::user_name;
 use crate::{db, Data, Shared};
 use poise::serenity_prelude as serenity;
@@ -103,20 +103,20 @@ struct SpamEntry {
     message: (u64, u64), // (канал, сообщение) — чтобы удалить
 }
 
-/// Последние сообщения каждого участника и когда его последний раз наказали.
+/// Последние сообщения по каналам и время последней записи о спаме по участникам.
 #[derive(Default)]
 pub struct SpamTracker {
     recent: HashMap<(u64, u64, u64), Vec<SpamEntry>>,
     last_cleanup: f64,
-    punished: HashMap<(u64, u64), f64>,
+    last_logged: HashMap<(u64, u64), f64>,
 }
 
-/// Итог проверки: какие сообщения удалить, за что и выдавать ли варн (за один спам — один варн).
+/// Какие сообщения удалить, почему и нужна ли запись в журнале.
 #[derive(Debug, PartialEq)]
 pub struct Spam {
     pub messages: Vec<(u64, u64)>,
     pub reason: &'static str,
-    pub punish: bool,
+    pub log: bool,
 }
 
 pub fn has_link(text: &str) -> bool {
@@ -130,7 +130,7 @@ impl SpamTracker {
         let text = content.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
         if now - self.last_cleanup >= 60.0 {
             self.recent.retain(|_, entries| entries.last().is_some_and(|entry| now - entry.time <= settings.spam_window));
-            self.punished.retain(|_, last| now - *last < 60.0);
+            self.last_logged.retain(|_, last| now - *last < 60.0);
             self.last_cleanup = now;
         }
         let recent = self.recent.entry((key.0, key.1, message.0)).or_default();
@@ -151,16 +151,16 @@ impl SpamTracker {
         };
         let messages = recent[recent.len() - length..].iter().map(|entry| entry.message).collect();
         recent.clear();
-        // за этот спам уже наказали — просто молча чистим
-        let punish = self.punished.get(&key).is_none_or(|last| now - last >= 60.0);
-        if punish {
-            self.punished.insert(key, now);
+        // Не чаще одной записи в минуту на участника сервера.
+        let log = self.last_logged.get(&key).is_none_or(|last| now - last >= 60.0);
+        if log {
+            self.last_logged.insert(key, now);
         }
-        Some(Spam { messages, reason, punish })
+        Some(Spam { messages, reason, log })
     }
 }
 
-/// Проверяет сообщение на спам. true — это спам: сообщения удалены, участнику выдан варн.
+/// Обнаруживает спам, пытается удалить сообщения и пишет в журнал сервера.
 async fn check_spam(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId, message: &serenity::Message) -> bool {
     if !data.chat.settings.antispam || ctx.cache.guild(guild).is_none() {
         return false;
@@ -172,21 +172,23 @@ async fn check_spam(ctx: &serenity::Context, data: &Data, guild: serenity::Guild
     let key = (guild.get(), message.author.id.get());
     let ids = (message.channel_id.get(), message.id.get());
     let Some(spam) = locked(&data.chat.spam).check(&data.chat.settings, key, db::now(), &message.content, ids) else { return false };
+    let mut deleted = 0;
     for (channel, id) in &spam.messages {
-        // убираем спам из чата (если у бота есть право «Управлять сообщениями»)
-        let _ = serenity::ChannelId::new(*channel).delete_message(ctx, serenity::MessageId::new(*id)).await;
+        if serenity::ChannelId::new(*channel)
+            .delete_message(ctx, serenity::MessageId::new(*id))
+            .await
+            .is_ok()
+        {
+            deleted += 1;
+        }
     }
-    if !spam.punish {
-        return true;
+    if spam.log {
+        let log = format!(
+            "🚫 {} от <@{}> в <#{}>. Удалено сообщений: {deleted}/{}.",
+            spam.reason, message.author.id, message.channel_id, spam.messages.len(),
+        );
+        moderation::send_log(ctx, data, guild, &log).await;
     }
-    let bot = ctx.cache.current_user().id.get();
-    let Ok((count, minutes)) = moderation::give_warn(ctx, data, guild, message.author.id, bot, spam.reason, "").await else { return true };
-    let mut result = format!("🚫 <@{}> получает варн №{count}: {}.", message.author.id, spam.reason);
-    if let Some(minutes) = minutes {
-        result.push_str(&format!(" И тайм-аут на {}.", ai::minutes_text(minutes)));
-    }
-    let _ = message.channel_id.send_message(ctx, no_pings(&result)).await;
-    moderation::send_log(ctx, data, guild, &format!("{result} Канал: <#{}>", message.channel_id)).await;
     true
 }
 
@@ -446,31 +448,17 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
         }
         return;
     };
-    let moderation = match moderation::requested_action(&question, replied.map(|post| post.author.id.get()), bot.get()) {
-        Some(Ok(action)) => Some((Requester { ctx, guild, user: message.author.id }, action)),
-        Some(Err(error)) => {
-            let _ = message.channel_id.send_message(ctx, no_pings(error).reference_message(message)).await;
-            return;
-        }
-        None => None,
-    };
-
     let typing = message.channel_id.start_typing(&ctx.http); // «бот печатает…», пока ИИ думает
     let mut images = Vec::new();
-    let chat = if moderation.is_none() {
-        for attachment in attachments {
-            match ai::download_image(data, attachment).await {
-                Ok(bytes) => images.push((bytes, ai::image_type(attachment.content_type.as_deref()))),
-                Err(error) => report_error(&ctx.http, data, Some(guild), "Скачивание картинки для ИИ", &error.to_string()).await,
-            }
+    for attachment in attachments {
+        match ai::download_image(data, attachment).await {
+            Ok(bytes) => images.push((bytes, ai::image_type(attachment.content_type.as_deref()))),
+            Err(error) => report_error(&ctx.http, data, Some(guild), "Скачивание картинки для ИИ", &error.to_string()).await,
         }
-        chat_context(ctx, guild, message).await
-    } else {
-        String::new()
-    };
-    let extras = ai::Extras { chat, moderation };
+    }
+    let chat = chat_context(ctx, guild, message).await;
     let name = message_author_name(message);
-    let mut answer = match ai::ask(data, &question, &name, message.channel_id.get(), images, extras).await {
+    let mut answer = match ai::ask(data, &question, &name, message.channel_id.get(), images, &chat).await {
         Ok(answer) => answer,
         Err(error) => {
             report_error(&ctx.http, data, Some(guild), "ИИ (ответ на сообщение)", &error.to_string()).await;
@@ -532,7 +520,7 @@ pub async fn on_message(ctx: &serenity::Context, data: &Data, message: &serenity
     remember_names(data, guild.get(), message);
     locked(&data.chat.last_activity).insert(guild.get(), (message.channel_id.get(), db::now())); // здесь общаются
     if check_spam(ctx, data, guild, message).await {
-        return; // спам — сообщения удалены, человеку выдан варн
+        return; // спам не обрабатываем дальше
     }
     if data.ai.discord_ready() && is_addressed_to_bot(bot, message) {
         ai_reply(ctx, data, guild, message).await;
@@ -570,7 +558,7 @@ async fn chatter_text(ctx: &serenity::Context, data: &Data, guild: serenity::Gui
     if answer.text.is_empty() || ai::has_ignore_tag(&answer.text) {
         return Ok(None);
     }
-    let text = ai::without_tags(&answer.text); // сама по себе никого не наказывает
+    let text = ai::without_tags(&answer.text);
     Ok(Some(if data.ai.settings.one_line { ai::to_one_line(&text) } else { text }).filter(|text| !text.is_empty()))
 }
 
@@ -649,12 +637,21 @@ mod tests {
             assert_eq!(tracker.check(&chat, key, i as f64, "Купи  СЛОНА", (9, i)), None);
         }
         let spam = tracker.check(&chat, key, 3.0, "купи слона", (9, 3)).unwrap();
-        assert_eq!((spam.messages.len(), spam.reason, spam.punish), (4, "спам одинаковыми сообщениями", true));
-        // ещё раз в ту же минуту — чистим, но второй варн не даём
+        assert_eq!(spam.messages, [(9, 0), (9, 1), (9, 2), (9, 3)]);
+        assert_eq!(spam.reason, "спам одинаковыми сообщениями");
+        assert!(spam.log);
+        // Следующая серия в ту же минуту тоже удаляется.
         for i in 4..7 {
             tracker.check(&chat, key, i as f64, "купи слона", (9, i));
         }
-        assert!(!tracker.check(&chat, key, 7.0, "купи слона", (9, 7)).unwrap().punish);
+        let spam = tracker.check(&chat, key, 7.0, "купи слона", (9, 7)).unwrap();
+        assert_eq!(spam.messages, [(9, 4), (9, 5), (9, 6), (9, 7)]);
+        assert!(!spam.log);
+        for id in 8..11 {
+            assert_eq!(tracker.check(&chat, key, 60.0, "купи слона", (9, id)), None);
+        }
+        let spam = tracker.check(&chat, key, 63.0, "купи слона", (9, 11)).unwrap();
+        assert!(spam.log);
         // старые сообщения за окном не считаются
         let mut tracker = SpamTracker::default();
         for i in 0..3 {

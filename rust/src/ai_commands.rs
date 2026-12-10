@@ -147,8 +147,8 @@ pub async fn summary(
             return Ok(());
         }
     };
-    let text = ai::strip_tags(&answer.text, &ai::MOD_TAGS);
-    let text = if text.is_empty() { "🤔 ИИ не дал ответа.".to_string() } else { text };
+    let text = answer.text.trim();
+    let text = if text.is_empty() { "🤔 ИИ не дал ответа." } else { text };
     for part in ai::split_message(&format!("📝 **О чём говорили за {hours} ч** ({} сообщений):\n{text}", lines.len()), 1900) {
         ctx.send(poise::CreateReply::default().content(part).ephemeral(true).allowed_mentions(serenity::CreateAllowedMentions::new())).await?;
         if !text.is_empty() { delivery.delivered(); }
@@ -293,7 +293,8 @@ pub async fn quiz(
         }
         press.create_response(ctx, serenity::CreateInteractionResponse::Acknowledge).await?;
         let name = guild_name(&press);
-        let balance = data.db.add_money(guild, press.user.id.get(), &name, data.economy.start_balance, reward)?;
+        let wallet = db::Wallet { guild, user: press.user.id.get(), name: &name, start: data.economy.start_balance };
+        let balance = data.db.transaction(|tx| crate::economy::credit_regular_income(tx, wallet, reward, db::now()))?;
         let won = serenity::EditInteractionResponse::new()
             .content(result(format!(
                 "🏆 Первым правильно ответил <@{}>: **+{}** (баланс {}).", press.user.id, money_text(reward), money_text(balance))))

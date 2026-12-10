@@ -156,14 +156,24 @@ function fixture(game, { reduced = false, audio = true, avatar = false } = {}) {
 }
 
 const pocket = 360 / 37;
-const openRound = { id: "round", remaining_ms: 1000, your_bets: [], bet_count: 0, player_count: 0 };
+const openRound = {
+  id: "round", phase: "betting", duration_ms: 15000, remaining_ms: 15000,
+  your_bets: [], bet_count: 0, player_count: 0,
+};
 const receipt = (number, net) => ({
   id: "round", number, refunded: number === null, your_bets: [],
   players: [{ id: "2", name: "Other", net: 35 },
     ...(net === undefined ? [] : [{ id: "1", name: "Viewer", net }])],
 });
-const rouletteState = (round = null, last_result = null) =>
-  ({ user_id: "1", round_id: "round", round, last_result, balance: 500, min_bet: 10, max_bet: 500, max_bets: 10 });
+const spinningRound = (number, fields = {}) => ({
+  ...openRound, phase: "spinning", duration_ms: 5000, remaining_ms: 5000, number, ...fields,
+});
+const resultsRound = (result) => ({
+  ...openRound, id: result.id, phase: "results", duration_ms: 3000, remaining_ms: 3000,
+  bets: result.bets, your_bets: result.your_bets,
+});
+const rouletteState = (round = openRound, last_result = null) =>
+  ({ user_id: "1", round_id: round.id, round, last_result, balance: 500, min_bet: 10, max_bet: 500, max_bets: 10 });
 const roundBet = (user_id, name, space, amount) => ({ user_id, name, space, amount });
 const rotation = (wheel) => Number(wheel.style.transform?.match(/rotate\((.+)deg\)/)?.[1] ?? 0);
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≈ ${expected}`);
@@ -175,13 +185,64 @@ function assertPocket(ball, wheel, index) {
   near(parseFloat(ball.style.top), 50 - 34.2 * Math.cos(angle));
 }
 
+test("roulette joins a shared spin in progress and only the server opens the next window", async () => {
+  const f = fixture("roulette");
+  const ball = f.node("roulette-ball");
+  const cell = f.nodes("roulette-cell roulette-cell--number")[0];
+  const result = receipt(0);
+  f.view.show();
+  await f.respond("state", rouletteState(spinningRound(0, { remaining_ms: 2000 })));
+  assert.equal(cell.disabled, true);
+  assert.equal(f.node("roulette-clock").textContent, "0:02");
+  f.frame(0);
+  assert.equal(ball.hidden, false);
+  assert.ok(parseFloat(ball.style.top) > 1, "the ball is already away from the launch point");
+  assert.equal(f.sounds.includes("roulette.launch"), false);
+  f.frame(2000);
+  assertPocket(ball, f.node("roulette-wheel"), 0);
+  assert.equal(f.node("roulette-result-number").textContent, "—");
+
+  await f.poll(rouletteState(resultsRound(result), result));
+  assert.equal(f.node("roulette-result-number").textContent, 0);
+  assert.equal(cell.disabled, true);
+  await f.poll(rouletteState({ ...openRound, id: "next", remaining_ms: 13500 }, result));
+  assert.equal(cell.disabled, false);
+  assert.equal(f.node("roulette-clock").textContent, "0:14");
+  assert.equal(f.node("roulette-result-number").textContent, "—");
+});
+
+test("roulette locks at the countdown deadline even before the next state reply", async () => {
+  const f = fixture("roulette");
+  f.view.show();
+  await f.respond("state", rouletteState({ ...openRound, remaining_ms: 600 }));
+  const cell = f.nodes("roulette-cell roulette-cell--number")[0];
+  cell.dispatchEvent(new Event("click"));
+  assert.equal(f.node("roulette-submit").disabled, false);
+  assert.equal([...f.timers.values()][0].delay, 600);
+  f.time(600);
+  for (const tick of f.intervals.values()) tick();
+  assert.equal(f.node("roulette-submit").disabled, true);
+  f.node("roulette-form").dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(f.calls.length, 1);
+});
+
+test("roulette shows the settled pocket immediately when reloaded during results", async () => {
+  const f = fixture("roulette");
+  const result = receipt(32, -1);
+  f.view.show();
+  await f.respond("state", rouletteState(resultsRound(result), result));
+  assert.equal(f.node("roulette-result-number").textContent, 32);
+  assertPocket(f.node("roulette-ball"), f.node("roulette-wheel"), 1);
+  assert.deepEqual(f.sounds, []);
+});
+
 test("roulette keeps individual stakes visible and reveals their payouts only after landing", async () => {
   const f = fixture("roulette", { avatar: true });
   const bets = [roundBet("2", "Алиса", "red", 10), roundBet("2", "Алиса", "3", 15)];
+  const lockedBets = [...bets, roundBet("3", "Борис", "black", 30)];
   const settled = {
     ...receipt(3),
-    bets: [...bets.map((bet, i) => ({ ...bet, payout: [20, 540][i] })),
-      { ...roundBet("3", "Борис", "black", 30), payout: 0 }],
+    bets: lockedBets.map((bet, i) => ({ ...bet, payout: [20, 540, 0][i] })),
   };
   const textOf = (className) => f.nodes(className).map((node) => String(node.textContent));
 
@@ -194,14 +255,15 @@ test("roulette keeps individual stakes visible and reveals their payouts only af
   assert.deepEqual(textOf("roulette-bet-amount"), ["10", "15"]);
   assert.deepEqual(textOf("roulette-bet-payout"), []);
 
-  await f.poll(rouletteState(null, settled));
+  await f.poll(rouletteState(spinningRound(3, { bets: lockedBets })));
   assert.deepEqual(textOf("roulette-bet-position"), ["Красное", "3", "Чёрное"]);
-  f.frame(2799);
+  f.frame(4999);
   assert.deepEqual(textOf("roulette-bet-payout"), []);
-  f.frame(2800);
+  f.frame(5000);
+  await f.poll(rouletteState(resultsRound(settled), settled));
   assert.equal(f.node("roulette-result-number").textContent, 3);
   assert.deepEqual(textOf("roulette-bet-payout"), ["Выплата 20", "Выплата 540", "Выплата 0"]);
-  await f.poll(rouletteState(null, settled));
+  await f.poll(rouletteState(resultsRound(settled), settled));
   assert.equal(f.nodes("roulette-bet-payout").length, 3);
 
   const next = { ...openRound, id: "next", bets: [roundBet("4", "Вера", "0", 25)] };
@@ -217,14 +279,15 @@ test("roulette does not put a previous spin's payouts on an already open round",
   f.view.show();
   await f.respond("state", rouletteState({ ...openRound, bets: [roundBet("1", "Алиса", "3", 10)] }));
   const settled = { ...receipt(3, 350), bets: [{ ...roundBet("1", "Алиса", "3", 10), payout: 360 }] };
-  await f.poll(rouletteState(null, settled));
+  await f.poll(rouletteState(spinningRound(3)));
   const next = { ...openRound, id: "next", bets: [roundBet("2", "Борис", "black", 20)] };
   await f.poll(rouletteState(next, settled));
-  f.frame(2800);
+  f.frame(5000);
   assert.equal(f.node("roulette-bet-position").textContent, "Чёрное");
   assert.equal(f.nodes("roulette-bet-payout").length, 0);
   assert.equal(f.node("roulette-result-number").textContent, "—");
-  assert.ok(f.sounds.includes("roulette.land"));
+  assert.equal(f.sounds.includes("roulette.land"), false);
+  assert.equal(f.node("roulette-ball").hidden, true);
 });
 
 test("roulette spins at a steady speed before the first state reply and during betting", async () => {
@@ -238,14 +301,15 @@ test("roulette spins at a steady speed before the first state reply and during b
   near(rotation(wheel), .5 * pocket);
   assert.equal(ball.hidden, true);
   assert.deepEqual(f.sounds, []);
-  await f.respond("state", rouletteState(null, receipt(32)));
+  const previous = { ...receipt(32), id: "previous" };
+  await f.respond("state", rouletteState(openRound, previous));
   assert.equal(ball.hidden, true, "an old receipt is not a launch");
   f.frame(1000);
   near(rotation(wheel), pocket);
   f.frame(3200);
   near(rotation(wheel), 3.2 * pocket);
   assert.deepEqual(f.sounds, ["roulette.tick", "roulette.tick"], "late frames skip stale sounds");
-  await f.poll(rouletteState(openRound, receipt(32)));
+  await f.poll(rouletteState(openRound, previous));
   f.frame(4000);
   near(rotation(wheel), 4 * pocket);
   assert.equal(ball.hidden, true);
@@ -274,7 +338,7 @@ test("roulette resumes ticking at the next rendered pocket after a partial turn"
   assert.deepEqual(f.sounds, ["roulette.tick"]);
 });
 
-test("roulette launches from the last painted angle and hides the landed ball at the first idle step", async () => {
+test("roulette launches from the last painted angle and holds the landed ball through results", async () => {
   const f = fixture("roulette");
   const wheel = f.node("roulette-wheel");
   const ball = f.node("roulette-ball");
@@ -284,20 +348,23 @@ test("roulette launches from the last painted angle and hides the landed ball at
   const rendered = rotation(wheel);
   assert.ok(rendered > 39 * pocket && rendered < 40 * pocket);
   f.time(39990);
-  await f.poll(rouletteState(null, receipt(3)));
+  const result = receipt(3);
+  await f.poll(rouletteState(spinningRound(3)));
   near(rotation(wheel), rendered);
   assert.equal(ball.hidden, false);
   assert.equal(f.sounds.at(-1), "roulette.launch");
   f.frame(39990);
   near(rotation(wheel), rendered);
-  f.frame(42790);
+  f.frame(44990);
+  await f.poll(rouletteState(resultsRound(result), result));
   assertPocket(ball, wheel, 35);
   assert.equal(f.node("roulette-result-number").textContent, 3);
-  assert.deepEqual(f.sounds.slice(-2), ["roulette.launch", "roulette.land"]);
-  f.frame(43670);
+  assert.deepEqual(f.sounds.filter((name) => name !== "roulette.tick"), ["roulette.launch", "roulette.land"]);
+  f.frame(47989);
   assertPocket(ball, wheel, 35);
-  f.frame(43790);
+  await f.poll(rouletteState({ ...openRound, id: "next" }, result));
   assert.equal(ball.hidden, true);
+  f.frame(48989);
   assert.equal(f.sounds.at(-1), "roulette.tick");
   f.frame(53790);
   assert.equal(ball.hidden, true);
@@ -308,9 +375,9 @@ test("roulette result ticks follow rendered pocket crossings and thin out as the
   const wheel = f.node("roulette-wheel");
   f.view.show();
   await f.respond("state", rouletteState(openRound));
-  await f.poll(rouletteState(null, receipt(0)));
+  await f.poll(rouletteState(spinningRound(0)));
   const ticks = [];
-  for (let time = 10; time < 2800; time += 10) {
+  for (let time = 10; time < 5000; time += 10) {
     const before = Math.floor(rotation(wheel) / pocket + 1e-9);
     const count = f.cues.length;
     f.frame(time);
@@ -325,9 +392,11 @@ test("roulette result ticks follow rendered pocket crossings and thin out as the
       ticks.push(time);
     }
   }
-  assert.ok(ticks.filter((time) => time <= 1000).length > ticks.filter((time) => time >= 1800).length);
-  assert.ok(ticks.some((time) => time >= 1800));
-  f.frame(2800);
+  assert.ok(ticks.filter((time) => time <= 1500).length > ticks.filter((time) => time >= 3500).length);
+  assert.ok(ticks.some((time) => time >= 3500));
+  f.frame(5000);
+  const result = receipt(0);
+  await f.poll(rouletteState(resultsRound(result), result));
   assert.equal(f.sounds.at(-1), "roulette.land");
 });
 
@@ -337,39 +406,67 @@ for (const [net, outcome] of [[35, "roulette.win"], [-1, "roulette.loss"], [0], 
     const result = receipt(0, net);
     f.view.show();
     await f.respond("state", rouletteState(openRound));
-    await f.poll(rouletteState(null, result));
-    await f.poll(rouletteState(null, result));
+    await f.poll(rouletteState(spinningRound(0)));
+    await f.poll(rouletteState(spinningRound(0)));
     assert.deepEqual(f.sounds, ["roulette.launch"]);
-    f.frame(2799);
+    f.frame(4999);
     assert.notEqual(f.node("roulette-result-number").textContent, 0);
-    f.frame(2800);
+    f.frame(5000);
+    await f.poll(rouletteState(resultsRound(result), result));
     assertPocket(f.node("roulette-ball"), f.node("roulette-wheel"), 0);
-    await f.poll(rouletteState(null, result));
+    await f.poll(rouletteState(resultsRound(result), result));
     assert.deepEqual(f.sounds.filter((name) => name !== "roulette.tick"),
       ["roulette.launch", "roulette.land", ...(outcome ? [outcome] : [])]);
-    assert.equal(f.cues.find(({ name }) => name === "roulette.land").time, 2800);
-    if (outcome) assert.ok(f.cues.at(-1).time >= 2800);
+    assert.equal(f.cues.find(({ name }) => name === "roulette.land").time, 5000);
+    if (outcome) assert.ok(f.cues.at(-1).time >= 5000);
   });
 }
 
-test("roulette recovers a confirmed first wager after a lost reply and sounds it once", async () => {
+test("roulette recovers a confirmed wager after a lost reply and sounds it once", async () => {
   const f = fixture("roulette");
   f.view.show();
-  await f.respond("state", rouletteState());
-  f.nodes("roulette-cell roulette-cell--number")[0].dispatchEvent(new Event("click"));
+  await f.respond("state", rouletteState(openRound));
+  f.node("roulette-cell roulette-cell--zero").dispatchEvent(new Event("click"));
   f.node("roulette-form").dispatchEvent(new Event("submit", { cancelable: true }));
   assert.equal(f.calls.at(-1).action, "bet");
   assert.equal(f.calls.at(-1).fields.bet, "10");
   f.calls.at(-1).reject(new Error("connection lost"));
   await f.flush();
   const result = { ...receipt(0, 350), your_bets: [{ request_id: "wager", amount: 10, space: "0" }] };
-  await f.respond("state", rouletteState(null, result));
-  f.frame(2800);
-  await f.poll(rouletteState(null, result));
-  assert.deepEqual(f.sounds, ["roulette.launch", "roulette.land", "roulette.win"]);
+  await f.respond("state", rouletteState(spinningRound(0, { your_bets: result.your_bets })));
+  assert.match(f.node("roulette-feedback").textContent, /Ставка принята/);
+  f.frame(5000);
+  await f.poll(rouletteState(resultsRound(result), result));
+  assert.deepEqual(f.sounds.filter((name) => name !== "roulette.tick"),
+    ["roulette.launch", "roulette.land", "roulette.win"]);
 });
 
-test("reduced motion lands immediately on the winning pocket and uses discrete wheel steps", async () => {
+test("roulette can retry the same request during a later locked round", async () => {
+  const f = fixture("roulette");
+  f.view.show();
+  await f.respond("state", rouletteState(openRound));
+  f.node("roulette-cell roulette-cell--zero").dispatchEvent(new Event("click"));
+  const form = f.node("roulette-form");
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  const initial = f.calls.at(-1);
+  assert.equal(initial.action, "bet");
+  initial.reject(new Error("connection lost"));
+  await f.flush();
+  const later = rouletteState(spinningRound(17, { id: "later" }));
+  await f.respond("state", later);
+  assert.equal(f.node("roulette-submit").textContent, "Проверить ставку");
+  assert.equal(f.node("roulette-submit").disabled, false);
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(f.calls.at(-1).fields, initial.fields);
+  await f.respond("bet", {
+    ...later, last_wagered_round: { id: "round", refunded: true,
+      your_bets: [{ request_id: "wager", amount: 10, space: "0" }] },
+  });
+  assert.equal(f.node("roulette-feedback").textContent, "Ставка возвращена.");
+  assert.equal(f.node("roulette-submit").disabled, true);
+});
+
+test("reduced motion skips the spin animation and lands when the server settles", async () => {
   const f = fixture("roulette", { reduced: true });
   const wheel = f.node("roulette-wheel");
   f.view.show();
@@ -378,25 +475,36 @@ test("reduced motion lands immediately on the winning pocket and uses discrete w
   near(rotation(wheel), 0);
   f.frame(1000);
   near(rotation(wheel), pocket);
-  await f.poll(rouletteState(null, receipt(32, -1)));
+  await f.poll(rouletteState(spinningRound(32)));
+  assert.equal(f.node("roulette-ball").hidden, true);
+  assert.equal(f.node("roulette-result-number").textContent, "—");
+  assert.equal(f.frames.size, 0);
+  f.time(6000);
+  const result = receipt(32, -1);
+  await f.poll(rouletteState(resultsRound(result), result));
   assertPocket(f.node("roulette-ball"), wheel, 1);
   assert.equal(f.node("roulette-result-number").textContent, 32);
   assert.deepEqual(f.sounds, ["roulette.tick", "roulette.land", "roulette.loss"]);
-  f.frame(2000);
-  assert.equal(f.node("roulette-ball").hidden, true);
+  f.frame(8000);
+  assertPocket(f.node("roulette-ball"), wheel, 1);
 });
 
-test("suspending roulette settles a live result silently and clears the pending frame", async () => {
+test("suspending roulette pauses motion and resumes at the current spin progress", async () => {
   const f = fixture("roulette");
   f.view.show();
   await f.respond("state", rouletteState(openRound));
-  await f.poll(rouletteState(null, receipt(0, 35)));
+  await f.poll(rouletteState(spinningRound(0)));
   f.page("pagehide");
   assert.equal(f.frames.size, 0);
-  assertPocket(f.node("roulette-ball"), f.node("roulette-wheel"), 0);
+  assert.equal(f.node("roulette-result-number").textContent, "—");
   assert.deepEqual(f.sounds, ["roulette.launch"]);
+  f.time(4000);
   f.page("pageshow");
+  await f.respond("state", rouletteState(spinningRound(0, { remaining_ms: 1000 })));
   assert.equal(f.frames.size, 1);
+  f.frame(5000);
+  assertPocket(f.node("roulette-ball"), f.node("roulette-wheel"), 0);
+  assert.equal(f.node("roulette-result-number").textContent, "—");
 });
 
 test("a roulette refund leaves the ball hidden and preserves the idle cadence", async () => {
@@ -404,7 +512,8 @@ test("a roulette refund leaves the ball hidden and preserves the idle cadence", 
   f.view.show();
   await f.respond("state", rouletteState(openRound));
   f.frame(900);
-  await f.poll(rouletteState(null, receipt(null, 0)));
+  const result = receipt(null, 0);
+  await f.poll(rouletteState(resultsRound(result), result));
   assert.equal(f.node("roulette-ball").hidden, true);
   f.frame(1000);
   near(rotation(f.node("roulette-wheel")), pocket);
@@ -462,10 +571,13 @@ test("roulette shows the number and color history after the ball lands", async (
   const rows = () => f.node("roulette-history-list").children.map(({ children: [number, color] }) =>
     [number.textContent, number.dataset.tone, color.textContent]);
   assert.deepEqual(rows(), [["0", "green", "Зелёное"]]);
-  await f.poll({ ...rouletteState(null, receipt(32)), history: [{ id: openRound.id, number: 32 }, old] });
-  f.frame(2799);
+  await f.poll({ ...rouletteState(spinningRound(32)), history: [old] });
+  f.frame(5000);
   assert.deepEqual(rows(), [["0", "green", "Зелёное"]]);
-  f.frame(2800);
+  const result = receipt(32);
+  await f.poll({
+    ...rouletteState(resultsRound(result), result), history: [{ id: openRound.id, number: 32 }, old],
+  });
   assert.deepEqual(rows(), [["32", "red", "Красное"], ["0", "green", "Зелёное"]]);
 });
 

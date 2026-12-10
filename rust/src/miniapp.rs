@@ -414,7 +414,7 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
         let level = pet.level.max(1);
         let active = pet.inactive_since.is_none();
         let income_rate = pets::income(species, level);
-        let upgrade_price = (level < app.data.pets.max_level)
+        let upgrade_price = (level < pets::MAX_PET_LEVEL)
             .then(|| crate::text::money_text(pets::feed_cost(species, level)));
         json!({
             "id": pet.id.to_string(),
@@ -512,7 +512,7 @@ fn contract_terms(quote: pets::ContractQuote) -> Value {
 async fn cases_contract_quote(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
     let stakes = contract_selection(&body)?;
     let (_, session) = app.authorized(&headers, Some("case"), false).await?;
-    let quote = pets::contract_quote(&app.data.db, session.wallet(&app.data), &stakes, app.data.pets.max_level)
+    let quote = pets::contract_quote(&app.data.db, session.wallet(&app.data), &stakes)
         .map_err(failed)?.map_err(|message| json_error(&message, StatusCode::CONFLICT))?;
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(contract_terms(quote))).into_response())
 }

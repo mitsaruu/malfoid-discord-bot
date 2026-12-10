@@ -61,23 +61,30 @@ body:not([data-game]) .activity-shell { display: none; }
   min-height: 100dvh;
 }
 .activity-sidebar {
+  --sidebar-inset: 14px;
   position: sticky;
   top: 0;
   display: flex;
   flex-direction: column;
   align-self: start;
-  gap: 20px;
+  gap: 16px;
   height: 100dvh;
   overflow: auto;
-  padding: 22px 13px 15px;
+  padding: var(--sidebar-inset);
   background: #0c0e0d;
   border-inline-end: 1px solid var(--line);
+}
+.activity-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
 }
 .activity-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-inline: 8px;
   font-size: 19px;
   font-weight: 750;
   letter-spacing: -.035em;
@@ -92,11 +99,21 @@ body:not([data-game]) .activity-shell { display: none; }
   color: var(--accent-ink);
   font-size: 17px;
 }
-.game-switch { display: grid; gap: 3px; }
-.game-switch button {
+.activity-navigation {
+  --sidebar-row-gap: 6px;
+  flex: none;
+}
+:is(.activity-navigation, .activity-sections, .game-switch) {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: var(--sidebar-row-gap);
+}
+.activity-sections:not(:has(> button:not([hidden]))) { display: none; }
+.activity-navigation button {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: 41px;
   padding: 7px 10px;
   border: 1px solid transparent;
@@ -106,13 +123,35 @@ body:not([data-game]) .activity-shell { display: none; }
   font-size: 13px;
   font-weight: 620;
   text-align: start;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-.game-switch button span { min-inline-size: 19px; text-align: center; font: 650 14px ui-monospace, monospace; }
-.game-switch button:not(:disabled):hover { background: var(--surface); color: var(--text); }
-.game-switch button[aria-pressed="true"] { border-color: var(--line); background: var(--surface-hover); color: var(--text); }
-.game-switch button[aria-pressed="true"] span { color: var(--mint); }
-.game-switch button:disabled, .game-card:disabled { opacity: .55; cursor: default; }
+.activity-navigation button > :is(span, svg) {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+.activity-navigation button > span {
+  display: grid;
+  place-items: center;
+  font: 650 14px ui-monospace, monospace;
+}
+.activity-navigation button > svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.activity-sections button { border-color: var(--line); background: var(--surface); color: var(--mint); }
+.activity-navigation button:not(:disabled):hover { background: var(--surface-hover); color: var(--text); }
+.activity-navigation button[aria-pressed="true"] {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.activity-navigation button[aria-pressed="true"] > :is(span, svg) { color: var(--mint); }
+.activity-navigation button:focus-visible { outline: 2px solid var(--mint); outline-offset: -3px; }
+.activity-navigation button:disabled, .game-card:disabled { opacity: .55; cursor: default; }
 .game-audio {
   display: flex;
   align-items: center;
@@ -137,7 +176,7 @@ body:not([data-game]) .activity-shell { display: none; }
 .game-audio button[aria-pressed="true"] { color: var(--mint); }
 .game-audio input { flex: 1; width: 52px; min-width: 0; margin: 0; accent-color: var(--mint); }
 .game-audio input:disabled { opacity: .48; }
-.game-switch button:focus-visible, .game-card:focus-visible, .game-audio :focus-visible,
+.game-card:focus-visible, .game-audio :focus-visible,
 #app :is(button, input):focus-visible, .help button:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
@@ -253,31 +292,11 @@ body:not([data-game]) .activity-shell { display: none; }
 }
 @media (max-width: 780px) {
   .activity-shell { display: block; }
-  .activity-sidebar {
-    position: static;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    height: auto;
-    gap: 9px;
-    padding: 11px 12px 4px;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line);
-    overflow: visible;
-  }
-  .activity-brand { padding-inline: 2px; font-size: 17px; }
+  .activity-brand { font-size: 17px; }
   .brand-mark { inline-size: 28px; block-size: 28px; }
-  .game-audio { grid-area: 1 / 2; align-self: center; margin: 0; padding: 3px 7px; }
+  .game-audio { padding: 3px 7px; }
   .game-audio button { min-height: 30px; }
   .game-audio input { width: clamp(52px, 16vw, 94px); }
-  .game-switch {
-    grid-column: 1 / -1;
-    display: flex;
-    overflow-x: auto;
-    padding: 4px 2px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-  .game-switch button { flex: none; min-height: 38px; padding-inline: 9px; }
 }
 @media (max-width: 600px) {
   .activity-content { padding: 18px 12px 24px; }

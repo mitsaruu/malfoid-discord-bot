@@ -87,14 +87,11 @@ pub struct Data {
     pub pets: pets::PetSettings,
     pub shop: shop::State,
     pub levels: levels::LevelSettings,
-    pub growth: fun::GrowthSettings,
     /// ИИ: настройки, ключ Gemini и счётчики лимитов
     pub ai: ai::AiState,
     pub quiz: ai_commands::QuizSettings,
     /// Бот в чате: автоответы, анти-спам, ответы ботам, случайные реплики
     pub chat: chat::ChatState,
-    /// Варн номер N → тайм-аут (settings.ini → [moderation] warn_punishments)
-    pub warn_punishments: Vec<(i64, i64)>,
     /// Каналы, где викторина идёт прямо сейчас
     pub quiz_running: std::sync::Mutex<std::collections::HashSet<u64>>,
     /// Сервер → последние вопросы викторины (чтобы ИИ не повторялся)
@@ -146,12 +143,10 @@ impl Data {
             pets: pets::PetSettings::load(settings),
             shop: Default::default(),
             levels: levels::LevelSettings::load(settings),
-            growth: fun::GrowthSettings::load(settings),
             ai: ai::AiState::new(settings, std::env::var("GEMINI_API_KEY").ok())
                 .with_discord_key(std::env::var("STARIMG_API_KEY").ok()),
             quiz: ai_commands::QuizSettings::load(settings),
             chat: chat::ChatState::new(settings),
-            warn_punishments: moderation::parse_warn_punishments(&settings.text("moderation", "warn_punishments", "3: 60, 5: 1440, 7: 10080")),
             quiz_running: Default::default(),
             quiz_recent: Default::default(),
             games_commands: admin::parse_commands(&settings.text("channels", "games_commands", admin::DEFAULT_GAMES_COMMANDS)),
@@ -296,6 +291,40 @@ fn global_command_payload(
     Ok((payload, count))
 }
 
+// Bulk registration replaces the selected scope. Remove retired commands from the other scopes
+// too, leaving unrelated commands and the Activity entry point intact.
+fn retired_command(name: &str) -> bool {
+    matches!(name, "warns" | "warns_clear" | "dick_growth" | "dick_size" | "dick_leaderboard")
+}
+
+async fn remove_retired_commands(ctx: &serenity::Context, ready: &serenity::Ready, replaced: Option<&Registration>) {
+    if replaced != Some(&Registration::Global) {
+        match serenity::Command::get_global_commands(&ctx.http).await {
+            Ok(commands) => for command in commands.into_iter().filter(|command| {
+                command.kind == serenity::CommandType::ChatInput && retired_command(&command.name)
+            }) {
+                if let Err(error) = serenity::Command::delete_global_command(&ctx.http, command.id).await {
+                    eprintln!("Не удалось удалить глобальную команду /{}: {error}", command.name);
+                }
+            },
+            Err(error) => eprintln!("Не удалось проверить устаревшие глобальные команды: {error}"),
+        }
+    }
+    for guild in ready.guilds.iter().map(|guild| guild.id) {
+        if replaced == Some(&Registration::Guild(guild.get())) { continue; }
+        match guild.get_commands(&ctx.http).await {
+            Ok(commands) => for command in commands.into_iter().filter(|command| {
+                command.kind == serenity::CommandType::ChatInput && retired_command(&command.name)
+            }) {
+                if let Err(error) = guild.delete_command(&ctx.http, command.id).await {
+                    eprintln!("Не удалось удалить команду /{} на сервере {guild}: {error}", command.name);
+                }
+            },
+            Err(error) => eprintln!("Не удалось проверить устаревшие команды на сервере {guild}: {error}"),
+        }
+    }
+}
+
 /// Раз в 20 секунд: напоминания, у которых пришло время, и опросы, которые пора закрыть.
 fn start_fast_loop(http: std::sync::Arc<serenity::Http>, data: Shared) {
     let (reminder_http, reminder_data) = (http.clone(), data.clone());
@@ -344,9 +373,6 @@ fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
         fun::roll(),
         fun::predskazanie(),
         fun::shar(),
-        fun::dick_growth(),
-        fun::dick_size(),
-        fun::dick_leaderboard(),
         reminders::remind(),
         reminders::reminders(),
         polls::poll(),
@@ -354,8 +380,6 @@ fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
         patchnotes::set_channel(),
         admin::set_games_channel(),
         admin::set_log_channel(),
-        admin::show_warns(),
-        admin::warns_clear(),
         ai_commands::forget(),
         ai_commands::ai_limits(),
         ai_commands::summary(),
@@ -471,6 +495,13 @@ async fn run() -> Result<(), Error> {
             std::process::exit(1);
         }
     }
+    let pet_settings = pets::PetSettings::load(&settings);
+    let (pets_lowered, compensation, accrued) =
+        pets::compensate_pet_levels(&database, pet_settings.collect_cap_hours, db::now())?;
+    if pets_lowered > 0 {
+        println!("Уровень питомцев снижен до {}: {pets_lowered}. Компенсация: {compensation}, накопленный доход: {accrued}.",
+            pets::MAX_PET_LEVEL);
+    }
     #[cfg(feature = "voice")]
     if let Err(error) = music_runtime::recover(&database) {
         println!("Не получилось восстановить сохранённую очередь: {error}");
@@ -504,6 +535,9 @@ async fn run() -> Result<(), Error> {
             event_handler: |framework, event| {
                 Box::pin(async move {
                     let (ctx, data) = (framework.serenity_context, framework.user_data);
+                    if let serenity::FullEvent::GuildCreate { guild, .. } = event {
+                        roulette::register_guilds(data, [guild.id.get()]);
+                    }
                     // Кнопка «Играть!» под картинкой игры в слова
                     if let serenity::FullEvent::InteractionCreate { interaction: serenity::Interaction::Component(press) } = event {
                         if rocket::pressed(ctx, press).await { return Ok(()); }
@@ -541,18 +575,34 @@ async fn run() -> Result<(), Error> {
             Box::pin(async move {
                 let commands = &framework.options().commands;
                 // Не получилось зарегистрировать команды — бот всё равно работает (со списком команд, что уже в Discord)
-                if let Registration::Guild(guild) = registration {
+                let replaced = if let Registration::Guild(guild) = registration {
                     match poise::builtins::register_in_guild(ctx, commands, serenity::GuildId::new(guild)).await {
-                        Ok(()) => println!("Зарегистрировано слэш-команд на сервере {guild}: {}", commands.len()),
-                        Err(error) => println!("⚠️ Не получилось зарегистрировать команды на сервере {guild}: {error}"),
+                        Ok(()) => {
+                            println!("Зарегистрировано слэш-команд на сервере {guild}: {}", commands.len());
+                            true
+                        }
+                        Err(error) => {
+                            println!("⚠️ Не получилось зарегистрировать команды на сервере {guild}: {error}");
+                            false
+                        }
                     }
                 } else if registration == Registration::Global {
                     match register_globally(&token_for_setup, ready.application.id.get(), commands).await {
-                        Ok(count) => println!("Зарегистрировано слэш-команд глобально: {count}"),
-                        Err(error) => println!("⚠️ Не получилось зарегистрировать команды глобально: {error}"),
+                        Ok(count) => {
+                            println!("Зарегистрировано слэш-команд глобально: {count}");
+                            true
+                        }
+                        Err(error) => {
+                            println!("⚠️ Не получилось зарегистрировать команды глобально: {error}");
+                            false
+                        }
                     }
                 } else {
                     println!("Команды не регистрировал: задай TEST_GUILD_ID (сервер для проверки) или REGISTER_GLOBAL=1.");
+                    false
+                };
+                if registration != Registration::Disabled {
+                    remove_retired_commands(ctx, ready, replaced.then_some(&registration)).await;
                 }
                 shop::start_expiry_loop(ctx.clone(), data.clone()); // сроки ролей и сверка покупок
                 levels::start_voice_xp_loop(ctx.clone(), data.clone()); // опыт за голосовые каналы, раз в минуту
@@ -566,6 +616,7 @@ async fn run() -> Result<(), Error> {
                 daily::start_loop(ctx.http.clone(), data.clone()); // утренние и вечерние сообщения
                 chat::start_chatter_loop(ctx.clone(), data.clone()); // случайные реплики по теме чата
                 patchnotes::start_loop(ctx.http.clone(), data.clone());
+                roulette::register_guilds(&data, ready.guilds.iter().map(|guild| guild.id.get()));
                 match miniapp {
                     Some((secret, listener)) => miniapp::start(ctx.clone(), data.clone(), secret, listener),
                     None => println!("Мини-приложение недоступно. Проверь DISCORD_CLIENT_SECRET, [miniapp] и адрес сервера."),
@@ -615,7 +666,7 @@ mod tests {
         for retired in [
             "balance", "slovo", "wort", "words", "rocket", "mines", "poker", "durak", "slots", "roulette", "admin_money",
             "ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed",
-            "weather", "weather_cities",
+            "weather", "weather_cities", "warns", "warns_clear", "dick_growth", "dick_size", "dick_leaderboard",
         ] {
             assert!(!names.contains(retired), "/{retired} is still in the guild payload");
         }
@@ -626,12 +677,12 @@ mod tests {
         }
         #[cfg(feature = "voice")]
         {
-            assert_eq!(names.len(), 65);
+            assert_eq!(names.len(), 60);
             assert!(names.contains("favorites") && names.contains("history"));
         }
         #[cfg(not(feature = "voice"))]
         {
-            assert_eq!(names.len(), 44);
+            assert_eq!(names.len(), 39);
             assert!(!names.contains("favorites") && !names.contains("history"));
         }
     }
@@ -657,7 +708,8 @@ mod tests {
         let guild_payload = poise::builtins::create_application_commands(&commands);
         let expected = serde_json::to_value(guild_payload).unwrap();
         let entry_point = json!({"id": "42", "type": 4, "name": "launch", "description": "Open the Activity", "handler": 2});
-        let mut existing = ["ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed", "weather", "weather_cities"]
+        let mut existing = ["ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed", "weather", "weather_cities",
+            "warns", "warns_clear", "dick_growth", "dick_size", "dick_leaderboard"]
             .map(|name| json!({"type": 1, "name": name})).to_vec();
         existing.push(entry_point.clone());
         let (payload, count) = super::global_command_payload(&commands, existing).unwrap();
@@ -665,7 +717,10 @@ mod tests {
         assert_eq!(payload.len(), count + 1);
         assert_eq!(&payload[..count], expected.as_array().unwrap());
         assert_eq!(payload[count], entry_point);
-        assert!(payload.iter().all(|command| command["name"] != "weather" && command["name"] != "weather_cities"));
+        assert!(payload.iter().all(|command| {
+            let name = command["name"].as_str().unwrap();
+            !matches!(name, "weather" | "weather_cities") && !super::retired_command(name)
+        }));
     }
 
     #[test]

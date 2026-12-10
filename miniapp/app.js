@@ -462,7 +462,7 @@ async function press(key) {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (activeGame !== "words" || event.target?.closest?.("#game-switch, #words-retry, #game-audio")) return;
+  if (activeGame !== "words" || event.target?.closest?.("#activity-sidebar, #game-menu-toggle, #words-retry")) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (!helpEl.hidden) return;
   let key = event.key.toLowerCase();

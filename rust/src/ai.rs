@@ -1,8 +1,6 @@
 //! Ядро ИИ: генерация ответов, характер, лимиты и память разговоров.
 //! Команды (/summary, /quiz…) — в ai_commands.rs.
 
-use crate::moderation::Requester;
-use crate::text::plural;
 use crate::{db, Data};
 use base64::Engine;
 use poise::serenity_prelude as serenity;
@@ -182,7 +180,6 @@ pub struct AiState {
     prompt: ConfigCache<String>,
     active_history: Mutex<HashMap<u64, Weak<()>>>,
     accounting_initialized: Mutex<bool>,
-    pub(crate) timeout_locks: [tokio::sync::Mutex<()>; 64],
 }
 
 impl AiState {
@@ -200,7 +197,6 @@ impl AiState {
             prompt: Default::default(),
             active_history: Default::default(),
             accounting_initialized: Default::default(),
-            timeout_locks: std::array::from_fn(|_| tokio::sync::Mutex::new(())),
         }
     }
 
@@ -786,8 +782,8 @@ pub fn system_prompt(data: &Data) -> String {
     format!("{}\n\n{}", character_prompt(data), TECH_RULES.trim())
 }
 
-/// Убирает из ответа метки вида [ИМЯ: …] или [ИМЯ] (без учёта регистра). names — какие метки убрать.
-pub fn strip_tags(text: &str, names: &[&str]) -> String {
+/// Убирает из ответа служебные метки памяти и спонтанных реплик.
+pub fn without_tags(text: &str) -> String {
     let mut result = String::new();
     let mut rest = text;
     while let Some(start) = rest.find('[') {
@@ -795,7 +791,7 @@ pub fn strip_tags(text: &str, names: &[&str]) -> String {
         let inside = rest[start + 1..start + length].trim().to_uppercase().replace('-', "").replace(' ', "_");
         let name = inside.split(':').next().unwrap_or("").trim_end_matches('_');
         result.push_str(&rest[..start]);
-        if !names.iter().any(|known| *known == name) {
+        if !matches!(name, "ЗАПОМНИТЬ" | "ИГНОР") {
             result.push_str(&rest[start..=start + length]);
         }
         rest = &rest[start + length + 1..];
@@ -807,14 +803,6 @@ pub fn strip_tags(text: &str, names: &[&str]) -> String {
 /// Метка [ИГНОР] означает, что бот пропускает спонтанную реплику.
 pub fn has_ignore_tag(text: &str) -> bool {
     text.to_uppercase().contains("[ИГНОР]")
-}
-
-/// Метки модерации, которые ИИ ставит по просьбе модератора (выполняет их moderation.rs).
-pub const MOD_TAGS: [&str; 3] = ["ВАРН", "ТАЙМАУТ", "СНЯТЬ_ТАЙМАУТ"];
-
-/// Текст, который ИИ пишет сам (приветствие, утреннее сообщение, реплика): без меток памяти, наказаний и [ИГНОР].
-pub fn without_tags(text: &str) -> String {
-    strip_tags(&strip_tags(text, &["ЗАПОМНИТЬ", "ИГНОР"]), &MOD_TAGS)
 }
 
 /// Склеивает ответ в одну строку: абзацы и переносы → пробелы, значки списков убираются.
@@ -979,20 +967,15 @@ fn remember_exchange(data: &Data, channel: u64, marker: &Arc<()>, question: &str
     tx.commit()
 }
 
-#[derive(Default)]
-pub struct Extras<'a> {
-    /// Последние сообщения чата (для контекста), пусто — без них
-    pub chat: String,
-    /// Явное действие модератора, разобранное из его исходного сообщения.
-    pub moderation: Option<(Requester<'a>, crate::moderation::Action)>,
-}
-
-/// Отправляет допущенный вопрос вместе с памятью разговора или выполняет явную команду модератора.
-pub async fn ask(data: &Data, question: &str, name: &str, channel: u64, images: Vec<(Vec<u8>, String)>, extras: Extras<'_>) -> Result<String, AiError> {
-    if let Some((requester, action)) = extras.moderation {
-        let result = crate::moderation::run_action(data, &requester, action).await;
-        return Ok(result);
-    }
+/// Отправляет допущенный вопрос вместе с контекстом чата и памятью разговора.
+pub async fn ask(
+    data: &Data,
+    question: &str,
+    name: &str,
+    channel: u64,
+    images: Vec<(Vec<u8>, String)>,
+    chat: &str,
+) -> Result<String, AiError> {
     let mut system = format!("{}\nСегодня {}.", system_prompt(data), chrono::Local::now().format("%d.%m.%Y"));
     if wants_structured_answer(question) {
         system.push_str("\nВ текущем вопросе явно запрошен структурированный или подробный материал. \
@@ -1002,8 +985,8 @@ pub async fn ask(data: &Data, question: &str, name: &str, channel: u64, images: 
     let current = format!("{name}: {question}");
     let image_count = images.len();
     let mut prompt = current.clone();
-    if !extras.chat.is_empty() {
-        prompt = format!("Последние сообщения в чате (для контекста):\n{}\n\nВопрос — {current}", extras.chat);
+    if !chat.is_empty() {
+        prompt = format!("Последние сообщения в чате (для контекста):\n{chat}\n\nВопрос — {current}");
     }
     // Снимок памяти привязан к текущему поколению канала.
     let HistorySnapshot { marker, mut turns } = history_snapshot(data, channel)
@@ -1031,19 +1014,6 @@ pub async fn ask(data: &Data, question: &str, name: &str, channel: u64, images: 
 /// Границы слов для правил автоответов в чате (ё нормализуется вызывающим кодом).
 pub fn is_letter(c: char) -> bool {
     c.is_ascii_digit() || c.is_ascii_lowercase() || ('а'..='я').contains(&c)
-}
-
-/// Минуты → текст вроде «1 минуту», «5 минут», «2 часа».
-pub fn minutes_text(minutes: i64) -> String {
-    if minutes % (24 * 60) == 0 {
-        let days = minutes / (24 * 60);
-        format!("{days} {}", plural(days, "день", "дня", "дней"))
-    } else if minutes % 60 == 0 {
-        let hours = minutes / 60;
-        format!("{hours} {}", plural(hours, "час", "часа", "часов"))
-    } else {
-        format!("{minutes} {}", plural(minutes, "минуту", "минуты", "минут"))
-    }
 }
 
 #[cfg(test)]
@@ -1136,7 +1106,6 @@ mod tests {
             assert_eq!(body["generationConfig"]["thinkingConfig"]["thinkingLevel"], level);
             let system = body["systemInstruction"]["parts"][0]["text"].as_str().unwrap();
             assert!(!system.contains("Настроенный характер Malfoid"));
-            assert!(!system.contains("[ВАРН:"));
             assert!(system.contains("Markdown"));
             assert!(system.contains("$$...$$"));
         }
@@ -1332,10 +1301,8 @@ mod tests {
 
     #[test]
     fn tags() {
-        assert_eq!(strip_tags("Ладно. [ВАРН: 123 за спам] Готово", &MOD_TAGS), "Ладно.  Готово");
-        assert_eq!(strip_tags("[тайм-аут: 5 60 флуд] ок [снять таймаут: 5]", &MOD_TAGS), "ок");
-        assert_eq!(strip_tags("[ЗАПОМНИТЬ: любит чай] Запомнила", &["ЗАПОМНИТЬ"]), "Запомнила");
-        assert_eq!(strip_tags("массив a[0] и [ссылка](url)", &MOD_TAGS), "массив a[0] и [ссылка](url)");
+        assert_eq!(without_tags("[ЗАПОМНИТЬ: любит чай] [игнор] Запомнила"), "Запомнила");
+        assert_eq!(without_tags("массив a[0] и [ссылка](url)"), "массив a[0] и [ссылка](url)");
         assert!(has_ignore_tag("  [игнор] ") && !has_ignore_tag("игнор"));
     }
 
@@ -1363,12 +1330,6 @@ mod tests {
         assert!(parts.iter().all(|part| part.encode_utf16().count() <= 1900));
         assert!(parts.iter().all(|part| part.matches("```").count() % 2 == 0));
         assert_eq!(parts.iter().map(|part| part.matches("🚀").count()).sum::<usize>(), 3000);
-    }
-
-    #[test]
-    fn formats_timeout_minutes() {
-        assert_eq!([minutes_text(1), minutes_text(5), minutes_text(60), minutes_text(120), minutes_text(1440), minutes_text(90)],
-                   ["1 минуту", "5 минут", "1 час", "2 часа", "1 день", "90 минут"]);
     }
 
     #[test]

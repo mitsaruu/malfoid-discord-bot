@@ -1,5 +1,7 @@
 # AI options Implementation Plan
 
+> Исторический документ. Актуальное поведение чата и антиспама описано в [руководстве бота](../../../rust/README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Выбор модели и рассуждения, четыре Hydrogen-ответа, адресные минутные тайм-ауты и умный шар.

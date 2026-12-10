@@ -559,7 +559,8 @@ function createAiChat({ request, image, profile }) {
       event.preventDefault();
       setMenu(false);
     } else if (event.key === "Tab") {
-      const controls = [...sidebar.querySelectorAll("button:not(:disabled)")].filter(button => button.getClientRects().length);
+      const controls = [...sidebar.querySelectorAll("button:not(:disabled), input:not(:disabled)")]
+        .filter(control => control.tabIndex >= 0 && control.getClientRects().length);
       const first = controls[0];
       const last = controls.at(-1);
       if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {

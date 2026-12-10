@@ -1,4 +1,3 @@
-.activity-ai-link,
 .ai-new-chat,
 .ai-history-link,
 .ai-text-button,
@@ -7,7 +6,6 @@
   background: transparent;
 }
 
-.activity-ai-link,
 .ai-new-chat,
 .ai-history-link {
   display: flex;
@@ -22,23 +20,16 @@
   font-weight: 650;
 }
 
-.activity-ai-link {
-  color: var(--mint);
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-:is(.activity-ai-link, .ai-new-chat, .ai-history-link, .ai-icon-button):not(:disabled):hover {
+:is(.ai-new-chat, .ai-history-link, .ai-icon-button):not(:disabled):hover {
   background: var(--surface-hover);
 }
 
-:is(.activity-ai-link, .ai-sidebar-chats, .ai-chat, .ai-menu-close) :focus-visible,
-:is(.activity-ai-link, .ai-menu-close):focus-visible {
+:is(.ai-sidebar-chats, .ai-chat) :focus-visible,
+:is(.game-menu-bar button, .ai-menu-close):focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
 }
 
-.activity-ai-link svg,
 .ai-new-chat svg,
 .ai-icon-button svg {
   flex: none;
@@ -57,26 +48,18 @@
 .ai-menu-toggle,
 .ai-menu-close,
 body[data-game="ai"] :is(#activity-ai-link, .game-audio),
+body[data-game="ai"] .activity-sections:not(:has(> button:not([hidden], #activity-ai-link))),
 .game-menu-bar,
 .ai-backdrop {
   display: none;
 }
 
-.activity-sections { display: grid; gap: 4px; flex: none; }
-.activity-sections > button[hidden] { display: none; }
 body[data-game="ai"] { overflow: hidden; overscroll-behavior: none; }
 
 body[data-game="ai"] .activity-shell {
   grid-template-columns: clamp(200px, 22vw, 254px) minmax(0, 1fr);
   min-height: 0;
   height: 100dvh;
-}
-
-body[data-game="ai"] .activity-sidebar {
-  min-height: 0;
-  height: 100%;
-  padding: 20px 14px 14px;
-  gap: 16px;
 }
 
 body[data-game="ai"] .activity-content {
@@ -145,28 +128,19 @@ body[data-game="ai"] .ai-sidebar-chats {
   color: var(--text);
 }
 
-body[data-game="ai"] .game-switch {
-  display: grid;
-  flex: none;
-  grid-auto-rows: max-content;
-  max-height: min(35%, 280px);
-  overflow: hidden auto;
+body[data-game="ai"] .activity-navigation {
+  max-height: min(48%, 370px);
+  overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--line);
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
 
 body[data-game="ai"] .ai-games-title {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   display: block;
+  border-top: 1px solid var(--line);
   padding-block: 9px 5px;
-  background: #0c0e0d;
 }
-
-body[data-game="ai"] .game-switch button { min-height: 36px; }
 
 body[data-game="ai"] .ai-profile {
   display: flex;
@@ -473,8 +447,6 @@ body[data-game="ai"] .ai-profile {
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
 
-  .activity-ai-link { grid-column: 1 / -1; min-height: 35px; }
-
   body[data-game="ai"] .activity-shell {
     position: fixed;
     inset: var(--ai-viewport-top, 0px) 0 auto;
@@ -486,14 +458,13 @@ body[data-game="ai"] .ai-profile {
     position: fixed;
     z-index: 30;
     inset: 0 0 0 auto;
-    display: flex;
     width: min(320px, 88vw);
     height: 100%;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px
-      calc(12px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px))) 12px;
-    border-bottom: 0;
+    padding-block: calc(var(--sidebar-inset) + env(safe-area-inset-top, 0px))
+      calc(var(--sidebar-inset) + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px)));
+    padding-right: calc(var(--sidebar-inset) + env(safe-area-inset-right, 0px));
+    border-inline-end: 0;
     border-inline-start: 1px solid var(--line);
-    overflow-y: auto;
     visibility: hidden;
     transform: translateX(var(--drawer-offset, 100%));
     transition: transform 250ms cubic-bezier(.2,.75,.25,1), visibility 0s 250ms;
@@ -507,13 +478,7 @@ body[data-game="ai"] .ai-profile {
   }
   .activity-shell[data-ai-menu="open"] .activity-sidebar { transform: translateX(var(--drawer-offset, 0%)); }
 
-  body[data-game="ai"] .game-switch { max-height: min(44%, 350px); }
-  .activity-sidebar .game-switch { display: grid; overflow-x: hidden; }
-
-  .activity-sidebar .ai-menu-close {
-    position: absolute;
-    inset: calc(6px + env(safe-area-inset-top, 0px)) 8px auto auto;
-  }
+  body[data-game="ai"] .activity-navigation { max-height: min(58%, 440px); }
 
   .activity-sidebar .ai-menu-close, .ai-chat .ai-menu-toggle { display: inline-grid; }
 

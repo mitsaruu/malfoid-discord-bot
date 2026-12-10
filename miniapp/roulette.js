@@ -14,7 +14,7 @@
   const trackRadius = 45.4;
   const pocketRadius = 34.2;
   const pocketInterval = 1000;
-  const spinDuration = 2800;
+  const pollInterval = 800;
   const tickSpacing = 75;
   const outcomeDelay = 180;
   const launchAngle = pocketAngle * .65;
@@ -77,13 +77,12 @@
   let pollTimer;
   let tickTimer;
   let state = null;
-  let closesAt = 0;
+  let phaseEndsAt = 0;
   let sending = false;
   let pending = null;
   let syncError = "";
   let feedbackText = "";
   let feedbackTone = "";
-  let shownResult = null;
   let renderedResultKey;
   let renderedBetsKey;
   let renderedHistoryKey;
@@ -104,6 +103,7 @@
     control.style.setProperty("--mobile-column", mobileColumn);
     control.style.setProperty("--mobile-row", mobileRow);
     control.addEventListener("click", () => {
+      if (control.disabled) return;
       selected = key;
       feedbackText = "";
       renderControls();
@@ -173,7 +173,7 @@
   const rules = element("details", "", "roulette-panel");
   rules.append(
     element("summary", "Правила и выплаты"),
-    element("p", "Ставка открывает раунд. После каждой принятой ставки остаётся до 15 секунд, весь раунд длится не больше минуты."),
+    element("p", "Ставки открыты 15 секунд. Затем колесо вращается, и после показа итогов сразу начинается новый раунд."),
     element("p", "Цвет, чётность и половина поля — ×2. Дюжина и колонка — ×3. Точное число — ×36."),
     element("p", "Выплаты включают поставленные монеты. При выпадении зеро выигрывают только ставки на 0."),
   );
@@ -248,7 +248,7 @@
   drawWheel();
 
   function renderHistory() {
-    if (!state || spin) return;
+    if (!state) return;
     const rounds = state.history ?? [];
     const key = rounds[0]?.id ?? null;
     if (renderedHistoryKey === key) return;
@@ -267,7 +267,8 @@
   }
 
   function renderResult(result) {
-    const key = result?.id ?? (spin ? "spinning" : state?.round ? "betting" : null);
+    const phase = state?.round.phase;
+    const key = result ? "result:" + result.id : phase;
     if (key === renderedResultKey) return;
     renderedResultKey = key;
     if (Number.isInteger(result?.number)) {
@@ -279,9 +280,9 @@
       resultNumber.textContent = "—";
       delete resultNumber.dataset.tone;
       resultLabel.textContent = result ? "Ставки возвращены" :
-        spin ? "Колесо вращается" : "Ожидаем результат";
+        phase === "spinning" ? "Колесо вращается" : "Ожидаем результат";
     }
-    results.hidden = !result;
+    results.hidden = !result?.players?.length;
     resultsList.replaceChildren(...(result?.players ?? []).map((player) => {
       const row = element("li");
       const net = element("strong", signed.format(player.net));
@@ -292,7 +293,7 @@
   }
 
   function renderBets(result) {
-    const round = state?.round ?? spin?.result ?? result;
+    const round = result ?? state?.round;
     const bets = round?.bets ?? [];
     // The server appends stakes in placement order and settles each round once.
     const key = round ? round.id + ":" + bets.length + ":" + Boolean(result) : null;
@@ -357,117 +358,117 @@
 
   function startIdleWheel() {
     if (!canAnimate() || spin || animationFrame !== null) return;
-    idle = { startedAt: performance.now(), from: rotation, pocket: 0 };
+    idle = { startedAt: performance.now(), from: rotation };
     animationFrame = requestAnimationFrame(animateWheel);
   }
 
-  function winningRotation(result) {
-    return (360 - wheelOrder.indexOf(result.number) * pocketAngle) % 360;
+  function winningRotation(number) {
+    return (360 - wheelOrder.indexOf(number) * pocketAngle) % 360;
   }
 
-  function finishResult(result, audible) {
-    pauseWheel();
-    spin = null;
-    rotateWheel(winningRotation(result));
-    placeBall(0, pocketRadius);
-    shownResult = result;
-    if (audible) {
-      window.GameAudio?.play?.("roulette.land");
-      const net = result.players?.find((player) => player.id === state?.user_id)?.net;
-      if (Number.isFinite(net) && net !== 0) {
-        window.GameAudio?.play?.(net > 0 ? "roulette.win" : "roulette.loss", outcomeDelay);
-      }
+  function playResult(result) {
+    window.GameAudio?.play?.("roulette.land");
+    const net = result.players?.find((player) => player.id === state.user_id)?.net;
+    if (Number.isFinite(net) && net !== 0) {
+      window.GameAudio?.play?.(net > 0 ? "roulette.win" : "roulette.loss", outcomeDelay);
     }
-    startIdleWheel();
   }
 
-  function suspendMotion() {
-    pauseWheel();
-    if (spin) {
-      finishResult(spin.result, false);
-      render();
-    }
+  function resultForRound() {
+    const round = state?.round;
+    return round?.phase === "results" && state.last_result?.id === round.id ? state.last_result : null;
+  }
+
+  function paintSpin(now, audible = false) {
+    const { from, to } = spin;
+    const duration = state.round.duration_ms;
+    const progress = Math.min(1, Math.max(0, 1 - (phaseEndsAt - now) / duration));
+    const turn = easeOut(progress);
+    const launch = easeOut(Math.min(1, progress / .11));
+    const drop = Math.max(0, (progress - .82) / .18) ** 2;
+    rotateWheel(from + (to - from) * turn, audible ? now : undefined);
+    placeBall(launchAngle + (-3 * 360 - launchAngle) * turn,
+      launchRadius + (trackRadius - launchRadius) * launch + (pocketRadius - trackRadius) * drop);
+    return progress < 1;
   }
 
   function animateWheel(now) {
     animationFrame = null;
     if (!canAnimate()) return;
     if (spin) {
-      const { result, startedAt, from, to } = spin;
-      const progress = Math.min(1, Math.max(0, now - startedAt) / spinDuration);
-      if (progress === 1) {
-        finishResult(result, true);
-        render();
-        return;
-      }
-      const turn = easeOut(progress);
-      const launch = easeOut(Math.min(1, progress / .11));
-      const drop = Math.max(0, (progress - .82) / .18) ** 2;
-      rotateWheel(from + (to - from) * turn, now);
-      placeBall(launchAngle + (-3 * 360 - launchAngle) * turn,
-        launchRadius + (trackRadius - launchRadius) * launch + (pocketRadius - trackRadius) * drop);
+      if (!paintSpin(now, true)) return;
     } else {
       const elapsed = Math.max(0, now - idle.startedAt);
       const position = elapsed / pocketInterval;
       const pocket = Math.floor(position);
       const angle = idle.from + (reduceMotion.matches ? pocket : position) * pocketAngle;
       rotateWheel(angle, now);
-      if (pocket > idle.pocket) ball.hidden = true;
-      if (!ball.hidden) placeBall(angle - winningRotation(shownResult), pocketRadius);
-      idle.pocket = pocket;
     }
     animationFrame = requestAnimationFrame(animateWheel);
   }
 
-  function updateResult(result, live) {
-    if (!result || result.id === shownResult?.id || result.id === spin?.result.id) return;
-    if (result.refunded || result.number === null || !live) {
-      if (spin) {
+  function syncMotion(previous) {
+    if (!canAnimate()) return;
+    const round = state?.round;
+    if (round?.phase === "spinning" && !reduceMotion.matches) {
+      if (spin?.id !== round.id) {
         pauseWheel();
-        spin = null;
-        startIdleWheel();
+        const from = rotation;
+        const to = from + (winningRotation(round.number) - from % 360 + 360) % 360 + 3 * 360;
+        spin = { id: round.id, from, to };
+        if (previous?.id === round.id && previous.phase === "betting" &&
+            round.duration_ms - round.remaining_ms <= pollInterval) {
+          window.GameAudio?.play?.("roulette.launch");
+        }
       }
-      ball.hidden = true;
-      shownResult = result;
+      if (animationFrame === null && paintSpin(performance.now())) {
+        animationFrame = requestAnimationFrame(animateWheel);
+      }
       return;
     }
-    if (!canAnimate() || reduceMotion.matches) {
-      finishResult(result, canAnimate());
+    if (spin) pauseWheel();
+    spin = null;
+    const result = resultForRound();
+    if (Number.isInteger(result?.number)) {
+      pauseWheel();
+      rotateWheel(winningRotation(result.number));
+      placeBall(0, pocketRadius);
+      if (previous?.id === result.id && previous.phase === "spinning") playResult(result);
       return;
     }
-    // Rotation is the last angle written to the canvas, including a partial idle step.
+    ball.hidden = true;
+    if (round?.phase === "spinning") pauseWheel();
+    else startIdleWheel();
+  }
+
+  function suspend() {
     pauseWheel();
-    const from = rotation;
-    const to = from + (winningRotation(result) - from % 360 + 360) % 360 + 3 * 360;
-    placeBall(launchAngle, launchRadius);
-    window.GameAudio?.play?.("roulette.launch");
-    spin = { result, startedAt: performance.now(), from, to };
-    animationFrame = requestAnimationFrame(animateWheel);
+    clearTimeout(pollTimer);
+  }
+
+  function resume() {
+    if (!canAnimate()) return;
+    syncMotion();
+    tick();
+    clearTimeout(pollTimer);
+    void refresh();
   }
 
   reduceMotion.addEventListener("change", () => {
-    if (!canAnimate()) return;
-    if (spin) {
-      if (reduceMotion.matches) {
-        finishResult(spin.result, true);
-        render();
-      }
-    } else {
-      pauseWheel();
-      startIdleWheel();
-    }
+    pauseWheel();
+    syncMotion();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) suspendMotion();
-    else startIdleWheel();
+    if (document.hidden) suspend();
+    else resume();
   });
   window.addEventListener("pagehide", () => {
     pageSuspended = true;
-    suspendMotion();
+    suspend();
   });
   window.addEventListener("pageshow", () => {
     pageSuspended = false;
-    startIdleWheel();
+    resume();
   });
 
   function renderFeedback() {
@@ -478,9 +479,13 @@
     feedback.dataset.tone = (pending || syncError) ? "error" : feedbackTone;
   }
 
+  function bettingOpen() {
+    return state?.round.phase === "betting" && performance.now() < phaseEndsAt;
+  }
+
   function renderControls() {
-    const locked = !state || Boolean(syncError) || sending || Boolean(spin) ||
-      Boolean(state.round && (performance.now() >= closesAt || state.round.bet_count >= state.max_bets)) ||
+    const locked = !bettingOpen() || Boolean(syncError) || sending ||
+      state.round.bet_count >= state.max_bets ||
       state.balance < state.min_bet;
     const totals = new Map();
     for (const bet of state?.round?.your_bets ?? []) {
@@ -491,13 +496,13 @@
       control.setAttribute("aria-pressed", String(key === selected));
       control.classList.toggle("roulette-cell--wagered", total !== undefined);
       control.setAttribute("aria-label", labels.get(key) + (total ? " · поставлено " + format.format(total) : ""));
-      control.disabled = sending || Boolean(pending);
+      control.disabled = locked || Boolean(pending);
     }
     const multiplier = selected === null ? "" : /^\d+$/.test(selected) ? "×36" :
       ["1st", "2nd", "3rd", "1-12", "13-24", "25-36"].includes(selected) ? "×3" : "×2";
     selection.textContent = selected === null ? "Выберите клетку" : labels.get(selected) + " · " + multiplier;
     amount.disabled = all.disabled = locked || Boolean(pending);
-    submit.disabled = sending || (pending ? Boolean(syncError) : locked || selected === null);
+    submit.disabled = sending || (pending ? !state || Boolean(syncError) : locked || selected === null);
     submit.textContent = sending ? "Отправляем…" : pending ? "Проверить ставку" : "Поставить";
     own.textContent = totals.size ? "Ваши ставки · " +
       [...totals].map(([key, total]) => labels.get(key) + " — " + format.format(total)).join(" · ") : "";
@@ -505,13 +510,14 @@
 
   function tick() {
     const round = state?.round;
-    const seconds = round ? Math.max(0, Math.ceil((closesAt - performance.now()) / 1000)) : 0;
+    const seconds = round ? Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000)) : 0;
     const text = seconds ? "0:" + String(seconds).padStart(2, "0") : "";
     if (clock.textContent !== text) clock.textContent = text;
     const status = !state ? (syncError ? "Стол недоступен" : "Загружаем стол…") :
-      round?.refunding ? "Возвращаем ставки" :
-      spin || (round && !seconds) ? "Подводим итоги" :
-      round ? "Ставки открыты" : "Стол свободен";
+      round.phase === "refunding" ? "Возвращаем ставки" :
+      round.phase === "results" ? "Итоги раунда" :
+      round.phase === "spinning" ? "Колесо вращается" :
+      seconds ? "Ставки открыты" : "Ставки закрыты";
     if (tableState.textContent !== status) {
       tableState.textContent = status;
       renderControls();
@@ -519,14 +525,14 @@
   }
 
   function render() {
-    const result = !state?.round && !spin && shownResult?.id === state?.last_result?.id ? shownResult : null;
+    const result = resultForRound();
     renderResult(result);
     renderBets(result);
     renderHistory();
-    if (!spin) wallet.textContent = state ? "Баланс " + format.format(state.balance) : "";
+    wallet.textContent = state ? "Баланс " + format.format(state.balance) : "";
     tableCount.textContent = state?.round
       ? "Игроки " + state.round.player_count + " · Ставки " + state.round.bet_count + " / " + state.max_bets
-      : state ? "Первая ставка открывает раунд" : "";
+      : "";
     if (state && !amount.value) amount.value = state.min_bet;
     tick();
     renderControls();
@@ -534,16 +540,22 @@
   }
 
   function accept(data) {
-    if (typeof data?.round_id !== "string" || !Number.isFinite(data.balance)) {
+    const round = data?.round;
+    if (typeof data?.round_id !== "string" || !Number.isFinite(data.balance) ||
+        round?.id !== data.round_id || !Number.isFinite(round.remaining_ms) ||
+        !["betting", "spinning", "results", "refunding"].includes(round.phase) ||
+        (round.phase === "spinning" &&
+          (!(round.duration_ms > 0) || !wheelOrder.includes(round.number)))) {
       throw new Error("Сервер вернул неполные данные стола.");
     }
-    const openRound = state?.round?.id;
+    const previous = state?.round;
     state = data;
-    closesAt = performance.now() + (data.round?.remaining_ms ?? 0);
+    phaseEndsAt = performance.now() + round.remaining_ms;
     syncError = "";
-    const source = pending && [data.round, data.last_result].find((round) => round?.id === pending.round_id);
+    const source = pending && [data.last_result, round, data.last_wagered_round]
+      .find((candidate) => candidate?.id === pending.round_id);
     const receipt = source?.your_bets?.find((bet) => bet.request_id === pending.request_id);
-    updateResult(data.last_result, data.last_result?.id === openRound || (receipt && source === data.last_result));
+    syncMotion(previous);
     if (receipt) {
       pending = null;
       feedbackText = source.refunded ? "Ставка возвращена." :
@@ -554,11 +566,12 @@
 
   function schedule() {
     clearTimeout(pollTimer);
-    if (visible) pollTimer = setTimeout(refresh, state?.round ? 800 : 1400);
+    const remaining = Math.ceil(phaseEndsAt - performance.now());
+    if (canAnimate()) pollTimer = setTimeout(refresh, remaining > 0 ? Math.min(pollInterval, remaining) : pollInterval);
   }
 
   async function refresh() {
-    if (!visible || sending) return;
+    if (!canAnimate() || sending) return;
     const token = ++generation;
     try {
       const data = await request("state");
@@ -576,6 +589,7 @@
   async function submitBet() {
     if (!visible || submit.disabled) return;
     if (!pending) {
+      if (!bettingOpen()) return;
       const value = amount.value.trim();
       if (!/^\d+$/.test(value) || Number(value) < state.min_bet || Number(value) > Math.min(state.balance, state.max_bet)) {
         feedbackTone = "error";
@@ -627,7 +641,8 @@
       generation++;
       clearTimeout(pollTimer);
       clearInterval(tickTimer);
-      suspendMotion();
+      suspend();
+      spin = null;
       ball.hidden = true;
       state = null;
       syncError = "";

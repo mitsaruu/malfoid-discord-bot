@@ -17,6 +17,7 @@ pub(crate) use leaderboard::player_leaderboard;
 
 pub(crate) const ACTIVE_PET_LIMIT: i64 = 10;
 pub(crate) const MAX_PET_LIMIT: usize = 40;
+pub(crate) const MAX_PET_LEVEL: i64 = 5;
 pub(crate) const UPGRADE_SCALE: u32 = 10_000;
 const UPGRADE_CHANCE_SCALE: u32 = 9_000;
 const PET_VALUE_PER_HOUR: i64 = 30;
@@ -26,7 +27,6 @@ const LEGACY_PET_LIMIT: i64 = 10;
 /// Настройки из settings.ini, раздел [pets].
 pub struct PetSettings {
     pub max_pets: i64,
-    pub max_level: i64,
     pub collect_cap_hours: i64,
     pub case_prices: [i64; 4], // дешёвый, средний, дорогой, секретный
 }
@@ -38,7 +38,6 @@ impl PetSettings {
         Self {
             // Existing servers can keep the previous default in their settings file.
             max_pets: if configured_limit == LEGACY_PET_LIMIT { capacity } else { configured_limit.clamp(1, capacity) },
-            max_level: settings.int("pets", "max_level", 20).max(1),
             collect_cap_hours: settings.int("pets", "collect_cap_hours", 24).max(1),
             case_prices: [
                 settings.int("pets", "cheap_case_price", 1000).max(1),
@@ -178,6 +177,58 @@ pub fn feed_cost(species: &Species, level: i64) -> i64 {
     } else {
         (species.income * 20).saturating_mul(level.max(1))
     }
+}
+
+/// Old inventories record total investment, including acquisition, with no per-level currency history.
+/// Price the relinquished levels with the existing feeding progression.
+pub(crate) fn compensate_pet_levels(
+    database: &Database, cap_hours: i64, now: f64,
+) -> rusqlite::Result<(usize, i64, i64)> {
+    database.transaction(|tx| {
+        let rows = {
+            let mut query = tx.prepare(
+                "SELECT id, species, level, last_collect, spent, inactive_since, guild_id, user_id
+                 FROM pets WHERE level > ?1 ORDER BY id",
+            )?;
+            let rows = query.query_map([MAX_PET_LEVEL], |row| {
+                Ok((db::pet_from_row(row)?, row.get::<_, i64>(6)?, row.get::<_, i64>(7)?))
+            })?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut refunds = 0_i64;
+        let mut earnings = 0_i64;
+        for (pet, guild, user) in &rows {
+            let species = find_species(&pet.species).ok_or(rusqlite::Error::InvalidQuery)?;
+            let steps = i128::from(pet.level - MAX_PET_LEVEL);
+            let estimated = if species.key == "fat_oleg" {
+                steps * i128::from(OLEG_FEED_COST)
+            } else {
+                // Sum the old levels from 5 through L−1. Each step costs 20 × base income × old level.
+                let level_sum = steps * (i128::from(MAX_PET_LEVEL) + i128::from(pet.level) - 1) / 2;
+                level_sum.checked_mul(i128::from(feed_cost(species, 1)))
+                    .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, pet.level))?
+            };
+            let refund = i64::try_from(estimated)
+                .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, pet.level))?;
+            let accrued = owned_pending(pet, species, now, cap_hours);
+            let credit = refund.checked_add(accrued)
+                .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, refund))?;
+            // Some legacy inventories have no wallet row. Preserve any existing balance and display name.
+            tx.execute(
+                "INSERT OR IGNORE INTO economy (guild_id, user_id, balance, last_work) VALUES (?1, ?2, 0, 0)",
+                params![guild, user],
+            )?;
+            db::change_balance(tx, *guild as u64, *user as u64, credit)?;
+            tx.execute(
+                "UPDATE pets SET level = ?2, spent = ?3, last_collect = ?4 WHERE id = ?1",
+                params![pet.id, MAX_PET_LEVEL, pet.spent.saturating_sub(refund).max(0),
+                    pet.last_collect.max(income_clock(pet, now))],
+            )?;
+            refunds = refunds.checked_add(refund).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, refunds))?;
+            earnings = earnings.checked_add(accrued).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, earnings))?;
+        }
+        Ok((rows.len(), refunds, earnings))
+    })
 }
 
 /// «🐱 котик (ур. 3, малыш)»
@@ -326,8 +377,11 @@ fn consume_stakes(
         sum.checked_add(owned_pending(pet, species, now, cap_hours))
             .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, sum))
     })?;
-    let (balance, _) = wallet.open(tx)?;
-    let balance = if earned > 0 { db::change_balance(tx, wallet.guild, wallet.user, earned)? } else { balance };
+    let balance = if earned > 0 {
+        crate::economy::credit_regular_income(tx, wallet, earned, now)?
+    } else {
+        wallet.open(tx)?.0
+    };
     let active = selected.iter().any(|(pet, _)| pet.inactive_since.is_none());
     for (pet, _) in selected {
         tx.execute("DELETE FROM pets WHERE id = ?1", [pet.id])?;
@@ -509,8 +563,7 @@ pub(crate) fn collect_pets(
         if total <= 0 {
             return Ok(Err("⏳ Питомцы ещё ничего не накопили — загляни попозже."));
         }
-        wallet.open(tx)?;
-        let balance = db::change_balance(tx, wallet.guild, wallet.user, total)?;
+        let balance = crate::economy::credit_regular_income(tx, wallet, total, now)?;
         for (pet, _) in &pets {
             tx.execute(
                 "UPDATE pets SET last_collect = ?2 WHERE id = ?1 AND COALESCE(last_collect, 0) < ?2",
@@ -544,7 +597,7 @@ pub(crate) fn feed_owned_pet(
         if expected_level.is_some_and(|level| level != pet.level.max(1)) {
             return Ok(Err("Уровень питомца уже изменился. Проверь новый уровень и стоимость.".into()));
         }
-        if pet.level >= settings.max_level {
+        if pet.level >= MAX_PET_LEVEL {
             return Ok(Err(format!("{} уже вырос до максимума!", title(species, pet.level))));
         }
         let cost = feed_cost(species, pet.level);
@@ -626,8 +679,12 @@ fn commit_pet_sale<'a>(
             .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, payout))?;
         tx.execute("DELETE FROM pets WHERE id = ?1", [pet.id])?;
     }
-    wallet.open(tx)?;
-    let balance = db::change_balance(tx, wallet.guild, wallet.user, payout)?;
+    let balance = crate::economy::credit_regular_income(tx, wallet, earned, now)?;
+    let balance = if payout > earned {
+        db::change_balance(tx, wallet.guild, wallet.user, payout - earned)?
+    } else {
+        balance
+    };
     Ok(PetSale { earned, payout, balance })
 }
 
@@ -1235,3 +1292,46 @@ mod tests {
         assert_eq!(order, [2, 3, 1, 5]); // у котика и голубя доход 10 — раньше тот, кто раньше появился
     }
 }
+    #[test]
+    fn old_pet_levels_are_compensated_once() {
+        let db = Database::in_memory().unwrap();
+        let pet = db.add_pet(7, 42, "valera", 100.0, 6_600).unwrap();
+        let untouched = db.add_pet(7, 42, "valera", 100.0, 1_000).unwrap();
+        db.lock().execute("UPDATE pets SET level = 8 WHERE id = ?1", [pet]).unwrap();
+        let wallet = Wallet { guild: 7, user: 42, name: "Игрок", start: 100 };
+        wallet.open(&db.lock()).unwrap();
+
+        assert_eq!(compensate_pet_levels(&db, 24, 100.0).unwrap(), (1, 3_600, 0));
+        assert_eq!(compensate_pet_levels(&db, 24, 100.0).unwrap(), (0, 0, 0));
+        let owned = db.own_pet(pet, 7, 42).unwrap().unwrap();
+        assert_eq!((owned.level, owned.spent), (5, 3_000));
+        assert_eq!(db.own_pet(untouched, 7, 42).unwrap().unwrap().level, 1);
+        assert_eq!(wallet.open(&db.lock()).unwrap().0, 3_700);
+        assert!(feed_owned_pet(&db, wallet, pet, &PetSettings::load(&crate::config::Settings::default()), Some(5))
+            .unwrap().is_err());
+    }
+
+    #[test]
+    fn pet_level_migration_rolls_back_if_credit_fails() {
+        let db = Database::in_memory().unwrap();
+        let pet = db.add_pet(7, 42, "fat_oleg", 100.0, 0).unwrap();
+        db.lock().execute("UPDATE pets SET level = 6 WHERE id = ?1", [pet]).unwrap();
+        let wallet = Wallet { guild: 7, user: 42, name: "Игрок", start: i64::MAX };
+        wallet.open(&db.lock()).unwrap();
+        assert!(compensate_pet_levels(&db, 24, 100.0).is_err());
+        assert_eq!(db.own_pet(pet, 7, 42).unwrap().unwrap().level, 6);
+        db.add_money(7, 42, "Игрок", 0, -1_000_000).unwrap();
+        assert_eq!(compensate_pet_levels(&db, 24, 100.0).unwrap(), (1, 1_000_000, 0));
+    }
+
+    #[test]
+    fn pet_level_migration_preserves_accrued_income_without_creating_a_starting_bonus() {
+        let db = Database::in_memory().unwrap();
+        let id = db.add_pet(7, 42, "valera", 100.0, 0).unwrap();
+        db.lock().execute("UPDATE pets SET level = 6, inactive_since = 3700.0 WHERE id = ?1", [id]).unwrap();
+        assert_eq!(compensate_pet_levels(&db, 24, 7300.0).unwrap(), (1, 1_000, 22));
+        assert_eq!(db.wallet(7, 42, "Игрок", 500).unwrap().0, 1_022);
+        let pet = db.own_pet(id, 7, 42).unwrap().unwrap();
+        assert_eq!((pet.level, pet.last_collect, pet.inactive_since), (5, 3700.0, Some(3700.0)));
+        assert_eq!(owned_pending(&pet, find_species("valera").unwrap(), 7300.0, 24), 0);
+    }

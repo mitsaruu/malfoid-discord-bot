@@ -164,12 +164,14 @@
 .roulette-table-header strong { font-size: .96rem; }
 .roulette-table-header p, .roulette-own { color: #c1e1d3; font-size: .8rem; }
 .roulette-clock {
+  min-width: 4.5ch;
   padding: 4px 8px;
   border: 1px solid #7bc2a5a0;
   border-radius: 6px;
   color: #edfff6;
   font-size: .9rem;
   font-weight: 750;
+  text-align: center;
 }
 .roulette-clock:empty, .roulette-own:empty, .roulette-feedback:empty { display: none; }
 .roulette-board {
@@ -197,6 +199,7 @@
 .roulette-view [data-tone="black"] { background-color: #242831; }
 .roulette-view [data-tone="green"] { background-color: #135c43; }
 .roulette-view .roulette-cell:not(:disabled):hover { border-color: #e6fff6; }
+.roulette-view .roulette-cell:disabled { cursor: default; opacity: .8; }
 .roulette-view .roulette-cell[aria-pressed="true"] {
   border-color: #fee7a1;
   box-shadow: inset 0 0 0 1px #fee7a1;

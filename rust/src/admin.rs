@@ -1,6 +1,4 @@
-//! Настройки сервера и модерация: канал для игр (/games_channel), канал логов (/log_channel),
-//! просмотр и снятие варнов (/warns, /warns_clear). Варны выдаются по просьбе модератора, за оскорбления
-//! бота (moderation.rs) и за спам (chat.rs).
+//! Настройки сервера: канал для игр (/games_channel) и канал логов (/log_channel).
 
 use crate::reply::{say, whisper};
 use crate::{Context, Data, Error};
@@ -8,8 +6,7 @@ use poise::serenity_prelude as serenity;
 use std::collections::BTreeSet;
 
 /// Какие команды работают только в канале для игр, если его выбрали (settings.ini → [channels] games_commands).
-pub const DEFAULT_GAMES_COMMANDS: &str = "rank, leaderboard, money_leaderboard, dick_growth, dick_size, \
-    dick_leaderboard, work, balance, give_money, coinflip, slots, blackjack, games, rocket, roulette, case, pets, pets_collect, pet_feed, pet_sell, \
+pub const DEFAULT_GAMES_COMMANDS: &str = "rank, leaderboard, money_leaderboard, work, balance, give_money, coinflip, slots, blackjack, games, rocket, roulette, case, pets, pets_collect, pet_feed, pet_sell, \
     dice, roll, predskazanie, shar, words, daily, shop, shop_buy, pet_battle, pet_trade, wordstats, wordtop, wordduel, quiz";
 
 /// Названия через запятую → набор названий без «/» и в нижнем регистре.
@@ -93,7 +90,7 @@ pub async fn set_games_channel(
         channel.id, commands.join(", "))).await
 }
 
-/// Канал, куда бот присылает свои ошибки (пусто — не присылать)
+/// Канал для записей об ошибках и спаме (пусто — выключить)
 #[poise::command(slash_command, guild_only, required_permissions = "MANAGE_GUILD", default_member_permissions = "MANAGE_GUILD", rename = "log_channel")]
 pub async fn set_log_channel(
     ctx: Context<'_>,
@@ -104,7 +101,7 @@ pub async fn set_log_channel(
     let (data, guild) = (ctx.data(), ctx.guild_id().unwrap().get());
     let Some(channel) = channel else {
         data.db.set_log_channel(guild, None)?;
-        return whisper(ctx, "✅ Больше не присылаю ошибки в Discord (в консоль пишу как раньше).").await;
+        return whisper(ctx, "✅ Журнал ошибок и спама в Discord выключен.").await;
     };
     let allowed = bot_permissions(ctx, &channel).is_some_and(|p| p.view_channel() && p.send_messages() && p.embed_links());
     if !allowed {
@@ -113,7 +110,7 @@ pub async fn set_log_channel(
             channel.id)).await;
     }
     data.db.set_log_channel(guild, Some(channel.id.get()))?;
-    whisper(ctx, format!("✅ Теперь присылаю ошибки в <#{}>. Выключить — /log_channel без канала.", channel.id)).await
+    whisper(ctx, format!("✅ Теперь журнал ошибок и спама в <#{}>. Выключить — /log_channel без канала.", channel.id)).await
 }
 
 /// Присылает ошибку в канал логов сервера (если он выбран). Без пингов.
@@ -130,67 +127,6 @@ pub async fn report_error(http: &serenity::Http, data: &Data, guild: Option<sere
     if let Err(error) = serenity::ChannelId::new(channel).send_message(http, message).await {
         println!("Не получилось отправить лог в канал: {error}");
     }
-}
-
-/// Посмотреть варны участника
-#[poise::command(slash_command, guild_only, ephemeral, rename = "warns")]
-pub async fn show_warns(
-    ctx: Context<'_>,
-    #[description = "Чьи варны посмотреть (если не выбрать — твои)"] member: Option<serenity::Member>,
-) -> Result<(), Error> {
-    let (data, guild) = (ctx.data(), ctx.guild_id().unwrap().get());
-    if member.as_ref().is_some_and(|member| member.user.id != ctx.author().id) {
-        let is_moderator = ctx.author_member().await.is_some_and(|requester| {
-            crate::moderation::is_moderator(ctx.serenity_context(), serenity::GuildId::new(guild), &requester)
-        });
-        if !is_moderator {
-            return whisper(ctx, "Чужие варны видны только модераторам.").await;
-        }
-    }
-    let (user, name) = match &member {
-        Some(member) => (member.user.id.get(), member.display_name().to_string()),
-        None => (ctx.author().id.get(), crate::reply::display_name(ctx).await),
-    };
-    let (rows, total) = data.db.warns(guild, user)?;
-    if rows.is_empty() {
-        return whisper(ctx, format!("✅ У <@{user}> нет варнов.")).await;
-    }
-    let lines: Vec<String> = rows
-        .iter()
-        .map(|(moderator, reason, created)| format!("• <t:{}:d> — {reason} (выдал <@{moderator}>)", *created as i64))
-        .collect();
-    let window = lines.join("\n");
-    let description: String = window.chars().take(2000).collect();
-    let mut embed = serenity::CreateEmbed::new().color(0xF59E0B).title(format!("⚠️ Варны {name}: {total}")).description(description);
-    if total > rows.len() as i64 {
-        embed = embed.footer(serenity::CreateEmbedFooter::new(format!("Показаны последние {}", rows.len())));
-    }
-    ctx.send(poise::CreateReply::default().ephemeral(true).embed(embed).allowed_mentions(serenity::CreateAllowedMentions::new())).await?;
-    Ok(())
-}
-
-/// Снять все варны с участника
-#[poise::command(slash_command, guild_only, ephemeral, required_permissions = "MODERATE_MEMBERS", default_member_permissions = "MODERATE_MEMBERS")]
-pub async fn warns_clear(ctx: Context<'_>, #[description = "С кого снять варны"] member: serenity::User) -> Result<(), Error> {
-    let guild_id = ctx.guild_id().unwrap();
-    let guild = guild_id.get();
-    let cutoff:Option<i64>=ctx.data().db.lock().query_row("SELECT MAX(id) FROM warns WHERE guild_id=?1 AND user_id=?2",rusqlite::params![guild as i64,member.id.get() as i64],|r|r.get(0))?;
-    if cutoff.is_none(){return say(ctx,"У участника нет варнов.").await}
-    if !crate::qol::confirm(ctx,format!("Снять все текущие варны с <@{}>?",member.id)).await?{return Ok(())}
-    let requester = ctx.http().get_member(guild_id, ctx.author().id).await?;
-    let target = ctx.http().get_member(guild_id, member.id).await?;
-    let serenity = ctx.serenity_context();
-    if !crate::moderation::permissions(serenity, guild_id, &requester).moderate_members()
-        || !crate::moderation::outranks(serenity, guild_id, &requester, &target)
-    {
-        return whisper(ctx, "Чтобы снять варны, нужно право на модерацию и роль выше участника.").await;
-    }
-    let deleted=ctx.data().db.lock().execute("DELETE FROM warns WHERE guild_id=?1 AND user_id=?2 AND id<=?3",rusqlite::params![guild as i64,member.id.get() as i64,cutoff])?;
-    say(ctx, if deleted > 0 {
-        format!("🧹 С <@{}> сняты варны: {deleted}.", member.id)
-    } else {
-        format!("У <@{}> и так нет варнов.", member.id)
-    }).await
 }
 
 #[cfg(test)]

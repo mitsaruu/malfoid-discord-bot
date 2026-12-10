@@ -487,8 +487,8 @@ pub async fn make_guess_for_day(data: &Data, guild: u64, user: u64, name: &str, 
     if game.won() {
         let coins = reward(&data.words.settings.get(lang).rewards, game.guesses.len());
         if coins > 0 {
-            db::Wallet { guild, user, name, start: data.economy.start_balance }.open(&tx)?;
-            db::change_balance(&tx, guild, user, coins)?;
+            let wallet = db::Wallet { guild, user, name, start: data.economy.start_balance };
+            crate::economy::credit_regular_income(&tx, wallet, coins, db::now())?;
         }
     }
     tx.commit()?;
