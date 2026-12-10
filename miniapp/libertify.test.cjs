@@ -5,6 +5,23 @@ const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const { catalogSearch, formatTime, spotifyTrackId } = require("./libertify.js");
 
+test("Libertify keeps its four navigation actions outside the desktop header", () => {
+  const html = readFileSync(join(__dirname, "index.html"), "utf8");
+  const section = html.slice(html.indexOf('<main id="libertify"'), html.indexOf('<main class="weather-view"'));
+  const header = section.match(/<header class="lib-header">[\s\S]*?<\/header>/)[0];
+  assert.doesNotMatch(header, /data-lib-tab/);
+  const nav = section.match(/<nav class="lib-tabs"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...nav.matchAll(/data-lib-tab="([^"]+)"/g)].map(match => match[1]), ["home", "search", "library"]);
+  assert.match(nav, /data-lib-action="create"/);
+});
+
+test("search history normalizes equivalent queries and stays bounded", () => {
+  const { rememberQuery } = require("./libertify.js");
+  assert.deepEqual(rememberQuery(["Solace", "Астра"], "  solace  "), ["solace", "Астра"]);
+  assert.deepEqual(rememberQuery(["Solace"], "  "), ["Solace"]);
+  assert.equal(rememberQuery(Array.from({ length: 12 }, (_, i) => String(i)), "новый").length, 12);
+});
+
 test("only an explicit Spotify track URL triggers a Spotify preview", () => {
   const trackId = "4cOdK2wGLETKBW3PvgPWqT";
   assert.equal(spotifyTrackId(` https://open.spotify.com/intl-ru/track/${trackId}?si=abc `), trackId);

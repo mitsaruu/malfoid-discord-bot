@@ -139,12 +139,6 @@ impl Database {
                  amount   INTEGER NOT NULL,
                  PRIMARY KEY (guild_id, user_id, day)
              );
-             CREATE TABLE IF NOT EXISTS daily_fact_cursor (
-                 guild_id INTEGER NOT NULL,
-                 user_id INTEGER NOT NULL,
-                 position INTEGER NOT NULL,
-                 PRIMARY KEY(guild_id,user_id)
-             );
              CREATE TABLE IF NOT EXISTS daily_bonus (
                  guild_id INTEGER,
                  user_id  INTEGER,
@@ -309,6 +303,9 @@ impl Database {
              CREATE TABLE IF NOT EXISTS daily_settings (
                  guild_id INTEGER PRIMARY KEY, channel_id INTEGER, timezone TEXT, morning TEXT, evening TEXT,
                  last_morning TEXT DEFAULT '', last_evening TEXT DEFAULT ''
+             );
+             CREATE TABLE IF NOT EXISTS daily_guild_fact_cursor (
+                 guild_id INTEGER PRIMARY KEY, next_position INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS shop_roles (
                  guild_id INTEGER,

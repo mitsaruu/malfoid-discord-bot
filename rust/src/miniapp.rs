@@ -5,7 +5,7 @@
 use crate::pets::{self, Case};
 use crate::wordboard::{self, Player};
 use crate::words::{self, Lang};
-use crate::{ai_activity, ai_math, libertify, rocket, weather, Shared};
+use crate::{ai_activity, ai_math, libertify, rocket, spotify, weather, Shared};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, FromRequest, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -1048,6 +1048,196 @@ async fn libertify_catalog(State(app): State<App>, headers: HeaderMap) -> Reply 
     Ok(private_json(catalog.json()))
 }
 
+fn playlist_error(error: libertify::PlaylistError) -> Response {
+    use libertify::PlaylistError;
+    match error {
+        PlaylistError::Database(error) => failed(error),
+        PlaylistError::Metadata(error) => failed(error),
+        PlaylistError::NotFound => json_error("Плейлист не найден.", StatusCode::NOT_FOUND),
+        PlaylistError::PlaylistLimit => {
+            json_error("Достигнут лимит в 50 плейлистов.", StatusCode::CONFLICT)
+        }
+        PlaylistError::TrackLimit => {
+            json_error("Достигнут лимит треков в плейлисте.", StatusCode::CONFLICT)
+        }
+    }
+}
+
+fn playlist_spotify_error(error: spotify::ApiError, playlist: bool) -> Response {
+    use spotify::ApiError;
+    let (message, status) = match error {
+        ApiError::Credentials => (
+            "Серверу нужны действующие ключи Spotify API.",
+            StatusCode::SERVICE_UNAVAILABLE,
+        ),
+        ApiError::Forbidden | ApiError::NotFound if playlist => (
+            "Плейлист не найден или Spotify API не даёт приложению доступ к его трекам.",
+            StatusCode::NOT_FOUND,
+        ),
+        ApiError::NotFound => (
+            "Трек Spotify не найден или недоступен.",
+            StatusCode::NOT_FOUND,
+        ),
+        ApiError::Forbidden => (
+            "Spotify API ограничил доступ к треку.",
+            StatusCode::BAD_GATEWAY,
+        ),
+        ApiError::RateLimited(_) => (
+            "Spotify ограничил частоту запросов. Попробуй позже.",
+            StatusCode::TOO_MANY_REQUESTS,
+        ),
+        ApiError::Busy => (
+            "Сервис Spotify занят. Попробуй позже.",
+            StatusCode::SERVICE_UNAVAILABLE,
+        ),
+        ApiError::Unavailable => ("Spotify сейчас недоступен.", StatusCode::BAD_GATEWAY),
+        ApiError::PlaylistTooLarge => (
+            "Можно импортировать плейлисты Spotify до 500 позиций.",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        ApiError::NoMusicTracks => (
+            "В плейлисте Spotify нет доступных музыкальных треков.",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    };
+    let mut response = json_error(message, status);
+    if let ApiError::RateLimited(Some(seconds)) = error {
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, axum::http::HeaderValue::from(seconds));
+    }
+    response
+}
+
+async fn with_libertify_playlists<T: Send + 'static>(
+    app: &Miniapp,
+    session: &Session,
+    work: impl FnOnce(libertify::Playlists<'_>) -> Result<T, libertify::PlaylistError> + Send + 'static,
+) -> Result<T, Response> {
+    let (db, guild, user) = (app.data.db.clone(), session.guild, session.user);
+    tokio::task::spawn_blocking(move || work(libertify::Playlists::open(&db, guild, user)?))
+        .await
+        .map_err(failed)?
+        .map_err(playlist_error)
+}
+
+async fn libertify_playlists(State(app): State<App>, headers: HeaderMap) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let payload = with_libertify_playlists(&app, &session, |store| store.list()).await?;
+    Ok(private_json(payload))
+}
+
+async fn libertify_playlist_action(State(app): State<App>, incoming: Request) -> Reply {
+    let (_, session) = app.authorized(incoming.headers(), None, true).await?;
+    let Json(body) = Json::<Value>::from_request(incoming, &app)
+        .await
+        .map_err(|rejection| {
+            json_error(
+                "Требуется корректный JSON для действия с плейлистом.",
+                rejection.status(),
+            )
+        })?;
+    let field = |key: &str| body[key].as_str().map(str::trim).unwrap_or_default();
+    match field("action") {
+        "create" => {
+            let title = field("title");
+            if !(1..=120).contains(&title.chars().count()) || title.chars().any(char::is_control) {
+                return Err(json_error(
+                    "Введите название плейлиста от 1 до 120 символов.",
+                    StatusCode::BAD_REQUEST,
+                ));
+            }
+            let title = title.to_owned();
+            let collaborative = body["collaborative"].as_bool().ok_or_else(|| {
+                json_error(
+                    "Поле collaborative должно быть true или false.",
+                    StatusCode::BAD_REQUEST,
+                )
+            })?;
+            with_libertify_playlists(&app, &session, move |store| {
+                store.create(&title, collaborative)
+            })
+            .await?;
+        }
+        "import" => {
+            let url = field("url");
+            let id = (url.len() <= 2048)
+                .then(|| spotify::playlist_link_id(url))
+                .flatten()
+                .ok_or_else(|| {
+                    json_error(
+                        "Введите ссылку https://open.spotify.com/playlist/…",
+                        StatusCode::BAD_REQUEST,
+                    )
+                })?;
+            let import_id = id.clone();
+            let imported = with_libertify_playlists(&app, &session, move |store| {
+                Ok(store.imported(&import_id)?)
+            })
+            .await?;
+            if !imported {
+                let playlist =
+                    tokio::time::timeout(Duration::from_secs(24), spotify::lookup_playlist(&id))
+                        .await
+                        .map_err(|_| playlist_spotify_error(spotify::ApiError::Unavailable, true))?
+                        .map_err(|error| playlist_spotify_error(error, true))?;
+                with_libertify_playlists(&app, &session, move |store| store.import(&id, playlist))
+                    .await?;
+            }
+        }
+        "add" => {
+            let id = field("id")
+                .parse::<i64>()
+                .ok()
+                .filter(|id| *id > 0)
+                .ok_or_else(|| json_error("Некорректный ID плейлиста.", StatusCode::BAD_REQUEST))?;
+            let track_id = field("trackId");
+            if track_id.is_empty() || track_id.len() > 400 {
+                return Err(json_error(
+                    "Некорректный ID трека.",
+                    StatusCode::BAD_REQUEST,
+                ));
+            }
+            let track_id = if spotify::valid_track_id(track_id) {
+                format!("sp-{track_id}")
+            } else {
+                track_id.to_owned()
+            };
+            let saved_id = track_id.clone();
+            let saved = with_libertify_playlists(&app, &session, move |store| {
+                store.check_access(id)?;
+                store.saved_track(&saved_id)
+            })
+            .await?;
+            let catalog = load_libertify_catalog(&app, session.clone()).await?;
+            let track = match catalog.playlist_track(&track_id).or(saved) {
+                Some(track) => track,
+                None => {
+                    let spotify_id = track_id
+                        .strip_prefix("sp-")
+                        .filter(|id| spotify::valid_track_id(id))
+                        .ok_or_else(|| {
+                            json_error("Трек не найден в каталоге.", StatusCode::NOT_FOUND)
+                        })?;
+                    spotify::lookup_track(spotify_id)
+                        .await
+                        .map_err(|error| playlist_spotify_error(error, false))?
+                        .into()
+                }
+            };
+            with_libertify_playlists(&app, &session, move |store| store.add(id, &track)).await?;
+        }
+        _ => {
+            return Err(json_error(
+                "Неизвестное действие с плейлистом.",
+                StatusCode::BAD_REQUEST,
+            ))
+        }
+    }
+    let payload = with_libertify_playlists(&app, &session, |store| store.list()).await?;
+    Ok(private_json(payload))
+}
+
 async fn libertify_spotify_preview(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     app.authorized(&headers, None, false).await?;
     if !crate::spotify::valid_track_id(&id) {
@@ -1086,10 +1276,18 @@ async fn libertify_spotify_cover(Path(id): Path<String>) -> Reply {
 
 async fn libertify_track_audio(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
-    let catalog = load_libertify_catalog(&app, session).await?;
+    let catalog = load_libertify_catalog(&app, session.clone()).await?;
     let spotify_id = id.strip_prefix("sp-").filter(|id| crate::spotify::valid_track_id(id));
     let source = catalog.source(&id).or_else(|| catalog.source_for_spotify(spotify_id?)).cloned();
     drop(catalog);
+    let source = match source {
+        Some(source) => Some(source),
+        None => {
+            let track_id = id.clone();
+            with_libertify_playlists(&app, &session, move |store| store.saved_track(&track_id))
+                .await.ok().flatten().and_then(|track| track.source)
+        }
+    };
     #[cfg(feature = "voice")]
     let source = match (source, spotify_id) {
         (None, Some(spotify_id)) => libertify::resolve_spotify(&app.data, spotify_id).await
@@ -1121,6 +1319,7 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/ai/send", post(ai_send).layer(DefaultBodyLimit::max(6 * 1024 * 1024)))
         .route("/api/ai/image/{turn}", get(ai_image))
         .route("/api/libertify/catalog", get(libertify_catalog))
+        .route("/api/libertify/playlists", get(libertify_playlists).post(libertify_playlist_action).layer(DefaultBodyLimit::max(4096)))
         .route("/api/libertify/spotify/{id}", get(libertify_spotify_preview))
         .route("/api/libertify/spotify/search", get(libertify_spotify_search))
         .route("/api/libertify/spotify-cover/{id}", get(libertify_spotify_cover))

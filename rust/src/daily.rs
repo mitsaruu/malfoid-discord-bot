@@ -1,43 +1,22 @@
 //! Утренние и вечерние сообщения (/daily_setup, /daily_off, /daily_test): пожелание и интересный факт.
-//! Текст пишет ИИ, а без него — запасной факт. Раз в минуту бот проверяет, не пора ли отправить.
+//! Факты из подборки идут по кругу, общему для обоих сообщений сервера.
 
 use crate::admin::{bot_permissions, report_error};
 use crate::db::{self, DailySettings, Database};
 use crate::reminders::{delivery_message, destination_gone, retry_delay};
+use crate::reply::whisper;
+use crate::{Context, Data, Error, Shared};
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
+use poise::serenity_prelude as serenity;
 use rusqlite::{params, Connection, OptionalExtension};
 use tokio::sync::Mutex;
-use crate::reply::whisper;
-use crate::{ai, Context, Data, Error, Shared};
-use poise::serenity_prelude as serenity;
-use rand::seq::IndexedRandom;
 
 const WINDOW_MINUTES: i64 = 30; // если бот был выключен в нужную минуту, сообщение ещё отправится в течение 30 минут
 const DELIVERY_BATCH: usize = 16;
 const DELIVERY_CONCURRENCY: usize = 4;
+const DAILY_FACTS: &str = include_str!("daily_facts.tsv");
+const FACT_COUNT: i64 = 365;
 static SCHEDULE_LOCKS: [Mutex<()>; 64] = [const { Mutex::const_new(()) }; 64];
-
-/// О чём рассказывать факты (тема выбирается случайно).
-const TOPICS: [&str; 8] = ["математика", "физика", "инженерия", "электроника и радиотехника", "астрономия",
-                           "информатика и программирование", "химия", "история изобретений"];
-
-/// Запасные факты — если ИИ не настроен или недоступен.
-const FALLBACK_FACTS: [&str; 14] = [
-    "число π иррационально: его десятичная запись бесконечна и никогда не повторяется. Это доказал Иоганн Ламберт в XVIII веке.",
-    "свет от Солнца летит до Земли около 8 минут 20 секунд — мы всегда видим Солнце немного «в прошлом».",
-    "сумма углов треугольника, нарисованного на сфере, всегда больше 180°.",
-    "первый транзистор создали в 1947 году в Bell Labs Джон Бардин, Уолтер Браттейн и Уильям Шокли.",
-    "запись 0,999… с бесконечными девятками — это ровно 1, а не «чуть меньше единицы».",
-    "звук в стали распространяется более чем в 15 раз быстрее, чем в воздухе.",
-    "Эйлер в 1736 году решил задачу о семи мостах Кёнигсберга — с неё началась теория графов.",
-    "спутники GPS учитывают эффекты теории относительности: без поправок ошибка накапливалась бы примерно на 10 км в сутки.",
-    "в группе всего из 23 человек вероятность того, что у двоих совпадут дни рождения, больше 50%.",
-    "в оптоволокне свет идёт примерно на треть медленнее, чем в вакууме.",
-    "канал молнии нагревается примерно до 30 000 °C — это в несколько раз горячее поверхности Солнца.",
-    "простых чисел бесконечно много — Евклид доказал это больше 2000 лет назад.",
-    "вода имеет наибольшую плотность при температуре около 4 °C, поэтому зимой у дна водоёмов вода теплее, а замерзают они сверху.",
-    "Томас Хейлс в 1999 году доказал, что шестиугольные соты — способ разбить плоскость на равные ячейки с наименьшей общей длиной границ.",
-];
 
 /// Часовые пояса для /daily_setup.
 #[derive(poise::ChoiceParameter, Clone, Copy)]
@@ -156,7 +135,6 @@ struct Delivery {
     day: String,
     channel: u64,
     nonce: String,
-    text: Option<String>,
     failures: i64,
 }
 
@@ -215,7 +193,7 @@ fn schedule(db: &Database, now: DateTime<Utc>) -> rusqlite::Result<()> {
 fn pending(db: &Database, now: f64) -> rusqlite::Result<Vec<Delivery>> {
     let connection = db.lock();
     let mut statement = connection.prepare(
-        "SELECT guild_id, kind, revision, day, channel_id, nonce, text, failures
+        "SELECT guild_id, kind, revision, day, channel_id, nonce, failures
          FROM daily_delivery WHERE retry_at <= ?1 ORDER BY retry_at, guild_id, kind LIMIT ?2",
     )?;
     let rows = statement.query_map(params![now, DELIVERY_BATCH as i64], |row| {
@@ -226,19 +204,53 @@ fn pending(db: &Database, now: f64) -> rusqlite::Result<Vec<Delivery>> {
             day: row.get(3)?,
             channel: row.get::<_, i64>(4)? as u64,
             nonce: row.get(5)?,
-            text: row.get(6)?,
-            failures: row.get(7)?,
+            failures: row.get(6)?,
         })
     })?;
     rows.collect()
 }
 
-fn save_delivery_text(db: &Database, job: &Delivery, text: &str) -> rusqlite::Result<bool> {
-    let updated = db.lock().execute(
-        "UPDATE daily_delivery SET text = ?1 WHERE guild_id = ?2 AND kind = ?3 AND nonce = ?4",
-        params![text, job.guild as i64, job.kind.code(), job.nonce],
-    )?;
-    Ok(updated == 1)
+fn next_fact_position(connection: &Connection, guild: u64) -> rusqlite::Result<i64> {
+    let position = connection
+        .query_row(
+            "SELECT next_position FROM daily_guild_fact_cursor WHERE guild_id = ?1",
+            [guild as i64],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(position.unwrap_or(0))
+}
+
+fn prepare_delivery_text(db: &Database, job: &Delivery) -> rusqlite::Result<Option<String>> {
+    db.transaction(|tx| {
+        let Some(staged) = tx
+            .query_row(
+                "SELECT text FROM daily_delivery WHERE guild_id = ?1 AND kind = ?2 AND nonce = ?3",
+                params![job.guild as i64, job.kind.code(), job.nonce],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+        else {
+            return Ok(None);
+        };
+        if staged.is_some() {
+            return Ok(staged);
+        }
+
+        let position = next_fact_position(tx, job.guild)?;
+        let text = make_text(job.kind, position);
+        // Reserve once before sending. Even a failed request may already have reached Discord.
+        tx.execute(
+            "UPDATE daily_delivery SET text = ?4 WHERE guild_id = ?1 AND kind = ?2 AND nonce = ?3",
+            params![job.guild as i64, job.kind.code(), job.nonce, text],
+        )?;
+        tx.execute(
+            "INSERT INTO daily_guild_fact_cursor (guild_id, next_position) VALUES (?1, ?2)
+             ON CONFLICT(guild_id) DO UPDATE SET next_position = excluded.next_position",
+            params![job.guild as i64, (position + 1) % FACT_COUNT],
+        )?;
+        Ok(Some(text))
+    })
 }
 
 fn finish_delivery(db: &Database, job: &Delivery) -> rusqlite::Result<()> {
@@ -285,41 +297,22 @@ fn change_schedule(db: &Database, guild: u64, settings: Option<&DailySettings>) 
     Ok(changed == 1)
 }
 
-/// Текст утреннего или вечернего сообщения. Пишет ИИ, а без него — запасной вариант.
-async fn make_text(
-    http: &serenity::Http, data: &Data, kind: Kind, guild: Option<serenity::GuildId>, today: NaiveDate,
-) -> String {
-    let (topic, fact) = {
-        let mut random = rand::rng();
-        (*TOPICS.choose(&mut random).unwrap(), *FALLBACK_FACTS.choose(&mut random).unwrap())
-    };
-    let task = match kind {
-        Kind::Morning => format!(
-            "Напиши утреннее сообщение для Discord-чата друзей. Пожелай всем доброго утра и удачи на сегодня, \
-             затем расскажи один интересный факт из области «{topic}». Факт должен быть широко известным \
-             и достоверным — без выдуманных чисел, дат и имён. Всего 3–6 предложений."),
-        Kind::Evening => format!(
-            "Напиши вечернее сообщение для Discord-чата друзей. Расскажи интересный «факт дня» из области «{topic}» \
-             (если точно знаешь событие из этой области, связанное с датой {}, — можно о нём, \
-             иначе просто интересный факт). Факт должен быть достоверным — без выдуманных чисел, дат и имён. \
-             Потом пожелай всем удачного завтрашнего дня и спокойной ночи. Всего 3–6 предложений.", today.format("%d.%m")),
-    };
-    if data.ai.ready() {
-        let system = format!("{}\nСегодня {}.", ai::system_prompt(data), today.format("%d.%m.%Y"));
-        match ai::generate(data, &system, &[ai::Turn::user(task)]).await {
-            Ok(answer) => {
-                let text = ai::without_tags(&answer.text);
-                if !text.is_empty() {
-                    return text;
-                }
-            }
-            Err(error) => report_error(http, data, guild, "ИИ (ежедневное сообщение)", &error.to_string()).await,
-        }
-    }
+fn make_text(kind: Kind, position: i64) -> String {
+    let (topic, note, source) = DAILY_FACTS.lines().nth(position as usize)
+        .and_then(|row| {
+            let (topic, rest) = row.split_once('\t')?;
+            let (note, source) = rest.split_once('\t')?;
+            Some((topic, note, source))
+        }).expect("daily facts corpus covers the full cycle");
+    let fact = format!("📚 **{topic}**\n{note}\n[Источник](<{source}>)");
     match kind {
-        Kind::Morning => format!("Доброе утро! Удачи всем сегодня — пусть всё получится 💪\n\n🧠 **Интересный факт:** {fact}"),
-        Kind::Evening => format!("🧠 **Факт дня:** {fact}\n\nПусть завтрашний день будет удачным. Спокойной ночи! 🌙"),
+        Kind::Morning => format!("Доброе утро! Удачи всем сегодня — пусть всё получится 💪\n\n{fact}"),
+        Kind::Evening => format!("{fact}\n\nПусть завтрашний день будет удачным. Спокойной ночи! 🌙"),
     }
+}
+
+fn preview_text(connection: &Connection, guild: u64, kind: Kind) -> rusqlite::Result<String> {
+    Ok(make_text(kind, next_fact_position(connection, guild)?))
 }
 
 fn message(kind: Kind, text: String) -> serenity::CreateMessage {
@@ -334,17 +327,10 @@ fn message(kind: Kind, text: String) -> serenity::CreateMessage {
 }
 
 async fn send_scheduled(http: &serenity::Http, data: &Data, job: Delivery) -> Result<(), Error> {
-    let guild = Some(serenity::GuildId::new(job.guild));
-    let text = match &job.text {
-        Some(text) => text.clone(),
-        None => make_text(http, data, job.kind, guild, job.day.parse()?).await,
-    };
-    // Settings can change while Gemini is working. Serialize only the final
-    // send against settings commands and test that this delivery still exists.
     let _update = SCHEDULE_LOCKS[job.guild as usize % SCHEDULE_LOCKS.len()].lock().await;
-    if !save_delivery_text(&data.db, &job, &text)? {
+    let Some(text) = prepare_delivery_text(&data.db, &job)? else {
         return Ok(());
-    }
+    };
     let message = delivery_message(message(job.kind, text), job.nonce.clone());
     match serenity::ChannelId::new(job.channel).send_message(http, message).await {
         Ok(_) => finish_delivery(&data.db, &job)?,
@@ -365,7 +351,7 @@ async fn send_scheduled(http: &serenity::Http, data: &Data, job: Delivery) -> Re
     Ok(())
 }
 
-/// Schedule catch-up slots independently of slow generation or Discord delivery.
+/// Schedule catch-up slots independently of Discord delivery.
 pub fn start_loop(http: std::sync::Arc<serenity::Http>, data: Shared) {
     let state = data.clone();
     tokio::spawn(async move {
@@ -482,16 +468,18 @@ pub async fn daily_off(ctx: Context<'_>) -> Result<(), Error> {
 pub async fn daily_test(ctx: Context<'_>, #[description = "Какое сообщение прислать"] kind: Kind) -> Result<(), Error> {
     let data = ctx.data();
     let guild = ctx.guild_id().unwrap();
-    let configured = data.db.lock().query_row(
-        "SELECT channel_id, timezone FROM daily_settings WHERE guild_id = ?1",
-        [guild.get() as i64],
-        |row| Ok((row.get::<_, Option<i64>>(0)?.map(|id| id as u64), row.get::<_, Option<String>>(1)?)),
-    ).optional()?;
-    let (channel, timezone) = configured.unwrap_or_default();
+    let (channel, preview) = {
+        let connection = data.db.lock();
+        let channel = connection.query_row(
+            "SELECT channel_id FROM daily_settings WHERE guild_id = ?1",
+            [guild.get() as i64],
+            |row| row.get::<_, Option<i64>>(0),
+        ).optional()?.flatten().map(|id| id as u64);
+        (channel, preview_text(&connection, guild.get(), kind)?)
+    };
     let channel = channel.filter(|channel| *channel > 0).map_or(ctx.channel_id(), serenity::ChannelId::new);
     ctx.defer_ephemeral().await?;
-    let generated = make_text(ctx.http(), data, kind, Some(guild), local_now(timezone.as_deref().unwrap_or("UTC")).date()).await;
-    let text = match channel.send_message(ctx.http(), message(kind, generated)).await {
+    let text = match channel.send_message(ctx.http(), message(kind, preview)).await {
         Ok(_) => "✅ Отправила.",
         Err(error) => {
             report_error(ctx.http(), data, Some(guild), "Отправка ежедневного сообщения", &error.to_string()).await;
@@ -549,19 +537,123 @@ mod tests {
         super::schedule(&db, current).unwrap();
         let old = pending(&db, current.timestamp() as f64).unwrap().pop().unwrap();
         assert_eq!(old.day, "2026-11-11");
-        assert!(save_delivery_text(&db, &old, "text ready").unwrap());
-        assert_eq!(pending(&db, current.timestamp() as f64).unwrap()[0].text.as_deref(), Some("text ready"));
+        assert_eq!(prepare_delivery_text(&db, &old).unwrap(), Some(make_text(Kind::Evening, 0)));
         settings.channel = 3;
         change_schedule(&db, 1, Some(&settings)).unwrap();
-        assert!(!save_delivery_text(&db, &old, "old text").unwrap());
+        assert_eq!(prepare_delivery_text(&db, &old).unwrap(), None);
         super::schedule(&db, current).unwrap();
         finish_delivery(&db, &old).unwrap();
         let replacement = pending(&db, current.timestamp() as f64).unwrap().pop().unwrap();
         assert_ne!(replacement.revision, old.revision);
         assert_eq!(replacement.channel, 3);
+        assert_eq!(prepare_delivery_text(&db, &replacement).unwrap(), Some(make_text(Kind::Evening, 1)));
         finish_delivery(&db, &replacement).unwrap();
         super::schedule(&db, current).unwrap();
         assert!(pending(&db, current.timestamp() as f64).unwrap().is_empty());
+    }
+
+    fn configure(db: &Database, guild: u64) {
+        change_schedule(db, guild, Some(&DailySettings {
+            guild,
+            channel: 2,
+            timezone: "UTC".into(),
+            morning: "08:00".into(),
+            evening: "22:00".into(),
+            ..DailySettings::default()
+        })).unwrap();
+    }
+
+    #[test]
+    fn embedded_facts_have_unique_notes_and_sources() {
+        let rows: Vec<_> = DAILY_FACTS.lines().collect();
+        assert_eq!(rows.len(), 365);
+        let mut notes = std::collections::HashSet::new();
+        for (index, row) in rows.into_iter().enumerate() {
+            let fields: Vec<_> = row.split('\t').collect();
+            let [topic, note, source] = fields.as_slice() else {
+                panic!("Invalid fact row {}", index + 1);
+            };
+            assert!(!topic.trim().is_empty() && !note.trim().is_empty());
+            assert!(source.starts_with("https://") && source.len() > "https://".len());
+            assert!(notes.insert(*note), "Duplicate note in row {}", index + 1);
+            for kind in [Kind::Morning, Kind::Evening] {
+                let text = make_text(kind, index as i64);
+                assert!(text.contains(&format!("**{topic}**\n{note}\n[Источник](<{source}>)")));
+                assert!(text.encode_utf16().count() <= 2000);
+            }
+        }
+    }
+
+    #[test]
+    fn scheduled_morning_and_evening_share_one_cycle() {
+        let db = Database::in_memory().unwrap();
+        configure(&db, 1);
+        for slot in 0..=365 {
+            let (kind, hours) = if slot % 2 == 0 {
+                (Kind::Morning, 0)
+            } else {
+                (Kind::Evening, 14)
+            };
+            let now = at(8, 0).and_utc()
+                + chrono::Duration::days(slot / 2)
+                + chrono::Duration::hours(hours);
+            super::schedule(&db, now).unwrap();
+            let job = pending(&db, now.timestamp() as f64).unwrap().pop().unwrap();
+            assert_eq!(job.kind, kind);
+            assert_eq!(prepare_delivery_text(&db, &job).unwrap(), Some(make_text(kind, slot % 365)));
+            finish_delivery(&db, &job).unwrap();
+        }
+    }
+
+    #[test]
+    fn preview_leaves_the_guild_cursor_for_scheduled_delivery() {
+        let db = Database::in_memory().unwrap();
+        configure(&db, 1);
+        configure(&db, 3);
+        let now = at(8, 0).and_utc();
+        super::schedule(&db, now).unwrap();
+        let jobs = pending(&db, now.timestamp() as f64).unwrap();
+        for kind in [Kind::Evening, Kind::Morning] {
+            assert_eq!(preview_text(&db.lock(), 1, kind).unwrap(), make_text(kind, 0));
+        }
+        let cursors: i64 = db.lock().query_row(
+            "SELECT COUNT(*) FROM daily_guild_fact_cursor", [], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(cursors, 0);
+        assert_eq!(prepare_delivery_text(&db, &jobs[0]).unwrap(), Some(make_text(Kind::Morning, 0)));
+        assert_eq!(preview_text(&db.lock(), 1, Kind::Evening).unwrap(), make_text(Kind::Evening, 1));
+        assert_eq!(prepare_delivery_text(&db, &jobs[1]).unwrap(), Some(make_text(Kind::Morning, 0)));
+    }
+
+    #[test]
+    fn pending_retry_reuses_text_and_nonce_after_restart() {
+        struct TestFile(std::path::PathBuf);
+        impl Drop for TestFile {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+        let file = TestFile(
+            std::env::temp_dir().join(format!("daily-retry-{:016x}.db", rand::random::<u64>())),
+        );
+        let db = Database::open(&file.0).unwrap();
+        configure(&db, 1);
+        let morning = at(8, 0).and_utc();
+        super::schedule(&db, morning).unwrap();
+        let job = pending(&db, morning.timestamp() as f64).unwrap().pop().unwrap();
+        let original = prepare_delivery_text(&db, &job).unwrap();
+        assert_eq!(original, Some(make_text(Kind::Morning, 0)));
+        assert_eq!(prepare_delivery_text(&db, &job).unwrap(), original);
+        drop(db);
+
+        let db = Database::open(&file.0).unwrap();
+        let evening = at(22, 0).and_utc();
+        super::schedule(&db, evening).unwrap();
+        let due = pending(&db, evening.timestamp() as f64).unwrap();
+        assert_eq!(due[0].nonce, job.nonce);
+        assert_eq!(prepare_delivery_text(&db, &due[1]).unwrap(), Some(make_text(Kind::Evening, 1)));
+        assert_eq!(prepare_delivery_text(&db, &due[0]).unwrap(), original);
+        assert_eq!(preview_text(&db.lock(), 1, Kind::Morning).unwrap(), make_text(Kind::Morning, 2));
     }
 
     #[test]

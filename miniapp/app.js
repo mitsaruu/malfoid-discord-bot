@@ -28,6 +28,9 @@ let lang = null;            // какая игра открыта: de или ru
 let LETTERS = new Set();    // буквы этой игры
 
 const params = new URLSearchParams(location.search);
+if (params.get("platform") === "mobile" || params.has("mobile_app_version")) {
+  document.body.dataset.activityPlatform = "mobile";
+}
 const boardEl = document.getElementById("board");
 const keyboardEl = document.getElementById("keyboard");
 const statusEl = document.getElementById("status");
@@ -64,6 +67,130 @@ if (libertifyLink) navLinks.push(libertifyLink);
 if (weatherLink) navLinks.push(weatherLink);
 const gameLinks = [...navLinks, ...gameLobby.querySelectorAll("button[data-game]")];
 const wordsRetry = document.getElementById("words-retry");
+const activityMenu = createActivityMenu();
+
+// ---------- Общее меню Activity ----------
+function createActivityMenu() {
+  const shell = document.getElementById("activity-shell");
+  const content = document.getElementById("activity-content");
+  const sidebar = document.getElementById("activity-sidebar");
+  const toggle = document.getElementById("game-menu-toggle");
+  const closeButton = document.getElementById("ai-menu-close");
+  const backdrop = document.getElementById("ai-backdrop");
+  if (!shell || !content || !sidebar || !toggle || !closeButton || !backdrop) return null;
+
+  const mobile = window.matchMedia("(max-width: 780px)");
+  const swipeExclusions = "input, textarea, select, [contenteditable], [role='slider'], [data-ai-no-swipe], .inventory-drag-area";
+  let menuOpen = false;
+  let gesture = null;
+
+  function focusableControls() {
+    return [...sidebar.querySelectorAll("button:not(:disabled), input:not(:disabled)")]
+      .filter(control => control.tabIndex >= 0 && control.getClientRects().length);
+  }
+
+  function setMenu(open, restoreFocus = true) {
+    const wasOpen = menuOpen;
+    menuOpen = open && mobile.matches && Boolean(document.body.dataset.game);
+    sidebar.inert = mobile.matches && !menuOpen;
+    content.inert = menuOpen;
+    toggle.setAttribute("aria-expanded", String(menuOpen));
+    backdrop.hidden = !mobile.matches;
+    if (menuOpen) {
+      shell.dataset.menuOpen = "";
+      sidebar.setAttribute("role", "dialog");
+      sidebar.setAttribute("aria-modal", "true");
+      closeButton.focus({ preventScroll: true });
+    } else {
+      delete shell.dataset.menuOpen;
+      sidebar.removeAttribute("role");
+      sidebar.removeAttribute("aria-modal");
+      if (wasOpen && restoreFocus) {
+        const controls = mobile.matches ? [] : focusableControls();
+        const target = mobile.matches ? toggle
+          : controls.find(control => control.getAttribute("aria-pressed") === "true") ?? controls[0];
+        target?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function resetGesture() {
+    gesture = null;
+    delete shell.dataset.menuDragging;
+    shell.style.removeProperty("--drawer-offset");
+    shell.style.removeProperty("--drawer-opacity");
+  }
+
+  function close(restoreFocus = true) {
+    resetGesture();
+    setMenu(false, restoreFocus);
+  }
+
+  function isSwipeExcluded(target) {
+    if (target.closest(swipeExclusions)) return true;
+    for (let node = target; node && node !== shell; node = node.parentElement) {
+      if (node.scrollWidth > node.clientWidth && /^(auto|scroll)$/.test(getComputedStyle(node).overflowX)) return true;
+    }
+    return false;
+  }
+
+  function finishGesture(event, finished) {
+    if (!gesture) return;
+    const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.id);
+    if (!touch) return;
+    const dx = touch.clientX - gesture.x;
+    const dy = Math.abs(touch.clientY - gesture.y);
+    const forward = gesture.open ? -dx : dx;
+    if (finished) {
+      if (forward >= 56 && forward >= dy * 1.5) {
+        if (event.cancelable) event.preventDefault();
+        setMenu(!gesture.open);
+      }
+      resetGesture();
+    } else if ((dy > 10 && dy >= Math.abs(dx)) || forward < -10) {
+      resetGesture();
+    } else if (forward > 10 && forward >= dy * 1.5) {
+      if (event.cancelable) event.preventDefault();
+      const distance = Math.min(1, forward / (sidebar.clientWidth || 320));
+      const progress = gesture.open ? 1 - distance : distance;
+      shell.dataset.menuDragging = "";
+      shell.style.setProperty("--drawer-offset", `${(progress - 1) * 100}%`);
+      shell.style.setProperty("--drawer-opacity", String(progress));
+    }
+  }
+
+  toggle.addEventListener("click", () => setMenu(true));
+  closeButton.addEventListener("click", () => close());
+  backdrop.addEventListener("click", () => close());
+  mobile.addEventListener("change", () => close());
+  document.addEventListener("keydown", event => {
+    if (!menuOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if (event.key === "Tab") {
+      const controls = focusableControls();
+      const first = controls[0];
+      const last = controls.at(-1);
+      if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+  });
+  shell.addEventListener("touchstart", event => {
+    resetGesture();
+    if (!mobile.matches || !document.body.dataset.game || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if ((!menuOpen && touch.clientX > 24) || isSwipeExcluded(event.target)) return;
+    gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open: menuOpen };
+  }, { passive: true });
+  shell.addEventListener("touchmove", event => finishGesture(event, false), { passive: false });
+  shell.addEventListener("touchend", event => finishGesture(event, true), { passive: false });
+  shell.addEventListener("touchcancel", resetGesture);
+  close(false);
+  return { close };
+}
 
 // ---------- Связь с Discord (минимальный Embedded App SDK) ----------
 const OP = { HANDSHAKE: 0, FRAME: 1, CLOSE: 2, HELLO: 3 };
@@ -541,21 +668,14 @@ function openGame(game) {
   if (game === activeGame) return;
   window.GameAudio?.stopGame();
   if (activeGame === "ai") aiChat?.hide();
-  if (activeGame === "weather") {
-    aiChat?.setWeatherActive?.(false);
-    weatherView?.hide();
-  }
-  if (activeGame === "libertify") {
-    aiChat?.setLibertifyActive?.(false);
-    libertifyView?.hide();
-  }
+  if (activeGame === "weather") weatherView?.hide();
+  if (activeGame === "libertify") libertifyView?.hide();
   if (activeGame === "rocket") rocket?.hide();
   if (activeGame === "cases") casesView?.hide();
   if (activeGame === "words") wordRating?.hide();
   casinoViews.get(activeGame)?.hide();
   activeGame = game;
   document.body.dataset.game = game;
-  aiChat?.closeMenu?.();
   window.GameAudio?.setLobby(game === "lobby");
   const words = game === "words";
   const aiRoot = document.getElementById("ai-chat");
@@ -582,12 +702,10 @@ function openGame(game) {
   } else if (game === "libertify") {
     document.title = "Libertify · Malfoid";
     document.documentElement.lang = "ru";
-    aiChat?.setLibertifyActive?.(true);
     libertifyView?.show();
   } else if (game === "weather") {
     document.title = "Погода · Malfoid";
     document.documentElement.lang = "ru";
-    aiChat?.setWeatherActive?.(true);
     weatherView?.show();
   } else if (game === "lobby") {
     document.title = "Игры Malfoid";
@@ -638,9 +756,10 @@ function openGame(game) {
 for (const button of gameLinks) {
   button.addEventListener("click", () => {
     if (activeGame === button.dataset.game) {
-      aiChat?.closeMenu?.();
+      activityMenu?.close();
       return;
     }
+    activityMenu?.close(false);
     openGame(button.dataset.game);
     const navButton = navLinks.find(link => link.dataset.game === activeGame);
     if (navButton && gameSwitch.contains(navButton) && gameSwitch.scrollWidth > gameSwitch.clientWidth) {
@@ -650,6 +769,8 @@ for (const button of gameLinks) {
     if (heading) {
       heading.tabIndex = -1;
       heading.focus();
+    } else if (document.getElementById("game-menu-toggle")?.getClientRects().length) {
+      document.getElementById("game-menu-toggle").focus({ preventScroll: true });
     }
   });
 }
@@ -693,6 +814,7 @@ async function start() {
           AbortSignal.any([signal, AbortSignal.timeout(8000)]),
         ),
         profile: activityProfile,
+        closeMenu: () => activityMenu?.close(false),
       });
       if (aiLink) aiLink.hidden = false;
     }
@@ -709,6 +831,7 @@ async function start() {
       libertifyView = Libertify.mount({
         root: libertifyRoot,
         request: (path, signal) => api(path, undefined, { signal }),
+        mutate: (body, signal) => api("api/libertify/playlists", body, { signal }),
         openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
         audio: async (path, signal) => {
           const response = await fetch(path, { headers: { Authorization: `Bearer ${session}` }, signal });

@@ -45,7 +45,6 @@
 .ai-sidebar-chats,
 .ai-profile,
 .ai-games-title,
-.ai-menu-toggle,
 .ai-menu-close,
 body[data-game="ai"] :is(#activity-ai-link, .game-audio),
 body[data-game="ai"] .activity-sections:not(:has(> button:not([hidden], #activity-ai-link))),
@@ -413,7 +412,7 @@ body[data-game="ai"] .ai-profile {
   color: var(--text);
 }
 
-.ai-chat .ai-menu-toggle, .ai-menu-close { display: none; }
+.ai-menu-close { display: none; }
 .ai-icon-button:disabled { opacity: .48; cursor: default; }
 .ai-attach { color: var(--muted); }
 .ai-send { background: var(--mint); color: var(--accent-ink); }
@@ -440,12 +439,15 @@ body[data-game="ai"] .ai-profile {
 .ai-preview .ai-icon-button { width: 34px; height: 34px; }
 
 @media (max-width: 780px) {
-  .activity-shell { overflow-x: clip; }
-  body:has(.activity-shell[data-ai-menu="open"]) { overflow: hidden; }
-  body:not([data-game="ai"]) .activity-shell {
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  .activity-shell {
+    --activity-top: max(env(safe-area-inset-top, 0px), var(--discord-activity-top, 0px));
+    --activity-mobile-bar: 52px;
+    --activity-mobile-reserved: calc(var(--activity-top) + var(--activity-mobile-bar));
+    overflow-x: clip;
+    padding: var(--activity-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
+  body[data-activity-platform="mobile"] .activity-shell { --discord-activity-top: 54px; }
+  body:has(.activity-shell[data-menu-open]) { overflow: hidden; }
 
   body[data-game="ai"] .activity-shell {
     position: fixed;
@@ -457,30 +459,29 @@ body[data-game="ai"] .ai-profile {
   .activity-shell .activity-sidebar {
     position: fixed;
     z-index: 30;
-    inset: 0 0 0 auto;
+    inset: var(--activity-top) auto 0 0;
     width: min(320px, 88vw);
-    height: 100%;
-    padding-block: calc(var(--sidebar-inset) + env(safe-area-inset-top, 0px))
+    height: calc(100% - var(--activity-top));
+    padding-block: var(--sidebar-inset)
       calc(var(--sidebar-inset) + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px)));
-    padding-right: calc(var(--sidebar-inset) + env(safe-area-inset-right, 0px));
-    border-inline-end: 0;
-    border-inline-start: 1px solid var(--line);
+    padding-left: calc(var(--sidebar-inset) + env(safe-area-inset-left, 0px));
+    border-inline-end: 1px solid var(--line);
     visibility: hidden;
-    transform: translateX(var(--drawer-offset, 100%));
+    transform: translateX(var(--drawer-offset, -100%));
     transition: transform 250ms cubic-bezier(.2,.75,.25,1), visibility 0s 250ms;
   }
 
   body[data-game="ai"] .activity-shell .activity-sidebar { position: absolute; }
-  .activity-shell:is([data-ai-menu="open"], [data-menu-dragging]) .activity-sidebar {
+  .activity-shell:is([data-menu-open], [data-menu-dragging]) .activity-sidebar {
     visibility: visible;
     transition-delay: 0s;
-    box-shadow: -18px 0 42px #0008;
+    box-shadow: 18px 0 42px #0008;
   }
-  .activity-shell[data-ai-menu="open"] .activity-sidebar { transform: translateX(var(--drawer-offset, 0%)); }
+  .activity-shell[data-menu-open] .activity-sidebar { transform: translateX(var(--drawer-offset, 0%)); }
 
   body[data-game="ai"] .activity-navigation { max-height: min(58%, 440px); }
 
-  .activity-sidebar .ai-menu-close, .ai-chat .ai-menu-toggle { display: inline-grid; }
+  .activity-sidebar .ai-menu-close { display: inline-grid; min-width: 44px; min-height: 44px; }
 
   .activity-shell .ai-backdrop {
     position: fixed; z-index: 29; inset: 0; display: block; background: #0009;
@@ -488,27 +489,30 @@ body[data-game="ai"] .ai-profile {
     transition: opacity 250ms ease, visibility 0s 250ms;
   }
   .activity-shell .ai-backdrop[hidden] { display: none; }
-  .activity-shell:is([data-ai-menu="open"], [data-menu-dragging]) .ai-backdrop {
+  .activity-shell:is([data-menu-open], [data-menu-dragging]) .ai-backdrop {
     visibility: visible; transition-delay: 0s;
   }
-  .activity-shell[data-ai-menu="open"] .ai-backdrop {
+  .activity-shell[data-menu-open] .ai-backdrop {
     opacity: var(--drawer-opacity, 1); pointer-events: auto;
   }
   .activity-shell[data-menu-dragging] :is(.activity-sidebar, .ai-backdrop) { transition: none; }
-  body:not(:is([data-game="ai"], [data-game="weather"], [data-game="libertify"])) .game-menu-bar {
-    display: flex; position: sticky; top: 0; z-index: 10; width: max-content; margin-bottom: 8px;
+  body[data-game] .game-menu-bar {
+    display: flex; align-items: flex-start; position: sticky; top: var(--activity-top);
+    z-index: 10; height: var(--activity-mobile-bar); padding-inline: 8px;
+    background: var(--bg);
   }
+  #game-menu-toggle { width: 44px; height: 44px; min-width: 44px; min-height: 44px; touch-action: manipulation; }
   .ai-chat {
     --ai-gutter: 12px;
+    height: calc(100% - var(--activity-mobile-bar));
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
 
   .ai-topbar {
     min-height: 46px;
-    padding: calc(3px + env(safe-area-inset-top, 0px)) 10px 3px;
+    padding: 3px 10px;
   }
 
-  .ai-menu-toggle { width: 38px; height: 38px; }
   .ai-greeting { padding-block-start: 13px; }
   .ai-compose-area { padding-bottom: calc(9px + var(--ai-bottom-inset, env(safe-area-inset-bottom, 0px))); }
   .ai-turn { gap: 16px; }

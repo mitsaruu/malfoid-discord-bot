@@ -26,7 +26,6 @@ body[data-game="weather"] .activity-content { padding: 0; }
 .weather-grid .metrics { grid-area: metrics; align-self: stretch; }
 .weather-grid .hourly { grid-area: hourly; }
 .weather-grid .weekly { grid-area: weekly; }
-.weather-view .weather-menu-toggle { display: none; }
 .weather-view .hour-strip { overscroll-behavior-inline: contain; }
 .weather-view .timezone { font-size: 13px; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; }
 .weather-view.loading .notice::before {
@@ -47,10 +46,6 @@ body[data-game="weather"] .activity-content { padding: 0; }
 }
 
 @media (max-width: 780px) {
-  body[data-game="weather"] .activity-sidebar { position: fixed; }
-  body[data-game="weather"] .ai-backdrop { position: fixed; }
-  body[data-game="weather"] .activity-shell[data-ai-menu="open"] .activity-content { pointer-events: none; }
-  .weather-view .weather-menu-toggle { display: inline-grid; }
   .weather-view .heading-icon { display: none; }
 }
 

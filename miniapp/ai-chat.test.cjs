@@ -59,9 +59,28 @@ function change(node, value, type = "change") {
   node.dispatchEvent(new Event(type));
 }
 
-test("the mobile drawer follows a swipe from the right edge and snaps closed or open", () => {
-  const { view, get } = fixture(async () => ({}), { mobile: true });
-  view.setWeatherActive(true);
+test("the shared mobile drawer opens from the left edge and from its header button", () => {
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) {
+      const styleValues = new Map();
+      nodes.set(id, Object.assign(new EventTarget(), {
+        dataset: {}, clientWidth: 320, scrollWidth: 320, styleValues,
+        style: { setProperty: (key, value) => styleValues.set(key, value), removeProperty: key => styleValues.delete(key) },
+        closest() { return null; }, setAttribute() {}, removeAttribute() {}, focus() {},
+      }));
+    }
+    return nodes.get(id);
+  };
+  const document = Object.assign(new EventTarget(), {
+    body: { dataset: { game: "libertify" } },
+    getElementById: get,
+  });
+  const source = readFileSync(join(__dirname, "app.js"), "utf8");
+  const menuSource = source.slice(source.indexOf("function createActivityMenu()"), source.indexOf("// ---------- Связь с Discord"));
+  runInNewContext(menuSource + "\ncreateActivityMenu()", {
+    document, window: { matchMedia: () => Object.assign(new EventTarget(), { matches: true }) },
+  });
   const shell = get("activity-shell");
   const touch = (type, x, y) => {
     const event = new Event(type, { cancelable: true });
@@ -71,26 +90,26 @@ test("the mobile drawer follows a swipe from the right edge and snaps closed or 
     return event;
   };
 
-  touch("touchstart", 389, 100);
-  assert.equal(touch("touchmove", 350, 101).defaultPrevented, true);
-  assert.equal(shell.styleValues.get("--drawer-offset"), "87.8125%");
-  touch("touchend", 350, 101);
-  assert.equal(shell.dataset.aiMenu, undefined);
+  touch("touchstart", 5, 100);
+  assert.equal(touch("touchmove", 44, 101).defaultPrevented, true);
+  assert.equal(shell.styleValues.get("--drawer-offset"), "-87.8125%");
+  touch("touchend", 44, 101);
+  assert.equal(shell.dataset.menuOpen, undefined);
   assert.equal(shell.styleValues.has("--drawer-offset"), false);
 
-  touch("touchstart", 389, 100);
-  touch("touchmove", 320, 103);
-  touch("touchend", 320, 103);
-  assert.equal(shell.dataset.aiMenu, "open");
+  touch("touchstart", 5, 100);
+  touch("touchmove", 74, 103);
+  touch("touchend", 74, 103);
+  assert.equal(shell.dataset.menuOpen, "");
 
   touch("touchstart", 270, 100);
-  touch("touchmove", 339, 101);
-  touch("touchend", 339, 101);
-  assert.equal(shell.dataset.aiMenu, undefined);
+  touch("touchmove", 201, 101);
+  touch("touchend", 201, 101);
+  assert.equal(shell.dataset.menuOpen, undefined);
   assert.equal(get("activity-content").inert, false);
 
-  get("weather-menu-toggle").dispatchEvent(new Event("click"));
-  assert.equal(shell.dataset.aiMenu, "open");
+  get("game-menu-toggle").dispatchEvent(new Event("click"));
+  assert.equal(shell.dataset.menuOpen, "");
 });
 
 test("a failed upload keeps the draft and preview, and retries with the original ID at zero quota", async t => {

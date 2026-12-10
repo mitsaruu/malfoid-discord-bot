@@ -14,9 +14,9 @@
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=3">
-  <link rel="stylesheet" href="static/ai-chat.css?v=6">
-  <link rel="stylesheet" href="static/libertify.css?v=4">
-  <link rel="stylesheet" href="static/weather.css?v=1">
+  <link rel="stylesheet" href="static/ai-chat.css?v=7">
+  <link rel="stylesheet" href="static/libertify.css?v=5">
+  <link rel="stylesheet" href="static/weather.css?v=2">
 </head>
 <body>
   <div class="splash" id="splash">
@@ -98,22 +98,19 @@
       </div>
       <main id="libertify" class="libertify" aria-labelledby="libertify-title" lang="ru" hidden>
         <header class="lib-header">
-          <button class="lib-icon lib-menu" id="libertify-menu-toggle" type="button" aria-label="Меню Malfoid" aria-controls="activity-sidebar" aria-expanded="false" data-lib-icon="menu"></button>
           <h1 id="libertify-title"><span data-lib-icon="music" aria-hidden="true"></span>Libertify</h1>
           <form class="lib-search" data-lib-search role="search">
             <span data-lib-icon="search" aria-hidden="true"></span>
-            <input type="search" name="query" aria-label="Поиск музыки или превью по ссылке Spotify" placeholder="Поиск музыки или ссылка Spotify" autocomplete="off">
+            <input type="search" name="query" aria-label="Поиск музыки" placeholder="Трек, исполнитель или ссылка" maxlength="160" autocomplete="off" enterkeyhint="search">
           </form>
-          <nav class="lib-tabs" aria-label="Разделы Libertify">
-            <button type="button" data-lib-tab="home" aria-current="page"><span data-lib-icon="home" aria-hidden="true"></span>Главная</button>
-            <button type="button" data-lib-tab="search"><span data-lib-icon="search" aria-hidden="true"></span>Поиск</button>
-            <button type="button" data-lib-tab="library"><span data-lib-icon="library" aria-hidden="true"></span>Медиатека</button>
-          </nav>
           <span class="lib-profile game-player-avatar" aria-hidden="true"><span data-lib-initial>M</span><img data-lib-avatar alt="" hidden></span>
         </header>
         <div class="lib-workspace">
         <aside class="lib-library-pane lib-pane" aria-labelledby="lib-pane-library">
-          <h2 id="lib-pane-library">Медиатека</h2>
+          <div class="lib-pane-heading">
+            <h2 id="lib-pane-library">Медиатека</h2>
+            <button type="button" class="lib-icon" data-lib-action="create" aria-label="Создать плейлист" data-lib-icon="plus"></button>
+          </div>
           <div class="lib-quick-list" data-lib-library-pane></div>
         </aside>
         <div class="lib-content lib-pane" data-lib-content>
@@ -133,13 +130,25 @@
             </section>
           </section>
           <section data-lib-page="search" hidden>
-            <h2>Поиск</h2>
+            <div data-lib-browse>
+              <section class="lib-section"><h2>Жанры и настроения</h2><div class="lib-genre-grid" data-lib-genres></div></section>
+              <section class="lib-section" data-lib-history-section hidden><h2>Недавние запросы</h2><div class="lib-results" data-lib-history></div></section>
+            </div>
             <div class="lib-results" data-lib-results></div>
           </section>
           <section data-lib-page="library" hidden>
-            <h2>Медиатека</h2>
-            <section class="lib-section"><h3>Любимые треки</h3><div class="lib-results" data-lib-favorites></div></section>
-            <section class="lib-section"><h3>Сохранённые плейлисты</h3><div class="lib-shelf" data-lib-saved data-ai-no-swipe></div></section>
+            <div class="lib-pane-heading">
+              <h2>Медиатека</h2>
+              <button type="button" class="lib-icon" data-lib-action="create" aria-label="Создать плейлист" data-lib-icon="plus"></button>
+            </div>
+            <div class="lib-library-filters" aria-label="Тип содержимого">
+              <button type="button" data-lib-filter="all" aria-pressed="true">Все</button>
+              <button type="button" data-lib-filter="playlists" aria-pressed="false">Плейлисты</button>
+              <button type="button" data-lib-filter="tracks" aria-pressed="false">Треки</button>
+            </div>
+            <label class="lib-sort">Сортировка <select data-lib-sort><option value="recent">По недавним</option><option value="title">По названию</option></select></label>
+            <div class="lib-results" data-lib-saved></div>
+            <div class="lib-results" data-lib-favorites></div>
           </section>
         </div>
         <aside class="lib-playing-pane lib-pane" aria-labelledby="lib-pane-playing">
@@ -150,6 +159,12 @@
         </aside>
         </div>
         <div class="lib-player" data-lib-player></div>
+        <nav class="lib-tabs" data-lib-tabs aria-label="Разделы Libertify">
+          <button type="button" data-lib-tab="home" aria-current="page"><span data-lib-icon="home" aria-hidden="true"></span>Главная</button>
+          <button type="button" data-lib-tab="search"><span data-lib-icon="search" aria-hidden="true"></span>Поиск</button>
+          <button type="button" data-lib-tab="library"><span data-lib-icon="library" aria-hidden="true"></span>Медиатека</button>
+          <button type="button" data-lib-action="create" aria-haspopup="dialog"><span data-lib-icon="plus" aria-hidden="true"></span>Создать</button>
+        </nav>
         <p class="lib-player-notice" data-lib-notice role="status"></p>
         <section class="lib-now" data-lib-now hidden aria-labelledby="lib-now-title">
           <header>
@@ -167,6 +182,13 @@
           </header>
           <div class="lib-results" data-lib-queue-list></div>
         </section>
+        <dialog class="lib-sheet" data-lib-sheet aria-labelledby="lib-sheet-title">
+          <div class="lib-sheet-body">
+            <header><h2 id="lib-sheet-title" data-lib-sheet-title>Создать</h2><button class="lib-icon" type="button" data-lib-action="close-sheet" aria-label="Закрыть" data-lib-icon="close"></button></header>
+            <div data-lib-sheet-content></div>
+            <p data-lib-sheet-status role="status"></p>
+          </div>
+        </dialog>
         <audio data-lib-audio preload="metadata"></audio>
       </main>
       <main class="weather-view" id="weather" aria-labelledby="weather-title" lang="ru" hidden>
@@ -175,9 +197,6 @@
         <div class="weather-main">
           <header class="top">
             <div class="heading">
-              <button class="ai-icon-button weather-menu-toggle" id="weather-menu-toggle" type="button" aria-label="Открыть меню" aria-controls="activity-sidebar" aria-expanded="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
-              </button>
               <span class="heading-icon" data-icon="cloud"></span>
               <h1 id="weather-title" tabindex="-1">Погода</h1>
             </div>
@@ -238,9 +257,6 @@
       </main>
       <main class="ai-chat" id="ai-chat" aria-labelledby="ai-title" data-mode="welcome" lang="ru" hidden>
         <header class="ai-topbar">
-          <button class="ai-icon-button ai-menu-toggle" id="ai-menu-toggle" type="button" aria-label="Открыть меню" aria-controls="activity-sidebar" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
-          </button>
           <h1 id="ai-title" tabindex="-1">Чат с ИИ</h1>
         </header>
         <div class="ai-workspace">
@@ -853,11 +869,11 @@
   <script src="static/cases-leaderboard.js?v=4"></script>
   <script src="static/cases-trades.js?v=1"></script>
   <script src="static/cases.js?v=26"></script>
-  <script src="static/ai-chat.js?v=6"></script>
+  <script src="static/ai-chat.js?v=7"></script>
   <script src="static/libertify-player.js?v=2"></script>
-  <script src="static/libertify.js?v=4"></script>
+  <script src="static/libertify.js?v=5"></script>
   <script src="static/weather.js?v=1"></script>
   <script src="static/word-rating.js?v=1"></script>
-  <script src="static/app.js?v=21"></script>
+  <script src="static/app.js?v=22"></script>
 </body>
 </html>

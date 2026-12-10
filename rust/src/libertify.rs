@@ -1,11 +1,11 @@
-//! Read-only Miniapp catalog and bounded, voice-independent browser audio.
+//! Miniapp catalog, personal and guild playlists, and bounded browser audio.
 
-use crate::{db::Database, ytdlp};
+use crate::{db::Database, spotify, ytdlp};
 use axum::body::Bytes;
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use rusqlite::params;
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::process::Stdio;
@@ -284,9 +284,305 @@ impl Catalog {
     }
 
     pub(super) fn source_for_spotify(&self, id: &str) -> Option<&Source> {
-        self.track_order.iter().map(|key| &self.tracks[key])
+        self.track_for_spotify(id).map(|track| &track.source)
+    }
+
+    fn track_for_spotify(&self, id: &str) -> Option<&Track> {
+        self.track_order
+            .iter()
+            .map(|key| &self.tracks[key])
             .find(|track| track.spotify_id.as_deref() == Some(id))
-            .map(|track| &track.source)
+    }
+
+    pub(super) fn playlist_track(&self, id: &str) -> Option<PlaylistTrack> {
+        let track = self
+            .tracks
+            .get(id)
+            .or_else(|| self.track_for_spotify(id.strip_prefix("sp-")?))?;
+        Some(PlaylistTrack {
+            id: id.into(),
+            metadata: track.json(id),
+            source: Some(track.source.clone()),
+        })
+    }
+}
+
+const MAX_SAVED_PLAYLISTS: i64 = 50;
+const MAX_SAVED_TRACKS: i64 = spotify::MAX_IMPORT_ITEMS as i64;
+const PLAYLIST_ACCESS: &str = "(p.guild_id = ?1 OR (p.guild_id IS NULL AND p.owner_id = ?2))";
+
+#[derive(Debug)]
+pub(super) enum PlaylistError {
+    Database(rusqlite::Error),
+    Metadata(serde_json::Error),
+    NotFound,
+    PlaylistLimit,
+    TrackLimit,
+}
+
+impl From<rusqlite::Error> for PlaylistError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl From<serde_json::Error> for PlaylistError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Metadata(error)
+    }
+}
+
+pub(super) struct PlaylistTrack {
+    id: String,
+    metadata: Value,
+    pub(super) source: Option<Source>,
+}
+
+impl From<spotify::TrackMetadata> for PlaylistTrack {
+    fn from(track: spotify::TrackMetadata) -> Self {
+        let id = format!("sp-{}", track.id);
+        let mut metadata = json!({
+            "id": id, "spotifyId": track.id, "title": track.title, "artist": track.artist,
+        });
+        if let Some(album) = track.album {
+            metadata["album"] = json!(album);
+        }
+        if let Some(duration) = track.duration {
+            metadata["duration"] = json!(duration);
+        }
+        if let Some(cover) = track.cover {
+            metadata["cover"] = json!(cover);
+        }
+        Self {
+            id,
+            metadata,
+            source: None,
+        }
+    }
+}
+
+pub(super) struct Playlists<'a> {
+    db: &'a Database,
+    guild: i64,
+    user: i64,
+}
+
+impl<'a> Playlists<'a> {
+    pub(super) fn open(db: &'a Database, guild: u64, user: u64) -> rusqlite::Result<Self> {
+        db.lock().execute_batch(
+            "CREATE TABLE IF NOT EXISTS libertify_playlists (
+                 id INTEGER PRIMARY KEY,
+                 owner_id INTEGER NOT NULL,
+                 guild_id INTEGER,
+                 title TEXT NOT NULL,
+                 cover TEXT,
+                 description TEXT,
+                 spotify_id TEXT,
+                 UNIQUE(owner_id, spotify_id)
+             );
+             CREATE INDEX IF NOT EXISTS libertify_playlist_scope
+                 ON libertify_playlists(guild_id, owner_id);
+             CREATE TABLE IF NOT EXISTS libertify_playlist_tracks (
+                 playlist_id INTEGER NOT NULL REFERENCES libertify_playlists(id) ON DELETE CASCADE,
+                 position INTEGER NOT NULL,
+                 track_id TEXT NOT NULL,
+                 metadata TEXT NOT NULL,
+                 source_url TEXT,
+                 PRIMARY KEY(playlist_id, position)
+             );",
+        )?;
+        Ok(Self {
+            db,
+            guild: guild as i64,
+            user: user as i64,
+        })
+    }
+
+    pub(super) fn list(&self) -> Result<Value, PlaylistError> {
+        let conn = self.db.lock();
+        let mut playlist_query = conn.prepare(&format!(
+            "SELECT p.id, p.title, p.guild_id IS NOT NULL, p.owner_id = ?2,
+                    p.cover, p.description, p.spotify_id
+             FROM libertify_playlists p WHERE {PLAYLIST_ACCESS} ORDER BY p.id DESC"
+        ))?;
+        let mut track_query = conn.prepare(
+            "SELECT track_id, metadata FROM libertify_playlist_tracks WHERE playlist_id = ?1 ORDER BY position"
+        )?;
+        let mut rows = playlist_query.query(params![self.guild, self.user])?;
+        let (mut playlists, mut tracks, mut seen) = (Vec::new(), Vec::new(), HashSet::new());
+        while let Some(row) = rows.next()? {
+            let id: i64 = row.get(0)?;
+            let mut ids = Vec::new();
+            let mut entries = track_query.query([id])?;
+            while let Some(entry) = entries.next()? {
+                let id: String = entry.get(0)?;
+                if seen.insert(id.clone()) {
+                    let metadata: String = entry.get(1)?;
+                    tracks.push(serde_json::from_str::<Value>(&metadata)?);
+                }
+                ids.push(id);
+            }
+            let mut playlist = json!({
+                "id": id.to_string(), "title": row.get::<_, String>(1)?,
+                "collaborative": row.get::<_, bool>(2)?, "owned": row.get::<_, bool>(3)?,
+                "trackIds": ids,
+            });
+            if let Some(cover) = row.get::<_, Option<String>>(4)? {
+                playlist["cover"] = json!(cover);
+            }
+            if let Some(description) = row.get::<_, Option<String>>(5)? {
+                playlist["description"] = json!(description);
+            }
+            if let Some(spotify_id) = row.get::<_, Option<String>>(6)? {
+                playlist["spotifyPlaylistId"] = json!(spotify_id);
+            }
+            playlists.push(playlist);
+        }
+        Ok(json!({ "playlists": playlists, "tracks": tracks }))
+    }
+
+    pub(super) fn create(&self, title: &str, collaborative: bool) -> Result<(), PlaylistError> {
+        let guild = collaborative.then_some(self.guild);
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        self.check_playlist_limit(&tx, guild)?;
+        tx.execute(
+            "INSERT INTO libertify_playlists (owner_id, guild_id, title) VALUES (?1, ?2, ?3)",
+            params![self.user, guild, title],
+        )?;
+        Ok(tx.commit()?)
+    }
+
+    pub(super) fn imported(&self, spotify_id: &str) -> rusqlite::Result<bool> {
+        self.has_import(&self.db.lock(), spotify_id)
+    }
+
+    fn has_import(&self, conn: &Connection, spotify_id: &str) -> rusqlite::Result<bool> {
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM libertify_playlists
+             WHERE owner_id = ?1 AND spotify_id = ?2 AND guild_id IS NULL)",
+            params![self.user, spotify_id],
+            |row| row.get(0),
+        )
+    }
+
+    pub(super) fn import(
+        &self,
+        spotify_id: &str,
+        playlist: spotify::PlaylistMetadata,
+    ) -> Result<(), PlaylistError> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if self.has_import(&tx, spotify_id)? {
+            return Ok(());
+        }
+        self.check_playlist_limit(&tx, None)?;
+        tx.execute(
+            "INSERT INTO libertify_playlists (owner_id, title, cover, description, spotify_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                self.user,
+                playlist.title,
+                playlist.cover,
+                playlist.description,
+                spotify_id
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        for (position, track) in playlist.tracks.into_iter().enumerate() {
+            Self::insert_track(&tx, id, position as i64, &track.into())?;
+        }
+        Ok(tx.commit()?)
+    }
+
+    fn check_playlist_limit(
+        &self,
+        conn: &Connection,
+        guild: Option<i64>,
+    ) -> Result<(), PlaylistError> {
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM libertify_playlists
+             WHERE guild_id IS ?1 AND (?1 IS NOT NULL OR owner_id = ?2)",
+            params![guild, self.user],
+            |row| row.get(0),
+        )?;
+        if count >= MAX_SAVED_PLAYLISTS {
+            return Err(PlaylistError::PlaylistLimit);
+        }
+        Ok(())
+    }
+
+    pub(super) fn check_access(&self, id: i64) -> Result<(), PlaylistError> {
+        self.require_access(&self.db.lock(), id)
+    }
+
+    fn require_access(&self, conn: &Connection, id: i64) -> Result<(), PlaylistError> {
+        let accessible: bool = conn.query_row(&format!(
+            "SELECT EXISTS(SELECT 1 FROM libertify_playlists p WHERE {PLAYLIST_ACCESS} AND p.id = ?3)"
+        ), params![self.guild, self.user, id], |row| row.get(0))?;
+        if !accessible {
+            return Err(PlaylistError::NotFound);
+        }
+        Ok(())
+    }
+
+    pub(super) fn saved_track(&self, id: &str) -> Result<Option<PlaylistTrack>, PlaylistError> {
+        let row: Option<(String, Option<String>)> = self
+            .db
+            .lock()
+            .query_row(
+                &format!(
+                    "SELECT t.metadata, t.source_url FROM libertify_playlists p
+             JOIN libertify_playlist_tracks t ON t.playlist_id = p.id
+             WHERE {PLAYLIST_ACCESS} AND t.track_id = ?3
+             ORDER BY t.source_url IS NULL, p.id, t.position LIMIT 1"
+                ),
+                params![self.guild, self.user, id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        row.map(|(metadata, source)| {
+            Ok(PlaylistTrack {
+                id: id.into(),
+                metadata: serde_json::from_str(&metadata)?,
+                source: source.as_deref().and_then(Source::parse),
+            })
+        })
+        .transpose()
+    }
+
+    pub(super) fn add(&self, id: i64, track: &PlaylistTrack) -> Result<(), PlaylistError> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        self.require_access(&tx, id)?;
+        let (position, present): (i64, bool) = tx.query_row(
+            "SELECT COALESCE(MAX(position) + 1, 0), COALESCE(MAX(track_id = ?2), 0)
+             FROM libertify_playlist_tracks WHERE playlist_id = ?1",
+            params![id, track.id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        if present {
+            return Ok(());
+        }
+        if position >= MAX_SAVED_TRACKS {
+            return Err(PlaylistError::TrackLimit);
+        }
+        Self::insert_track(&tx, id, position, track)?;
+        Ok(tx.commit()?)
+    }
+
+    fn insert_track(
+        conn: &Connection,
+        id: i64,
+        position: i64,
+        track: &PlaylistTrack,
+    ) -> rusqlite::Result<()> {
+        conn.execute(
+            "INSERT INTO libertify_playlist_tracks (playlist_id, position, track_id, metadata, source_url)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, position, track.id, track.metadata.to_string(), track.source.as_ref().map(Source::url)],
+        )?;
+        Ok(())
     }
 }
 
@@ -533,6 +829,114 @@ mod tests {
     use axum::http::{header, StatusCode};
     use rusqlite::params;
     use serde_json::{json, Value};
+
+    #[test]
+    fn playlist_permissions_apply_to_listing_mutations_and_saved_sources() {
+        let db = Database::in_memory().unwrap();
+        let owner = Playlists::open(&db, 1, 10).unwrap();
+        let member = Playlists::open(&db, 1, 11).unwrap();
+        let same_owner_elsewhere = Playlists::open(&db, 2, 10).unwrap();
+        let outsider = Playlists::open(&db, 2, 11).unwrap();
+        owner.create("Private", false).unwrap();
+        owner.create("Shared", true).unwrap();
+        let listed = owner.list().unwrap();
+        let playlists = listed["playlists"].as_array().unwrap();
+        let id_for = |title: &str| {
+            playlists.iter().find(|p| p["title"] == title).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .parse::<i64>()
+                .unwrap()
+        };
+        let private = id_for("Private");
+        let shared = id_for("Shared");
+
+        let mut catalog = Catalog::default();
+        let track_id = catalog
+            .add(StoredTrack {
+                url: "https://youtu.be/AbCdEf123_0".into(),
+                title: Some("Catalog track".into()),
+                details: None,
+            })
+            .unwrap();
+        let track = catalog.playlist_track(&track_id).unwrap();
+        owner.add(private, &track).unwrap();
+        assert!(member.saved_track(&track_id).unwrap().is_none());
+        assert!(matches!(
+            member.add(private, &track),
+            Err(PlaylistError::NotFound)
+        ));
+        assert!(matches!(
+            outsider.add(shared, &track),
+            Err(PlaylistError::NotFound)
+        ));
+        assert!(matches!(
+            same_owner_elsewhere.add(shared, &track),
+            Err(PlaylistError::NotFound)
+        ));
+
+        member.add(shared, &track).unwrap();
+        member.add(shared, &track).unwrap();
+        let listed = member.list().unwrap();
+        assert_eq!(listed["playlists"].as_array().unwrap().len(), 1);
+        assert_eq!(listed["playlists"][0]["collaborative"], true);
+        assert_eq!(listed["playlists"][0]["owned"], false);
+        assert_eq!(listed["playlists"][0]["trackIds"], json!([track_id]));
+        assert_eq!(listed["tracks"][0]["title"], "Catalog track");
+        assert!(listed["tracks"][0].get("url").is_none());
+        assert!(member
+            .saved_track(&track_id)
+            .unwrap()
+            .unwrap()
+            .source
+            .is_some());
+        assert!(outsider.saved_track(&track_id).unwrap().is_none());
+        assert_eq!(
+            same_owner_elsewhere.list().unwrap()["playlists"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn imported_playlist_lists_spotify_id_and_preserves_track_positions() {
+        let db = Database::in_memory().unwrap();
+        let owner = Playlists::open(&db, 1, 10).unwrap();
+        owner.create("Earlier playlist", false).unwrap();
+        let id = "37i9dQZF1DXcBWIGoYBM5M";
+        let track_id = "4cOdK2wGLETKBW3PvgPWqT";
+        let playlist = || spotify::PlaylistMetadata {
+            title: "Spotify copy".into(),
+            description: Some("A description".into()),
+            cover: Some("https://i.scdn.co/image/cover".into()),
+            tracks: ["First", "Second"]
+                .into_iter()
+                .map(|title| spotify::TrackMetadata {
+                    id: if title == "First" { track_id } else { id }.into(),
+                    title: title.into(),
+                    artist: "Artist".into(),
+                    album: None,
+                    duration: None,
+                    cover: None,
+                })
+                .collect(),
+        };
+        owner.import(id, playlist()).unwrap();
+        owner.import(id, playlist()).unwrap();
+        let result = owner.list().unwrap();
+        let playlists = result["playlists"].as_array().unwrap();
+        assert_eq!(playlists.len(), 2);
+        assert_eq!(playlists[0]["spotifyPlaylistId"], id);
+        assert_eq!(
+            playlists[0]["trackIds"],
+            json!([format!("sp-{track_id}"), format!("sp-{id}")])
+        );
+        assert_eq!(playlists[0]["description"], "A description");
+        assert_eq!(playlists[1]["title"], "Earlier playlist");
+        assert!(playlists[1].get("spotifyPlaylistId").is_none());
+    }
 
     #[test]
     fn spotify_origin_is_kept_separate_from_the_playback_source() {

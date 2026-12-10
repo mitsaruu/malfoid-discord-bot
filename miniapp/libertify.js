@@ -18,6 +18,11 @@ const Libertify = (() => {
     volume: "M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14",
     down: "m5 9 7 7 7-7",
     close: "m6 6 12 12M18 6 6 18",
+    plus: "M12 5v14M5 12h14",
+    people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-2-10a4 4 0 0 1 0 8M13 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+    link: "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",
+    history: "M3 11a9 9 0 1 1 3 8M3 5v6h6m3-4v5l3 2",
+    right: "m9 6 6 6-6 6",
   };
 
   const palettes = ["#443489", "#934360", "#233d8d", "#42556e", "#60402d", "#235773"];
@@ -35,6 +40,16 @@ const Libertify = (() => {
     { id: "demo:morning", title: "Лёгкое утро", description: "Lumen Fields · Astra Vale", art: 5, trackIds: ["demo:dawn", "demo:tide"] },
     { id: "demo:quiet", title: "Вечер у костра", description: "Noire Lake · Lumen Fields", art: 4, trackIds: ["demo:cloud", "demo:dawn"] },
   ];
+  const genres = [
+    ["Хип-хоп", "hip hop", 2], ["Электроника", "electronic", 0], ["Рок", "rock", 1],
+    ["Лоу-фай", "lo-fi", 3], ["Для фокуса", "focus instrumental", 4], ["Чилл", "chill", 5],
+  ];
+
+  function rememberQuery(history, query) {
+    const term = query.trim().slice(0, 160);
+    if (!term) return history;
+    return [term, ...history.filter(item => item.toLocaleLowerCase() !== term.toLocaleLowerCase())].slice(0, 12);
+  }
 
   function icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
@@ -73,7 +88,7 @@ const Libertify = (() => {
     }
   }
 
-  function mount({ root, request, audio: loadAudio, openExternal, profile, storageKey }) {
+  function mount({ root, request, mutate, audio: loadAudio, openExternal, profile, storageKey }) {
     const find = name => root.querySelector("[data-lib-" + name + "]");
     const all = name => [...root.querySelectorAll("[data-lib-" + name + "]")];
     for (const item of all("icon")) item.innerHTML = icon(item.dataset.libIcon);
@@ -83,6 +98,7 @@ const Libertify = (() => {
     const queueBox = find("queue");
     const content = find("content");
     const playerAudio = find("audio");
+    const sheet = find("sheet");
     const status = find("status");
     const searchFields = all("search").map(form => form.elements.query);
     const connection = new AbortController();
@@ -90,6 +106,11 @@ const Libertify = (() => {
 
     let tracks = [];
     let playlists = [];
+    let customTracks = [];
+    let customPlaylists = [];
+    let libraryFilter = "all";
+    let librarySort = "recent";
+    let playlistBusy = false;
     let selection = "home";
     let query = "";
     let catalogStatus = "";
@@ -113,6 +134,20 @@ const Libertify = (() => {
 
     let storage;
     try { storage = globalThis.localStorage; } catch { /* Optional. */ }
+    const historyKey = storageKey && storageKey + ":search";
+    let searchHistory = [];
+    if (historyKey) {
+      try {
+        const saved = JSON.parse(storage?.getItem(historyKey) || "[]");
+        if (Array.isArray(saved)) searchHistory = saved.filter(item => typeof item === "string").slice(0, 12);
+      } catch { /* The search field works without persistence. */ }
+    }
+    function saveHistory(next) {
+      searchHistory = next;
+      if (historyKey) {
+        try { storage?.setItem(historyKey, JSON.stringify(next)); } catch { /* Optional. */ }
+      }
+    }
     const player = LibertifyPlayer.create({
       audio: playerAudio,
       source,
@@ -160,13 +195,13 @@ const Libertify = (() => {
       return /^[a-z0-9]{22}$/i.test(id || "") ? { ...item, spotifyId: id } : item;
     }
 
-    function spotifyLink(id) {
+    function spotifyLink(id, kind = "track") {
       if (!/^[a-z0-9]{22}$/i.test(id || "")) return null;
       const link = node("a", "lib-spotify-link");
-      link.href = "https://open.spotify.com/track/" + id;
+      link.href = "https://open.spotify.com/" + kind + "/" + id;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.title = "Открыть трек в Spotify";
+      link.title = kind === "playlist" ? "Открыть плейлист в Spotify" : "Открыть трек в Spotify";
       const logo = node("img");
       logo.src = "static/libertify-spotify.svg";
       logo.alt = link.title;
@@ -218,6 +253,7 @@ const Libertify = (() => {
     }
 
     function renderProgress({ position, duration }) {
+      playerBox.style.setProperty("--lib-progress-fraction", duration > 0 ? Math.min(1, (position || 0) / duration) : 0);
       for (const group of all("progress")) {
         const [current, total] = group.querySelectorAll("time");
         const slider = group.querySelector("input");
@@ -299,6 +335,7 @@ const Libertify = (() => {
       openQueue.type = "button";
       openQueue.dataset.libAction = "queue";
       openQueue.insertAdjacentHTML("afterbegin", icon("queue"));
+      identity.append(addTrackButton(track));
       info.append(identity, progressControls(), transport(), openQueue);
       nowBody.replaceChildren(art, info);
       now.style.setProperty("--lib-now-color", palettes[artIndex(track)]);
@@ -342,9 +379,14 @@ const Libertify = (() => {
         main.type = "button";
         const labels = node("span");
         labels.append(node("strong", "lib-name", track.title), node("span", "lib-byline", [track.artist, track.album].filter(Boolean).join(" · ")));
-        main.append(artwork(track), labels);
+        const play = node("span", "lib-row-play");
+        play.innerHTML = icon("play");
+        main.append(artwork(track), play, labels);
         main.setAttribute("aria-current", String(track.id === state.track?.id));
-        main.onclick = () => player.playQueue(items, index, queueTitle);
+        main.onclick = () => {
+          if (selection === "search" && query.trim()) saveHistory(rememberQuery(searchHistory, query));
+          void player.playQueue(items, index, queueTitle);
+        };
         const like = iconButton("like-list", "heart", "В любимое");
         const pressed = state.favorites.some(item => item.id === track.id);
         like.setAttribute("aria-pressed", String(pressed));
@@ -352,44 +394,59 @@ const Libertify = (() => {
         like.onclick = () => player.toggleFavorite(track);
         row.append(main);
         if (track.spotifyId) row.append(spotifyLink(track.spotifyId));
-        row.append(like);
+        row.append(like, addTrackButton(track));
         return row;
       }));
     }
 
-    function shortcut(title, item, activate, symbol = "play") {
+    function shortcut(title, item, activate, symbol = "play", subtitle = "") {
       const button = node("button", "lib-shortcut");
       button.type = "button";
       const art = item ? artwork(item) : node("span", "lib-shortcut-icon");
       if (!item) art.innerHTML = icon(symbol);
-      button.append(art, node("strong", "", title));
+      const labels = node("span");
+      labels.append(node("strong", "", title));
+      if (subtitle) labels.append(node("span", "lib-byline", subtitle));
+      const play = node("span", "lib-row-play");
+      play.innerHTML = icon("play");
+      button.append(art, labels, play);
       button.onclick = activate;
       return button;
     }
 
     function renderLibrary() {
-      const saved = playlists.filter(item => state.playlistIds.includes(item.id));
-      const shortcuts = [
-        shortcut("Избранное", null, () => {
-          if (state.favorites.length) void player.playQueue(state.favorites, 0, "Избранное");
-          else selectPage("library");
-        }, "heart"),
-      ];
-      if (state.recent.length) shortcuts.push(shortcut("Недавно слушали", state.recent[0],
+      const saved = [...customPlaylists, ...state.playlistIds.map(id => playlists.find(item => item.id === id)).filter(Boolean)];
+      const favorites = () => shortcut("Избранное", null, () => {
+        showPlaylist({ title: "Избранное" }, state.favorites);
+      }, "heart", "Любимые треки");
+      const entry = item => shortcut(item.title, item, () => showPlaylist(item), item.collaborative ? "people" : "music",
+        item.collaborative ? "Совместный плейлист" : item.trackIds.length + " треков");
+      find("library-pane").replaceChildren(favorites(), ...saved.map(entry));
+      const quick = [];
+      if (state.recent.length) quick.push(shortcut("Недавно слушали", state.recent[0],
         () => player.playQueue(state.recent, 0, "Недавно слушали")));
-      find("library-pane").replaceChildren(...shortcuts, ...saved.map(item => shortcut(item.title, item, () => playPlaylist(item))));
-      const quickLists = [...saved, ...playlists.filter(item => !state.playlistIds.includes(item.id))].slice(0, 4 - shortcuts.length);
-      find("quick").replaceChildren(...shortcuts.map((_, i) => i === 0
-        ? shortcut("Избранное", null, shortcuts[0].onclick, "heart")
-        : shortcut("Недавно слушали", state.recent[0], shortcuts[1].onclick)),
-        ...quickLists.map(item => shortcut(item.title, item, () => playPlaylist(item))));
+      quick.push(shortcut("Избранное", null, () => {
+        if (state.favorites.length) void player.playQueue(state.favorites, 0, "Избранное");
+        else showPlaylist({ title: "Избранное" }, []);
+      }, "heart"));
+      const quickLists = [...saved, ...playlists.filter(item => !state.playlistIds.includes(item.id))].filter(item => item.trackIds.length);
+      quick.push(...quickLists.slice(0, 4 - quick.length).map(item => shortcut(item.title, item, () => playPlaylist(item))));
+      find("quick").replaceChildren(...quick);
+      if (selection !== "library") return;
+      const byTitle = (a, b) => a.title.localeCompare(b.title, "ru");
+      const rows = librarySort === "title" ? [...saved].sort(byTitle) : saved;
+      const liked = librarySort === "title" ? [...state.favorites].sort(byTitle) : state.favorites;
+      find("saved").hidden = libraryFilter === "tracks";
+      find("saved").replaceChildren(favorites(), ...rows.map(entry));
+      find("favorites").hidden = libraryFilter === "playlists";
+      trackRows(find("favorites"), liked, "Здесь появятся треки, которые вы добавили в любимое.", "Любимые треки");
     }
 
     function renderNext(element) {
       const rest = state.queue?.slice(state.queueIndex + 1, state.queueIndex + 7) ?? [];
       element.replaceChildren(...rest.map((track, i) => shortcut(track.title, track, () => {
         void player.playQueue(state.queue, state.queueIndex + i + 1, state.queueTitle);
-      })));
+      }, "play", track.artist)));
       if (!rest.length) element.replaceChildren(empty("Очередь пуста."));
     }
 
@@ -401,10 +458,13 @@ const Libertify = (() => {
       if (data?.artist) info.append(node("span", "lib-byline", data.artist));
       info.append(spotifyLink(id));
       if (data?.title) {
+        const track = tracks.find(track => track.spotifyId === id)
+          || { id: "sp-" + id, spotifyId: id, title: data.title, artist: data.artist };
+        if (mutate) info.append(addTrackButton(track));
         const play = iconButton("spotify-play", "play", "Слушать в Libertify");
         play.onclick = () => {
-          const known = tracks.find(track => track.spotifyId === id);
-          void player.playQueue([known || { id: "sp-" + id, spotifyId: id, title: data.title, artist: data.artist }], 0, "Поиск Spotify");
+          saveHistory(rememberQuery(searchHistory, query));
+          void player.playQueue([track], 0, "Поиск Spotify");
         };
         card.append(info, play);
         return card;
@@ -493,9 +553,15 @@ const Libertify = (() => {
         spotifyPreview.controller.abort();
         spotifyPreview = undefined;
       }
+      find("browse").hidden = Boolean(term);
+      if (!term) {
+        destination.replaceChildren();
+        renderBrowse();
+        return;
+      }
       if (id) {
         destination.replaceChildren(previewCard(id));
-        const matches = tracks.filter(track => track.spotifyId === id);
+        const matches = [...tracks, ...customTracks].filter(track => track.spotifyId === id);
         if (matches.length) {
           const songs = node("div", "lib-results");
           destination.append(node("h3", "", "В каталоге Libertify"), songs);
@@ -503,7 +569,7 @@ const Libertify = (() => {
         }
         return;
       }
-      const result = catalogSearch(tracks, playlists, query);
+      const result = catalogSearch([...tracks, ...customTracks], [...playlists, ...customPlaylists], query);
       if (!catalogueLoaded) return destination.replaceChildren(empty("Загружаем каталог…"));
       const collection = node("div", "lib-shelf");
       collection.dataset.aiNoSwipe = "";
@@ -519,6 +585,145 @@ const Libertify = (() => {
       }
       if (showSpotify) spotifyResults(destination, term);
       else if (!result.tracks.length && !result.playlists.length) destination.append(empty("Ничего не найдено."));
+    }
+
+    function setQuery(value) {
+      query = value;
+      for (const field of searchFields) if (field.value !== value) field.value = value;
+    }
+
+    function runSearch(term) {
+      setQuery(term);
+      saveHistory(rememberQuery(searchHistory, term));
+      selectPage("search");
+    }
+
+    function renderBrowse() {
+      find("genres").replaceChildren(...genres.map(([name, term, art]) => {
+        const button = node("button", "lib-genre");
+        button.type = "button";
+        button.append(artwork({ art }), node("strong", "", name));
+        button.onclick = () => runSearch(term);
+        return button;
+      }));
+      find("history-section").hidden = !searchHistory.length;
+      find("history").replaceChildren(...searchHistory.map(term => {
+        const row = node("div", "lib-row lib-history-row");
+        const button = node("button", "lib-history-query", term);
+        button.type = "button";
+        button.insertAdjacentHTML("afterbegin", icon("history"));
+        button.onclick = () => runSearch(term);
+        const remove = iconButton("remove-query", "close", "Удалить запрос «" + term + "»");
+        remove.onclick = () => {
+          saveHistory(searchHistory.filter(item => item !== term));
+          renderBrowse();
+        };
+        row.append(button, remove);
+        return row;
+      }));
+    }
+
+    function showSheet(title, children) {
+      find("sheet-title").textContent = title;
+      find("sheet-content").replaceChildren(...children);
+      find("sheet-status").textContent = "";
+      if (!sheet.open) sheet.showModal();
+    }
+
+    function createSheet() {
+      const options = [
+        ["Новый плейлист", "Соберите свою подборку", "music", "personal"],
+        ["Совместный плейлист", "Добавляйте треки вместе с участниками сервера", "people", "shared"],
+        ["Импорт по ссылке", "Вставьте ссылку на плейлист Spotify", "link", "import"],
+      ];
+      showSheet("Создать", options.map(([name, hint, glyph, kind]) =>
+        shortcut(name, null, () => playlistForm(name, kind), glyph, hint)));
+    }
+
+    function playlistForm(title, kind) {
+      const importing = kind === "import";
+      const form = node("form", "lib-sheet-form");
+      const label = node("label", "", importing ? "Ссылка на плейлист Spotify" : "Название плейлиста");
+      const input = node("input");
+      input.type = importing ? "url" : "text";
+      input.required = true;
+      input.maxLength = importing ? 300 : 80;
+      input.autocomplete = "off";
+      label.append(input);
+      const controls = node("div", "lib-sheet-actions");
+      const back = node("button", "lib-secondary", "Назад");
+      back.type = "button";
+      back.onclick = createSheet;
+      const submit = node("button", "lib-listen", importing ? "Импортировать" : "Создать");
+      submit.type = "submit";
+      controls.append(back, submit);
+      form.append(label, controls);
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value) {
+          find("sheet-status").textContent = "Заполните поле.";
+          return;
+        }
+        void savePlaylist(importing ? { action: "import", url: value }
+          : { action: "create", title: value, collaborative: kind === "shared" }, submit);
+      });
+      showSheet(title, [form]);
+      input.focus();
+    }
+
+    function playlistTracks(playlist) {
+      const byId = new Map([...tracks, ...customTracks, ...state.favorites, ...state.recent].map(track => [track.id, track]));
+      return playlist.trackIds.map(id => byId.get(id)).filter(Boolean);
+    }
+
+    function showPlaylist(playlist, items = playlistTracks(playlist)) {
+      const body = node("div", "lib-results");
+      trackRows(body, items, "Плейлист пока пуст. Добавьте трек кнопкой «+» в поиске или в плеере.", playlist.title);
+      const source = spotifyLink(playlist.spotifyPlaylistId, "playlist");
+      showSheet(playlist.title, source ? [source, body] : [body]);
+    }
+
+    function addTrackButton(track) {
+      const button = iconButton("add-track", "plus", "Добавить в плейлист");
+      button.hidden = !mutate || Boolean(track.demo);
+      button.onclick = () => {
+        const choices = customPlaylists.filter(item => item.owned || item.collaborative);
+        const entries = choices.map(item => shortcut(item.title, item, () => {
+          void savePlaylist({ action: "add", id: item.id, trackId: track.id });
+        }, "plus", item.collaborative ? "Совместный плейлист" : ""));
+        if (!entries.length) entries.push(shortcut("Создать плейлист", null, createSheet, "plus"));
+        showSheet("Добавить в плейлист", entries);
+      };
+      return button;
+    }
+
+    function applyPlaylists(catalog) {
+      customTracks = Array.isArray(catalog.tracks) ? catalog.tracks : [];
+      customPlaylists = Array.isArray(catalog.playlists) ? catalog.playlists : [];
+      render();
+    }
+
+    async function savePlaylist(body, submit) {
+      if (playlistBusy) return;
+      const notice = find("sheet-status");
+      if (!mutate) {
+        notice.textContent = "Управление плейлистами недоступно.";
+        return;
+      }
+      playlistBusy = true;
+      if (submit) submit.disabled = true;
+      notice.textContent = body.action === "import" ? "Импортируем плейлист…" : "Сохраняем…";
+      try {
+        applyPlaylists(await mutate(body, AbortSignal.any([connection.signal, AbortSignal.timeout(35000)])));
+        sheet.close();
+        if (body.action !== "add" && globalThis.matchMedia?.("(max-width: 780px)").matches) selectPage("library");
+      } catch (error) {
+        notice.textContent = error.message || "Не удалось сохранить плейлист.";
+      } finally {
+        playlistBusy = false;
+        if (submit) submit.disabled = false;
+      }
     }
 
     function render() {
@@ -554,9 +759,6 @@ const Libertify = (() => {
         trackRows(find("recent"), state.recent.slice(0, 12), "Запусти трек, чтобы он появился здесь.", "Недавно слушали");
       } else if (selection === "search") {
         renderResults();
-      } else {
-        trackRows(find("favorites"), state.favorites, "Здесь появятся треки, которые вы добавили в любимое.", "Любимые треки");
-        shelf(find("saved"), playlists.filter(item => state.playlistIds.includes(item.id)), "playlists", "Сохранённых плейлистов пока нет.");
       }
 
       if (!queueBox.hidden) trackRows(find("queue-list"), state.queue, "Очередь пуста.", state.queueTitle || "Очередь");
@@ -564,6 +766,7 @@ const Libertify = (() => {
 
     function selectPage(page) {
       selection = page;
+      root.dataset.libPage = page;
       for (const button of all("tab")) {
         if (button.dataset.libTab === page) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
@@ -574,8 +777,7 @@ const Libertify = (() => {
     }
 
     function playPlaylist(playlist) {
-      const byId = new Map(tracks.map(track => [track.id, track]));
-      const items = playlist.trackIds.map(id => byId.get(id)).filter(Boolean);
+      const items = playlistTracks(playlist);
       if (items.length) void player.playQueue(items, 0, playlist.title);
     }
 
@@ -583,6 +785,7 @@ const Libertify = (() => {
       if (open && !state.track) return;
       if (open) returnFocus = button;
       now.hidden = !open;
+      find("tabs").inert = find("tabs").hidden = open;
       content.inert = controls.inert = playerBox.inert = open;
       if (open) now.querySelector('[data-lib-action="close-now"]').focus();
       else returnFocus?.focus();
@@ -609,14 +812,28 @@ const Libertify = (() => {
       previous: () => player.previous(),
       shuffle: () => player.toggleShuffle(),
       repeat: () => player.cycleRepeat(),
+      create: createSheet,
+      "close-sheet": () => sheet.close(),
     };
 
     root.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button) return;
-      if (button.dataset.libTab) selectPage(button.dataset.libTab);
+      if (button.dataset.libTab) {
+        if (button.dataset.libTab !== "search") setQuery("");
+        selectPage(button.dataset.libTab);
+      } else if (button.dataset.libFilter) {
+        libraryFilter = button.dataset.libFilter;
+        for (const chip of all("filter")) chip.setAttribute("aria-pressed", String(chip === button));
+        renderLibrary();
+      }
       else actions[button.dataset.libAction]?.(button);
     });
+    find("sort").addEventListener("change", event => {
+      librarySort = event.target.value;
+      renderLibrary();
+    });
+    sheet.addEventListener("click", event => { if (event.target === sheet) sheet.close(); });
     root.addEventListener("keydown", event => {
       if (event.key !== "Escape") return;
       if (!queueBox.hidden) presentQueue(false);
@@ -626,14 +843,14 @@ const Libertify = (() => {
     for (const form of all("search")) {
       const input = form.elements.query;
       input.addEventListener("input", () => {
-        query = input.value;
-        for (const other of searchFields) if (other !== input) other.value = query;
-        const wasHome = selection !== "search";
-        if (wasHome) selectPage("search"); else renderResults();
+        setQuery(input.value);
+        const mobile = globalThis.matchMedia?.("(max-width: 780px)").matches;
+        const page = !query.trim() && !mobile ? "home" : "search";
+        if (selection !== page) selectPage(page); else if (page === "search") renderResults();
       });
       form.addEventListener("submit", event => {
         event.preventDefault();
-        selectPage("search");
+        runSearch(input.value);
       });
     }
 
@@ -691,6 +908,8 @@ const Libertify = (() => {
     return {
       show() {
         if (!catalogueLoaded && !catalogueRequest) void loadCatalog();
+        if (mutate) request("api/libertify/playlists", AbortSignal.any([connection.signal, AbortSignal.timeout(10000)]))
+          .then(applyPlaylists).catch(() => { /* Catalog and saved local tracks remain usable. */ });
         void loadProfile();
         render();
       },
@@ -698,6 +917,8 @@ const Libertify = (() => {
         if (state.playing || state.loading) void player.toggle();
         playerBox.inert = content.inert = controls.inert = false;
         now.hidden = queueBox.hidden = true;
+        find("tabs").inert = find("tabs").hidden = false;
+        if (sheet.open) sheet.close();
       },
       disconnect() {
         disconnected = true;
@@ -708,7 +929,7 @@ const Libertify = (() => {
     };
   }
 
-  return { mount, formatTime, catalogSearch, spotifyTrackId };
+  return { mount, formatTime, catalogSearch, spotifyTrackId, rememberQuery };
 })();
 
 if (typeof module !== "undefined") module.exports = Libertify;

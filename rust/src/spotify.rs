@@ -1,7 +1,8 @@
 //! Ссылки Spotify: бот узнаёт названия песен, а сами песни ищет на YouTube.
 //! Треки и альбомы — через Spotify API (если заданы SPOTIFY_CLIENT_ID и SPOTIFY_CLIENT_SECRET),
-//! плейлисты и всё остальное — через публичную страницу плеера Spotify (embed): API чужие плейлисты не отдаёт.
+//! Команды бота используют страницу плеера для плейлистов. Libertify импортирует через Web API.
 
+use reqwest::StatusCode;
 use serde_json::Value;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -9,6 +10,8 @@ use tokio::sync::Semaphore;
 
 pub const MAX_ALBUM_TRACKS: usize = 20; // сколько треков максимум брать из одного альбома
 pub const MAX_PLAYLIST_TRACKS: usize = 100; // и из одного плейлиста
+pub(crate) const MAX_IMPORT_ITEMS: usize = 500;
+const PLAYLIST_PAGE_SIZE: usize = 100;
 
 static PREVIEW_CLIENT: LazyLock<Result<reqwest::Client, reqwest::Error>> = LazyLock::new(|| {
     reqwest::Client::builder()
@@ -20,21 +23,126 @@ static PREVIEW_REQUESTS: Semaphore = Semaphore::const_new(12);
 static SEARCH_TOKEN: tokio::sync::Mutex<Option<(String, Instant)>> = tokio::sync::Mutex::const_new(None);
 static SEARCH_REQUESTS: Semaphore = Semaphore::const_new(4);
 
-async fn search_token(client: &reqwest::Client) -> Result<String, crate::Error> {
+#[derive(Debug)]
+pub(crate) enum ApiError {
+    Credentials,
+    Forbidden,
+    NotFound,
+    RateLimited(Option<u64>),
+    Busy,
+    Unavailable,
+    PlaylistTooLarge,
+    NoMusicTracks,
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Spotify Web API: {self:?}")
+    }
+}
+
+impl std::error::Error for ApiError {}
+
+fn rate_limited(response: &reqwest::Response) -> ApiError {
+    ApiError::RateLimited(
+        response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok()),
+    )
+}
+
+async fn api_json(response: reqwest::Response, limit: usize) -> Result<Value, ApiError> {
+    let bytes = preview_body(response, limit)
+        .await
+        .map_err(|_| ApiError::Unavailable)?;
+    serde_json::from_slice(&bytes).map_err(|_| ApiError::Unavailable)
+}
+
+async fn search_token(client: &reqwest::Client) -> Result<String, ApiError> {
     let mut cached = SEARCH_TOKEN.lock().await;
     if let Some((token, _)) = cached.as_ref().filter(|(_, until)| Instant::now() < *until) {
         return Ok(token.clone());
     }
-    let (id, secret) = (std::env::var("SPOTIFY_CLIENT_ID")?, std::env::var("SPOTIFY_CLIENT_SECRET")?);
-    let response = client.post("https://accounts.spotify.com/api/token")
+    let credential = |key| {
+        std::env::var(key)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or(ApiError::Credentials)
+    };
+    let (id, secret) = (
+        credential("SPOTIFY_CLIENT_ID")?,
+        credential("SPOTIFY_CLIENT_SECRET")?,
+    );
+    let response = client
+        .post("https://accounts.spotify.com/api/token")
         .basic_auth(id, Some(secret))
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .body("grant_type=client_credentials").send().await?;
-    let data: Value = serde_json::from_slice(&preview_body(response, 8192).await?)?;
-    let token = data["access_token"].as_str().ok_or("Spotify did not return an access token")?.to_owned();
-    let valid_for = data["expires_in"].as_u64().unwrap_or(0).min(3600).saturating_sub(30);
-    *cached = Some((token.clone(), Instant::now() + Duration::from_secs(valid_for)));
+        .body("grant_type=client_credentials")
+        .send()
+        .await
+        .map_err(|_| ApiError::Unavailable)?;
+    match response.status() {
+        StatusCode::TOO_MANY_REQUESTS => return Err(rate_limited(&response)),
+        StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+            return Err(ApiError::Credentials);
+        }
+        _ => {}
+    }
+    let data = api_json(response, 8192).await?;
+    let token = data["access_token"]
+        .as_str()
+        .filter(|token| !token.is_empty())
+        .ok_or(ApiError::Unavailable)?
+        .to_owned();
+    let valid_for = data["expires_in"]
+        .as_u64()
+        .unwrap_or(0)
+        .min(3600)
+        .saturating_sub(30);
+    *cached = Some((
+        token.clone(),
+        Instant::now() + Duration::from_secs(valid_for),
+    ));
     Ok(token)
+}
+
+async fn api_get(
+    client: &reqwest::Client,
+    path: &str,
+    query: &[(&str, &str)],
+    limit: usize,
+) -> Result<Value, ApiError> {
+    for retry in [false, true] {
+        let token = search_token(client).await?;
+        let response = client
+            .get(format!("https://api.spotify.com/v1/{path}"))
+            .query(query)
+            .bearer_auth(&token)
+            .send()
+            .await
+            .map_err(|_| ApiError::Unavailable)?;
+        match response.status() {
+            StatusCode::UNAUTHORIZED => {
+                let mut cached = SEARCH_TOKEN.lock().await;
+                if cached
+                    .as_ref()
+                    .is_some_and(|(current, _)| *current == token)
+                {
+                    *cached = None;
+                }
+                if retry {
+                    return Err(ApiError::Credentials);
+                }
+            }
+            StatusCode::FORBIDDEN => return Err(ApiError::Forbidden),
+            StatusCode::NOT_FOUND => return Err(ApiError::NotFound),
+            StatusCode::TOO_MANY_REQUESTS => return Err(rate_limited(&response)),
+            _ => return api_json(response, limit).await,
+        }
+    }
+    Err(ApiError::Credentials)
 }
 
 pub(crate) async fn search_tracks(query: &str) -> Result<Vec<Value>, crate::Error> {
@@ -64,19 +172,17 @@ pub(crate) async fn search_tracks(query: &str) -> Result<Vec<Value>, crate::Erro
 
 #[cfg(feature = "voice")]
 pub(crate) async fn playback_query(id: &str) -> Result<(String, Option<f64>), crate::Error> {
-    let _permit = SEARCH_REQUESTS.try_acquire().map_err(|_| "Spotify is busy")?;
-    let client = PREVIEW_CLIENT.as_ref().map_err(|error| error.to_string())?;
-    let token = search_token(client).await?;
-    let market = std::env::var("SPOTIFY_MARKET").unwrap_or_else(|_| "DE".into());
-    let response = client.get(format!("https://api.spotify.com/v1/tracks/{id}"))
-        .query(&[("market", market)]).bearer_auth(token).send().await?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        *SEARCH_TOKEN.lock().await = None;
-    }
-    let data: Value = serde_json::from_slice(&preview_body(response, 64 * 1024).await?)?;
-    let title = data["name"].as_str().ok_or("Spotify did not return a track title")?;
-    let artist = data["artists"][0]["name"].as_str().ok_or("Spotify did not return a track artist")?;
-    Ok((format!("{artist} - {title}"), data["duration_ms"].as_f64().map(|ms| ms / 1000.0)))
+    let data = track_data(id).await?;
+    let title = data["name"]
+        .as_str()
+        .ok_or("Spotify did not return a track title")?;
+    let artist = data["artists"][0]["name"]
+        .as_str()
+        .ok_or("Spotify did not return a track artist")?;
+    Ok((
+        format!("{artist} - {title}"),
+        data["duration_ms"].as_f64().map(|ms| ms / 1000.0),
+    ))
 }
 
 pub(crate) fn valid_track_id(id: &str) -> bool {
@@ -84,19 +190,194 @@ pub(crate) fn valid_track_id(id: &str) -> bool {
 }
 
 pub(crate) fn exact_track_id(link: &str) -> Option<String> {
+    exact_link_id(link, Kind::Track)
+}
+
+pub(crate) fn playlist_link_id(link: &str) -> Option<String> {
+    exact_link_id(link, Kind::Playlist)
+}
+
+fn exact_link_id(link: &str, expected: Kind) -> Option<String> {
     let url = reqwest::Url::parse(link.trim()).ok()?;
-    if url.scheme() != "https" || url.host_str() != Some("open.spotify.com")
-        || !url.username().is_empty() || url.password().is_some() || url.port().is_some()
+    if url.scheme() != "https"
+        || url.host_str() != Some("open.spotify.com")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port().is_some()
     {
         return None;
     }
-    let mut segments = url.path().trim_end_matches('/').strip_prefix('/')?.split('/');
+    let mut segments = url
+        .path()
+        .trim_end_matches('/')
+        .strip_prefix('/')?
+        .split('/');
     let mut kind = segments.next()?;
     if kind.starts_with("intl-") {
         kind = segments.next()?;
     }
     let id = segments.next()?;
-    (kind == "track" && valid_track_id(id) && segments.next().is_none()).then(|| id.to_owned())
+    (kind == expected.path() && valid_track_id(id) && segments.next().is_none())
+        .then(|| id.to_owned())
+}
+
+async fn track_data(id: &str) -> Result<Value, ApiError> {
+    if !valid_track_id(id) {
+        return Err(ApiError::NotFound);
+    }
+    let _permit = SEARCH_REQUESTS.try_acquire().map_err(|_| ApiError::Busy)?;
+    let client = PREVIEW_CLIENT.as_ref().map_err(|_| ApiError::Unavailable)?;
+    let market = std::env::var("SPOTIFY_MARKET").unwrap_or_else(|_| "DE".into());
+    api_get(
+        client,
+        &format!("tracks/{id}"),
+        &[("market", &market)],
+        64 * 1024,
+    )
+    .await
+}
+
+pub(crate) struct TrackMetadata {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub duration: Option<f64>,
+    pub cover: Option<String>,
+}
+
+fn metadata_text(value: &Value, limit: usize) -> Option<String> {
+    let text = value.as_str()?.trim();
+    (!text.is_empty()).then(|| text.chars().take(limit).collect())
+}
+
+fn artwork(images: &Value) -> Option<String> {
+    images
+        .as_array()?
+        .iter()
+        .filter_map(|image| {
+            let url = reqwest::Url::parse(image["url"].as_str()?).ok()?;
+            (url.scheme() == "https"
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.port().is_none()
+                && url.as_str().len() <= 2048
+                && matches!(
+                    url.host_str(),
+                    Some(
+                        "i.scdn.co"
+                            | "mosaic.scdn.co"
+                            | "pl.scdn.co"
+                            | "image-cdn-ak.spotifycdn.com"
+                            | "image-cdn-fa.spotifycdn.com"
+                    )
+                ))
+            .then(|| url.to_string())
+        })
+        .next()
+}
+
+fn track_metadata(data: &Value) -> Option<TrackMetadata> {
+    if data["type"].as_str()? != "track"
+        || data["is_local"].as_bool() == Some(true)
+        || data["is_playable"].as_bool() == Some(false)
+    {
+        return None;
+    }
+    let artists = data["artists"]
+        .as_array()?
+        .iter()
+        .filter_map(|artist| metadata_text(&artist["name"], 200))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(TrackMetadata {
+        id: data["id"].as_str().filter(|id| valid_track_id(id))?.into(),
+        title: metadata_text(&data["name"], 300)?,
+        artist: artists.chars().take(400).collect(),
+        album: metadata_text(&data["album"]["name"], 300),
+        duration: data["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),
+        cover: artwork(&data["album"]["images"]),
+    })
+}
+
+pub(crate) async fn lookup_track(id: &str) -> Result<TrackMetadata, ApiError> {
+    let mut track = track_metadata(&track_data(id).await?).ok_or(ApiError::NotFound)?;
+    // A market-specific relink may return another release of the requested track.
+    track.id = id.to_owned();
+    Ok(track)
+}
+
+pub(crate) struct PlaylistMetadata {
+    pub title: String,
+    pub description: Option<String>,
+    pub cover: Option<String>,
+    pub tracks: Vec<TrackMetadata>,
+}
+
+fn playlist_item_tracks(items: &[Value]) -> impl Iterator<Item = TrackMetadata> + '_ {
+    items.iter().filter_map(|entry| {
+        if entry["is_local"].as_bool() == Some(true) {
+            return None;
+        }
+        track_metadata(entry.get("item").unwrap_or(&entry["track"]))
+    })
+}
+
+pub(crate) async fn lookup_playlist(id: &str) -> Result<PlaylistMetadata, ApiError> {
+    if !valid_track_id(id) {
+        return Err(ApiError::NotFound);
+    }
+    let _permit = SEARCH_REQUESTS.try_acquire().map_err(|_| ApiError::Busy)?;
+    let client = PREVIEW_CLIENT.as_ref().map_err(|_| ApiError::Unavailable)?;
+    let market = std::env::var("SPOTIFY_MARKET").unwrap_or_else(|_| "DE".into());
+    let path = format!("playlists/{id}");
+    let body = api_get(
+        client,
+        &path,
+        &[("fields", "name,description,images")],
+        32 * 1024,
+    )
+    .await?;
+    let title = metadata_text(&body["name"], 200).ok_or(ApiError::Unavailable)?;
+    let items_path = format!("{path}/items");
+    let limit = PLAYLIST_PAGE_SIZE.to_string();
+    let mut offset = 0;
+    let mut tracks = Vec::new();
+    loop {
+        let page = api_get(
+            client,
+            &items_path,
+            &[
+                ("market", &market),
+                ("limit", &limit),
+                ("offset", &offset.to_string()),
+            ],
+            2 * 1024 * 1024,
+        )
+        .await?;
+        let items = page["items"].as_array().ok_or(ApiError::Unavailable)?;
+        let total = page["total"].as_u64().ok_or(ApiError::Unavailable)?;
+        offset += items.len();
+        if total > MAX_IMPORT_ITEMS as u64 || offset > MAX_IMPORT_ITEMS {
+            return Err(ApiError::PlaylistTooLarge);
+        }
+        tracks.extend(playlist_item_tracks(items));
+        match page.get("next") {
+            Some(Value::Null) if offset as u64 == total => break,
+            // Generate offsets locally. The API's next URL is never fetched directly.
+            Some(Value::String(_)) if !items.is_empty() && offset < MAX_IMPORT_ITEMS => {}
+            _ => return Err(ApiError::Unavailable),
+        }
+    }
+    if tracks.is_empty() && offset != 0 {
+        return Err(ApiError::NoMusicTracks);
+    }
+    Ok(PlaylistMetadata {
+        title,
+        description: metadata_text(&body["description"], 1000),
+        cover: artwork(&body["images"]),
+        tracks,
+    })
 }
 
 pub(crate) struct TrackPreview {
@@ -359,6 +640,47 @@ impl JsonValue for reqwest::Response {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn playlist_import_links_are_exact_spotify_playlist_urls() {
+        let id = "37i9dQZF1DXcBWIGoYBM5M";
+        assert_eq!(
+            playlist_link_id(&format!(
+                " https://open.spotify.com/intl-ru/playlist/{id}/?si=abc "
+            )),
+            Some(id.into()),
+        );
+        for link in [
+            format!("https://open.spotify.com.evil.example/playlist/{id}"),
+            format!("https://user@open.spotify.com/playlist/{id}"),
+            format!("https://open.spotify.com:444/playlist/{id}"),
+            format!("https://open.spotify.com/playlist/{id}/extra"),
+            format!("http://open.spotify.com/playlist/{id}"),
+            format!("https://open.spotify.com/track/{id}"),
+        ] {
+            assert_eq!(playlist_link_id(&link), None, "{link}");
+        }
+    }
+
+    #[test]
+    fn playlist_items_keep_music_in_order_and_skip_unsupported_entries() {
+        let song = json!({
+            "id": "4cOdK2wGLETKBW3PvgPWqT", "type": "track", "name": "Song",
+            "artists": [{"name": "Artist"}], "duration_ms": 180000,
+        });
+        let items = [
+            json!({"item": song}),
+            json!({"track": song}),
+            json!({"item": null}),
+            json!({"is_local": true, "item": song}),
+            json!({"item": {"type": "episode", "id": song["id"], "name": "Episode"}}),
+        ];
+        let tracks = playlist_item_tracks(&items).collect::<Vec<_>>();
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0].id, "4cOdK2wGLETKBW3PvgPWqT");
+        assert_eq!(tracks[1].title, "Song");
+        assert_eq!(tracks[1].duration, Some(180.0));
+    }
 
     #[test]
     fn oembed_uses_only_spotify_artwork() {
