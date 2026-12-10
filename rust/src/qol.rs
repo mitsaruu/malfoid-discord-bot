@@ -58,7 +58,6 @@ fn section(name: &str) -> usize {
             "work"
                 | "daily"
                 | "give_money"
-                | "blackjack"
                 | "money_leaderboard"
         )
     {
@@ -66,7 +65,7 @@ fn section(name: &str) -> usize {
     } else if name.starts_with("word")
         || matches!(
             name,
-            "games" | "dice" | "roll" | "predskazanie" | "shar" | "rank" | "leaderboard"
+            "games" | "dice" | "roll" | "prediction" | "magic_ball" | "rank" | "leaderboard"
         )
     {
         2
@@ -92,7 +91,7 @@ fn help_embed(commands: &[poise::Command<Shared, Error>], page: usize) -> s::Cre
     let example = [
         "`/play название` · `/queue` — страницы и кнопки управления",
         "`/daily` · `/shop` · `/games` — питомцы и орёл или решка",
-        "`/games` · `/wordstats`",
+        "`/games` → «Слово дня» и блекджек · `/prediction` · `/magic_ball`",
         "`/summary` · `/quiz` · `/ai_limits`",
         "`/music_channel channel:#музыка` · `/status` · `/server_settings`",
     ][page];

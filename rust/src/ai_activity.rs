@@ -701,7 +701,7 @@ mod tests {
 
         let data = test_data();
         let mut models = Vec::new();
-        for i in 0..3 {
+        for i in 0..ai::HYDROGEN_DAILY_LIMIT {
             let mut req = request(&format!("fallback-{i}"), None);
             req.model = Auto;
             let saved = send_with(&data, 7, req, |model, _| {
@@ -710,9 +710,9 @@ mod tests {
             })
             .await
             .unwrap();
-            assert_eq!(saved["quota"]["remaining"], 2 - i);
+            assert_eq!(saved["quota"]["remaining"], ai::HYDROGEN_DAILY_LIMIT - 1 - i);
         }
-        assert_eq!(models, [FlashLite, Hydrogen].repeat(3));
+        assert_eq!(models, [FlashLite, Hydrogen].repeat(ai::HYDROGEN_DAILY_LIMIT as usize));
 
         models.clear();
         let mut req = request("blocked", None);
@@ -757,7 +757,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn concurrent_activity_sends_share_three_slots_with_hydrogen() {
+    async fn concurrent_activity_sends_share_five_slots_with_hydrogen() {
         let data = test_data();
         let day = ai::moscow_day();
         let mut first = Box::pin(send_with(&data, 7, request("first", None), |_, _| {
@@ -767,18 +767,15 @@ mod tests {
             future::pending()
         }));
         poll_pending(first.as_mut());
-        assert!(data
-            .db
-            .reserve_ai_model(7, &day, ai::HYDROGEN_MODEL, 3)
-            .unwrap());
-        data.db
-            .finish_ai_model(7, &day, ai::HYDROGEN_MODEL, true)
-            .unwrap();
+        for _ in 0..ai::HYDROGEN_DAILY_LIMIT - 2 {
+            assert!(data.db.reserve_ai_model(7, &day, ai::HYDROGEN_MODEL, ai::HYDROGEN_DAILY_LIMIT).unwrap());
+            data.db.finish_ai_model(7, &day, ai::HYDROGEN_MODEL, true).unwrap();
+        }
         poll_pending(second.as_mut());
         assert_eq!(overview(&data, 7).unwrap()["quota"]["remaining"], 0);
         assert!(!data
             .db
-            .reserve_ai_model(7, &day, ai::HYDROGEN_MODEL, 3)
+            .reserve_ai_model(7, &day, ai::HYDROGEN_MODEL, ai::HYDROGEN_DAILY_LIMIT)
             .unwrap());
         let fourth = send_with(&data, 7, request("fourth", None), |_, _| {
             future::ready(Err(ai::AiError::Other("provider should not run".into())))
@@ -797,7 +794,7 @@ mod tests {
         assert_eq!(overview(&data, 7).unwrap()["quota"]["remaining"], 1);
         assert_eq!(
             data.db.ai_model_usage(7, &day, ai::HYDROGEN_MODEL).unwrap(),
-            2
+            ai::HYDROGEN_DAILY_LIMIT - 1
         );
     }
 
@@ -838,10 +835,10 @@ mod tests {
         else {
             panic!("expected a new reservation");
         };
-        for _ in 0..3 {
+        for _ in 0..ai::HYDROGEN_DAILY_LIMIT {
             assert!(data
                 .db
-                .reserve_ai_model(7, "2026-11-18", ai::HYDROGEN_MODEL, 3)
+                .reserve_ai_model(7, "2026-11-18", ai::HYDROGEN_MODEL, ai::HYDROGEN_DAILY_LIMIT)
                 .unwrap());
             data.db
                 .finish_ai_model(7, "2026-11-18", ai::HYDROGEN_MODEL, true)
@@ -853,7 +850,7 @@ mod tests {
         ));
         assert_eq!(overview(&data, 7).unwrap()["chats"], json!([]));
         assert_eq!(ai::hydrogen_usage(&data, 7, "2026-11-17").unwrap(), (0, 0));
-        assert_eq!(ai::hydrogen_usage(&data, 7, "2026-11-18").unwrap(), (3, 0));
+        assert_eq!(ai::hydrogen_usage(&data, 7, "2026-11-18").unwrap(), (ai::HYDROGEN_DAILY_LIMIT, 0));
     }
 
     #[tokio::test]
@@ -901,7 +898,7 @@ mod tests {
         .unwrap();
         assert_eq!(completed, replay);
         assert_eq!(replay["turns"].as_array().unwrap().len(), 2);
-        assert_eq!(replay["quota"]["remaining"], 1);
+        assert_eq!(replay["quota"]["remaining"], 3);
     }
 
     #[tokio::test]
@@ -940,7 +937,7 @@ mod tests {
         assert!(matches!(failed, Err(Error::Storage(_))));
         let snapshot = overview(&data, 7).unwrap();
         assert_eq!(snapshot["chats"], json!([]));
-        assert_eq!(snapshot["quota"]["remaining"], 3);
+        assert_eq!(snapshot["quota"]["remaining"], 5);
         assert_eq!(
             data.db
                 .lock()
@@ -962,7 +959,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(saved["turns"].as_array().unwrap().len(), 1);
-        assert_eq!(saved["quota"]["remaining"], 2);
+        assert_eq!(saved["quota"]["remaining"], 4);
     }
 
     #[tokio::test]
@@ -1023,6 +1020,6 @@ mod tests {
             let result = send_with(&data, 7, request, |_, _| future::ready(answer())).await;
             assert!(matches!(result, Err(Error::Invalid(_))));
         }
-        assert_eq!(overview(&data, 7).unwrap()["quota"]["remaining"], 3);
+        assert_eq!(overview(&data, 7).unwrap()["quota"]["remaining"], 5);
     }
 }

@@ -28,8 +28,6 @@ fn on(text: &str) -> bool {
 /// Настройки из settings.ini: разделы [names], [ai], [chatter], [antispam].
 pub struct ChatSettings {
     pub bot_names: Vec<String>,  // как ещё зовут бота (на эти имена он отвечает в приветствиях)
-    pub reply_to_bots: bool,     // отвечать ли другим ботам, когда они обращаются к нашему
-    pub bot_reply_limit: i64,    // и не больше стольких раз подряд в канале
     pub chatter_chance: i64,     // шанс случайной реплики, в процентах
     pub chatter_interval: u64,   // как часто бросать «кубик», минуты
     pub antispam: bool,
@@ -47,8 +45,6 @@ impl ChatSettings {
                 .map(|name| name.trim().to_lowercase().replace('ё', "е"))
                 .filter(|name| !name.is_empty())
                 .collect(),
-            reply_to_bots: on(&settings.text("ai", "reply_to_bots", "on")),
-            bot_reply_limit: settings.int("ai", "bot_reply_limit", 3).max(0),
             chatter_chance: settings.int("chatter", "chance_percent", 5).clamp(0, 100),
             chatter_interval: settings.int("chatter", "interval_minutes", 20).clamp(1, 1440) as u64,
             antispam: on(&settings.text("antispam", "enabled", "on")),
@@ -59,6 +55,8 @@ impl ChatSettings {
     }
 }
 
+type RecentStyles = (f64, [std::collections::VecDeque<usize>; 5]);
+
 /// Всё, что бот помнит о чате между сообщениями (после перезапуска — с нуля).
 pub struct ChatState {
     pub settings: ChatSettings,
@@ -66,10 +64,9 @@ pub struct ChatState {
     known_names: Mutex<HashMap<u64, HashMap<String, f64>>>,
     /// Сервер → (канал, время): где последний раз писали люди (для случайных реплик)
     last_activity: Mutex<HashMap<u64, (u64, f64)>>,
-    /// Канал → сколько раз подряд бот ответил другим ботам
-    bot_reply_streak: Mutex<HashMap<u64, i64>>,
     spam: Mutex<SpamTracker>,
     auto_replies: ai::ConfigCache<Vec<Rule>>,
+    reply_styles: Mutex<HashMap<u64, RecentStyles>>,
 }
 
 impl ChatState {
@@ -78,9 +75,9 @@ impl ChatState {
             settings: ChatSettings::load(settings),
             known_names: Default::default(),
             last_activity: Default::default(),
-            bot_reply_streak: Default::default(),
             spam: Default::default(),
             auto_replies: Default::default(),
+            reply_styles: Default::default(),
         }
     }
 }
@@ -391,9 +388,59 @@ async fn auto_reply(ctx: &serenity::Context, data: &Data, guild: serenity::Guild
 
 // ---------- Ответы ИИ на сообщения ----------
 
-/// Обращаются ли к боту: упомянули его или ответили на его сообщение.
-fn is_addressed_to_bot(bot: serenity::UserId, message: &serenity::Message) -> bool {
-    message.mentions.iter().any(|user| user.id == bot) || message.referenced_message.as_ref().is_some_and(|replied| replied.author.id == bot)
+/// Адресаты определяются по полям Discord, включая автора сообщения в ответе.
+fn addressed(
+    bot: serenity::UserId,
+    mentions: impl IntoIterator<Item = (serenity::UserId, bool)>,
+    reply: Option<(serenity::UserId, bool)>,
+) -> (bool, bool) {
+    let mut own = false;
+    let mut foreign = false;
+    for (id, is_bot) in mentions.into_iter().chain(reply) {
+        own |= id == bot;
+        foreign |= is_bot && id != bot;
+    }
+    (own, foreign)
+}
+
+const STYLES: [[&str; 4]; 5] = [
+    ["Привет. Как ты держишься?", "О, ты здесь. У меня есть минутка.", "Здравствуй. Что сегодня обсуждаем?", "Рада видеть. У тебя что-то случилось?"],
+    ["Погоди. Вот это поворот.", "Хм, такого я не ожидала.", "Ладно, это заслуживает внимания.", "М-м. Вот это уже интересно."],
+    ["Давай разберёмся по одному шагу.", "Тебе не обязательно решать всё сразу.", "Сейчас важнее всего немного выдохнуть.", "С этим можно разобраться. Начнём с самого простого."],
+    ["Смешно. Но повторять я не советовала.", "Ладно, за это полбалла за остроумие.", "Осторожно, я почти улыбнулась.", "Я сделаю вид, что этого не слышала. Почти."],
+    ["Я слушаю. Что случилось дальше?", "Ты на чём остановился?", "Любопытно. А как ты сам это понял?", "Постой, расскажи подробнее про этот момент."],
+];
+
+fn reply_category(question: &str) -> usize {
+    let text = normalize(question);
+    let words: Vec<_> = text.split(|c: char| !c.is_alphabetic()).filter(|s| !s.is_empty()).collect();
+    if ["грустно", "тяжело", "устал", "плохо", "переживаю", "завалил"].iter().any(|word| words.contains(word)) { 2 }
+    else if ["шутка", "анекдот", "хаха", "лол"].iter().any(|word| words.contains(word)) { 3 }
+    else if matches!(words.first(), Some(&("привет" | "здравствуй" | "здравствуйте" | "hello" | "hi"))) { 0 }
+    else if words.len() <= 4 && !text.contains('?') { 1 }
+    else { 4 }
+}
+
+fn reply_style(state: &ChatState, channel: u64, question: &str) -> &'static str {
+    let category = reply_category(question);
+    let now = db::now();
+    let mut used = locked(&state.reply_styles);
+    used.retain(|_, (last, _)| now - *last < 6.0 * 3600.0);
+    if used.len() >= 512 && !used.contains_key(&channel) {
+        if let Some(oldest) = used.iter().min_by(|a, b| a.1.0.total_cmp(&b.1.0)).map(|(&id, _)| id) {
+            used.remove(&oldest);
+        }
+    }
+    let (last, history) = used.entry(channel).or_default();
+    *last = now;
+    let recently = &mut history[category];
+    let candidates: Vec<_> = (0..STYLES[category].len()).filter(|i| !recently.contains(i)).collect();
+    let selected = candidates[rand::rng().random_range(0..candidates.len())];
+    recently.push_back(selected);
+    if recently.len() >= STYLES[category].len() {
+        recently.pop_front();
+    }
+    STYLES[category][selected]
 }
 
 /// Несколько последних сообщений чата одной строкой — чтобы ИИ понимал, о чём разговор.
@@ -458,7 +505,8 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
     }
     let chat = chat_context(ctx, guild, message).await;
     let name = message_author_name(message);
-    let mut answer = match ai::ask(data, &question, &name, message.channel_id.get(), images, &chat).await {
+    let style = reply_style(&data.chat, message.channel_id.get(), &question);
+    let mut answer = match ai::ask(data, &question, &name, message.channel_id.get(), images, &chat, style).await {
         Ok(answer) => answer,
         Err(error) => {
             report_error(&ctx.http, data, Some(guild), "ИИ (ответ на сообщение)", &error.to_string()).await;
@@ -486,43 +534,30 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
     }
 }
 
-/// Сообщение от другого бота: опыт и автоответы ботам не положены, а на прямое обращение — ответ ИИ.
-/// Не больше bot_reply_limit раз подряд в канале — иначе два бота с ИИ переписывались бы бесконечно.
-async fn bot_message(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId, message: &serenity::Message) {
-    let bot = ctx.cache.current_user().id;
-    if !(data.chat.settings.reply_to_bots && data.ai.discord_ready() && is_addressed_to_bot(bot, message)) {
-        return;
-    }
-    {
-        let mut streaks = locked(&data.chat.bot_reply_streak);
-        let streak = streaks.entry(message.channel_id.get()).or_default();
-        if *streak >= data.chat.settings.bot_reply_limit {
-            println!("Не отвечаю боту {}: лимит ответов ботам подряд в канале {}", message.author.id, message.channel_id);
-            return;
-        }
-        *streak += 1;
-    }
-    ai_reply(ctx, data, guild, message).await;
-}
-
 /// Каждое новое сообщение в канале, который видит бот.
 pub async fn on_message(ctx: &serenity::Context, data: &Data, message: &serenity::Message) {
     let Some(guild) = message.guild_id else { return }; // личные сообщения пропускаем
     let bot = ctx.cache.current_user().id;
-    if message.author.id == bot {
+    if message.author.id == bot || message.author.bot || message.webhook_id.is_some() {
         return;
     }
-    if message.author.bot {
-        bot_message(ctx, data, guild, message).await;
+    let reply_author = message.referenced_message.as_ref().map(|reply| (reply.author.id, reply.author.bot || reply.webhook_id.is_some()));
+    let (own, foreign) = addressed(
+        bot,
+        message.mentions.iter().map(|user| (user.id, user.bot)),
+        reply_author,
+    );
+    let unknown_reply = message.kind == serenity::MessageType::InlineReply && reply_author.is_none();
+    if foreign || unknown_reply {
+        let _ = crate::levels::message_xp(ctx, data, message).await;
         return;
     }
-    locked(&data.chat.bot_reply_streak).remove(&message.channel_id.get()); // написал живой человек — счётчик с нуля
     remember_names(data, guild.get(), message);
     locked(&data.chat.last_activity).insert(guild.get(), (message.channel_id.get(), db::now())); // здесь общаются
     if check_spam(ctx, data, guild, message).await {
         return; // спам не обрабатываем дальше
     }
-    if data.ai.discord_ready() && is_addressed_to_bot(bot, message) {
+    if data.ai.discord_ready() && own {
         ai_reply(ctx, data, guild, message).await;
     } else {
         auto_reply(ctx, data, guild, message).await;
@@ -611,6 +646,26 @@ pub fn start_chatter_loop(ctx: serenity::Context, data: Shared) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn address_uses_discord_ids_and_gives_foreign_bots_precedence() {
+        let malfoid = serenity::UserId::new(1);
+        let other = serenity::UserId::new(2);
+        let human = serenity::UserId::new(3);
+        assert_eq!(addressed(malfoid, [(malfoid, true)], None), (true, false));
+        assert_eq!(addressed(malfoid, [], Some((malfoid, true))), (true, false));
+        assert_eq!(addressed(malfoid, [(malfoid, true)], Some((other, true))), (true, true));
+        assert_eq!(addressed(malfoid, [(other, true)], None), (false, true));
+        assert_eq!(addressed(malfoid, [(human, false)], None), (false, false));
+    }
+
+    #[test]
+    fn style_examples_cycle_without_repeating_recently() {
+        let state = ChatState::new(&crate::config::Settings::default());
+        let styles: std::collections::HashSet<_> = (0..4).map(|_| reply_style(&state, 8, "Привет!")).collect();
+        assert_eq!(styles.len(), 4);
+        assert_eq!(reply_category("Мне тяжело, я завалил зачёт"), 2);
+    }
+
     use super::*;
 
     fn settings() -> ChatSettings {
@@ -621,8 +676,8 @@ mod tests {
     fn settings_like_python() {
         let chat = settings();
         assert_eq!(chat.bot_names, ["малфоид", "malfoid", "maldoid", "hallaan", "халлаан"]);
-        assert!(chat.reply_to_bots && chat.antispam);
-        assert_eq!((chat.bot_reply_limit, chat.chatter_chance, chat.chatter_interval), (3, 5, 20));
+        assert!(chat.antispam);
+        assert_eq!((chat.chatter_chance, chat.chatter_interval), (5, 20));
         assert_eq!((chat.spam_repeats, chat.spam_links, chat.spam_window), (4, 4, 20.0));
         let chat = ChatSettings::load(&crate::config::Settings::parse("[antispam]\nsame_messages = 1\nwindow_seconds = 1\n[chatter]\nchance_percent = 500\n"));
         assert_eq!((chat.spam_repeats, chat.spam_window, chat.chatter_chance), (2, 5.0, 100));

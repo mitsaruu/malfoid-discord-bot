@@ -1,30 +1,40 @@
-//! Слова: статистика игрока (/wordstats), лучшие игроки месяца (/wordtop) и дуэли на монеты (/wordduel).
+//! Рейтинг и статистика слов в Mini App. Ранее начатые дуэли рассчитываются до закрытия.
 
-use crate::cards::{Picture, Row};
-use crate::db::{self, Database, Wallet, WordDuel};
-use crate::levels::{avatar_by_id, render_table, send_png};
-use crate::reply::{challenge, display_name, finish_challenge, user_name, whisper};
-use crate::text::{money_text, number};
+use crate::db::{self, Database, WordDuel};
+use crate::text::money_text;
 use crate::words::{self, Game, Lang, MAX_GUESSES};
-use crate::{Context, Data, Error};
+use crate::{Data, Error};
+#[cfg(test)]
 use chrono::NaiveDate;
 use poise::serenity_prelude as serenity;
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use std::collections::HashMap;
 use std::time::Duration;
 
-#[derive(Debug, Clone, Copy, PartialEq, poise::ChoiceParameter)]
-pub enum GameChoice {
-    #[name = "Wortjagd (немецкое слово)"]
-    Wortjagd,
-    #[name = "5 букв (русское слово)"]
-    FiveLetters,
+pub(crate) struct Rank {
+    pub user: u64,
+    pub total: usize,
+    pub wins: usize,
+    pub attempts: usize,
+    pub distribution: [usize; MAX_GUESSES],
 }
 
-impl GameChoice {
-    fn lang(self) -> Lang {
-        [Lang::De, Lang::Ru][self as usize]
+pub(crate) fn ranks(results: &[(u64, String, Option<usize>)]) -> Vec<Rank> {
+    let mut users = HashMap::new();
+    for (user, _, tries) in results {
+        let rank = users.entry(*user).or_insert(Rank {
+            user: *user, total: 0, wins: 0, attempts: 0, distribution: [0; MAX_GUESSES],
+        });
+        rank.total += 1;
+        if let Some(tries) = tries.filter(|tries| (1..=MAX_GUESSES).contains(tries)) {
+            rank.wins += 1;
+            rank.attempts += tries;
+            rank.distribution[tries - 1] += 1;
+        }
     }
+    let mut sorted: Vec<_> = users.into_values().collect();
+    sorted.sort_by_key(|rank| (std::cmp::Reverse(rank.wins), rank.attempts, rank.user));
+    sorted
 }
 
 /// Законченные партии из строк базы: (участник, день, попыток или None, если не угадал). Недоигранные пропускаем.
@@ -45,7 +55,8 @@ pub fn results(lang: Lang, rows: &[(u64, String, String, String)]) -> Vec<(u64, 
 
 /// По дням с победой: (текущая серия дней подряд, лучшая серия). Текущая считается, если последняя победа
 /// была сегодня или вчера.
-pub fn win_streaks(days_won: &[String], today: &str) -> (i64, i64) {
+#[cfg(test)]
+fn win_streaks(days_won: &[String], today: &str) -> (i64, i64) {
     let mut dates: Vec<NaiveDate> = days_won.iter().filter_map(|day| day.parse().ok()).collect();
     dates.sort();
     dates.dedup();
@@ -60,12 +71,14 @@ pub fn win_streaks(days_won: &[String], today: &str) -> (i64, i64) {
 }
 
 /// Очки за слово дня: с 1-й попытки — 6, со 2-й — 5 … с 6-й — 1, не угадал — 0.
-pub fn points(tries: Option<usize>) -> i64 {
+#[cfg(test)]
+fn points(tries: Option<usize>) -> i64 {
     tries.map_or(0, |tries| (MAX_GUESSES + 1).saturating_sub(tries) as i64)
 }
 
 /// Текст статистики одной игры для /wordstats. None — человек в неё ещё не играл.
-pub fn stats_text(results: &[(u64, String, Option<usize>)], today: &str) -> Option<String> {
+#[cfg(test)]
+fn stats_text(results: &[(u64, String, Option<usize>)], today: &str) -> Option<String> {
     if results.is_empty() {
         return None;
     }
@@ -92,30 +105,9 @@ pub fn stats_text(results: &[(u64, String, Option<usize>)], today: &str) -> Opti
         results.len(), wins.len(), bars.join("\n")))
 }
 
-/// Твоя статистика в Wortjagd и «5 букв»
-#[poise::command(slash_command, guild_only)]
-pub async fn wordstats(
-    ctx: Context<'_>,
-    #[description = "Чью статистику показать (если не выбрать — твою)"] member: Option<serenity::Member>,
-) -> Result<(), Error> {
-    let (data, guild) = (ctx.data(), ctx.guild_id().unwrap().get());
-    let (user, name) = match &member {
-        Some(member) => (member.user.id.get(), member.display_name().to_string()),
-        None => (ctx.author().id.get(), display_name(ctx).await),
-    };
-    let mut embed = serenity::CreateEmbed::new().color(0x3B9A68).title(format!("🧩 Статистика слов — {name}"));
-    for lang in Lang::ALL {
-        let rows = data.db.word_results(lang.table(), guild, Some(user), None)?;
-        let text = stats_text(&results(lang, &rows), &words::today(data, lang))
-            .unwrap_or_else(|| format!("Ещё не играл(а). Начать — {}", lang.command()));
-        embed = embed.field(lang.name(), text, false);
-    }
-    ctx.send(poise::CreateReply::default().embed(embed).allowed_mentions(serenity::CreateAllowedMentions::new())).await?;
-    Ok(())
-}
-
 /// Таблица месяца: участник → (очки, побед, игр), от лучших к худшим, не больше 10.
-pub fn month_top(results: &[(u64, String, Option<usize>)]) -> Vec<(u64, i64, i64, i64)> {
+#[cfg(test)]
+fn month_top(results: &[(u64, String, Option<usize>)]) -> Vec<(u64, i64, i64, i64)> {
     let mut totals: HashMap<u64, (i64, i64, i64)> = HashMap::new();
     for (user, _, tries) in results {
         let total = totals.entry(*user).or_default();
@@ -127,38 +119,6 @@ pub fn month_top(results: &[(u64, String, Option<usize>)]) -> Vec<(u64, i64, i64
     top.sort_by_key(|(user, points, wins, _)| (-points, -wins, *user));
     top.truncate(10);
     top
-}
-
-/// Лучшие игроки месяца в Wortjagd или «5 букв» (топ-10)
-#[poise::command(slash_command, guild_only)]
-pub async fn wordtop(ctx: Context<'_>, #[description = "Какая игра"] game: GameChoice) -> Result<(), Error> {
-    let (data, guild, lang) = (ctx.data(), ctx.guild_id().unwrap(), game.lang());
-    let month = words::today(data, lang)[..7].to_string();
-    let top = month_top(&results(lang, &data.db.word_results(lang.table(), guild.get(), None, Some(&month))?));
-    if top.is_empty() {
-        ctx.say(format!("В этом месяце в {} ещё никто не играл — {}!", lang.name(), lang.command())).await?;
-        return Ok(());
-    }
-    ctx.defer().await?;
-    let best = top[0].1.max(1);
-    let mut rows = Vec::new();
-    for (user, points, wins, games) in top {
-        let name = match guild.member(ctx, serenity::UserId::new(user)).await {
-            Ok(member) => member.display_name().to_string(),
-            Err(_) => format!("Участник {user}"),
-        };
-        rows.push(Row {
-            name,
-            picture: Picture::Avatar(avatar_by_id(ctx.serenity_context(), data, user).await),
-            progress: points as f64 / best as f64,
-            pill: number(points),
-            hint: format!("побед {wins} из {games}"),
-        });
-    }
-    let title: &'static str = if lang == Lang::De { "WORTJAGD" } else { "5 БУКВ" };
-    let server = guild.name(ctx).unwrap_or_default();
-    let png = render_table(data, title, server, "очки за месяц", rows, "leaderboard_bg").await;
-    send_png(ctx, png, "wordtop.png").await
 }
 
 // ---------- Дуэль: двое ставят монеты на сегодняшнее слово дня; кто отгадает за меньше попыток — забирает всё ----------
@@ -201,45 +161,6 @@ pub(crate) fn prepare_duels(db: &Database) -> rusqlite::Result<()> {
             retry_after REAL NOT NULL DEFAULT 0
          );",
     )
-}
-
-fn place_duel(
-    data: &Data, channel: u64, lang: Lang, day: &str, [first, second]: [Wallet<'_>; 2], bet: i64,
-) -> rusqlite::Result<Result<(), String>> {
-    let mut conn = data.db.lock();
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let guild = first.guild;
-    let cancel = "Дуэль отменена: кто-то уже начал слово дня, вступил в другую дуэль или наступил новый день.";
-    if words::today(data, lang) != day {
-        return Ok(Err(cancel.into()));
-    }
-    let started: bool = tx.query_row(
-        &format!("SELECT EXISTS (SELECT 1 FROM {} WHERE guild_id = ?1 AND day = ?2
-                  AND user_id IN (?3, ?4) AND COALESCE(guesses, '') != '')", lang.table()),
-        params![guild as i64, day, first.user as i64, second.user as i64],
-        |row| row.get(0),
-    )?;
-    let busy: bool = tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM word_duels WHERE guild_id = ?1 AND lang = ?2 AND day = ?3
-         AND (user1 IN (?4, ?5) OR user2 IN (?4, ?5)))",
-        params![guild as i64, lang.key(), day, first.user as i64, second.user as i64],
-        |row| row.get(0),
-    )?;
-    if started || busy {
-        return Ok(Err(cancel.into()));
-    }
-    for wallet in [first, second] {
-        if wallet.open(&tx)?.0 < bet {
-            return Ok(Err(format!("Дуэль отменена: кому-то не хватает {}.", money_text(bet))));
-        }
-        db::change_balance(&tx, guild, wallet.user, -bet)?;
-    }
-    tx.execute(
-        "INSERT INTO word_duels (guild_id, channel_id, lang, day, user1, user2, bet) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![guild as i64, channel as i64, lang.key(), day, first.user as i64, second.user as i64, bet],
-    )?;
-    tx.commit()?;
-    Ok(Ok(()))
 }
 
 fn settle_duel(data: &Data, duel: &WordDuel) -> rusqlite::Result<()> {
@@ -321,52 +242,6 @@ pub fn start_duel_loop(http: std::sync::Arc<serenity::Http>, data: crate::Shared
     });
 }
 
-/// Дуэль на монеты: кто отгадает сегодняшнее слово дня за меньше попыток
-#[poise::command(slash_command, guild_only)]
-pub async fn wordduel(
-    ctx: Context<'_>,
-    #[description = "Кого вызвать"] member: serenity::User,
-    #[description = "В какой игре"] game: GameChoice,
-    #[description = "Ставка в монетах"]
-    #[min = 1]
-    #[max = 1_000_000]
-    bet: i64,
-) -> Result<(), Error> {
-    let (data, guild, user, other, lang) = (ctx.data(), ctx.guild_id().unwrap().get(), ctx.author().id.get(), member.id.get(), game.lang());
-    let (start, name, other_name) = (data.economy.start_balance, display_name(ctx).await, user_name(&member));
-    let day = words::today(data, lang);
-    // уже делал ходы в сегодняшнем слове — дуэль была бы нечестной
-    let started = |who: u64| data.db.word_row(lang.table(), guild, who, &day).map(|row| row.is_some_and(|(_, guesses)| !guesses.is_empty()));
-    let busy = |who: u64| data.db.in_word_duel(guild, lang.key(), &day, who);
-
-    if member.bot || other == user {
-        return whisper(ctx, "Вызови на дуэль другого участника (не бота и не себя).").await;
-    }
-    if started(user)? || started(other)? {
-        return whisper(ctx, format!(
-            "Дуэль честная, только если оба ещё не начинали сегодняшнее слово в {}. Попробуйте завтра.", lang.name())).await;
-    }
-    if busy(user)? || busy(other)? {
-        return whisper(ctx, "У кого-то из вас уже есть дуэль на сегодняшнее слово.").await;
-    }
-    if bet < data.economy.min_bet.max(1) || words::balance(data, guild, user)? < bet {
-        return whisper(ctx, format!("Ставка — от {}, и у тебя должно хватать монет.", money_text(data.economy.min_bet))).await;
-    }
-    let offer = format!(
-        "⚔️ <@{other}>, <@{user}> вызывает тебя на дуэль в {}: кто отгадает сегодняшнее слово дня за меньше попыток. \
-         Ставка — **{}** с каждого.", lang.name(), money_text(bet));
-    let Some(press) = challenge(ctx, member.id, offer).await? else { return Ok(()) };
-
-    let wallets = [Wallet { guild, user, name: &name, start }, Wallet { guild, user: other, name: &other_name, start }];
-    if let Err(error) = place_duel(data, ctx.channel_id().get(), lang, &day, wallets, bet)? {
-        return finish_challenge(ctx, &press, error).await;
-    }
-    finish_challenge(ctx, &press, format!(
-        "⚔️ Дуэль в {}: <@{user}> против <@{other}>, на кону **{}**. Открывайте {} и отгадывайте сегодняшнее слово — \
-         победит тот, кому хватит меньше попыток. Кто не доиграет до конца дня — проиграл.",
-        lang.name(), money_text(bet * 2), lang.command())).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,3 +304,14 @@ mod tests {
         assert_eq!(payouts, [(1, 50), (2, 50)]);
     }
 }
+    #[test]
+    fn ranking_uses_wins_then_mean_attempts() {
+        let ordered = ranks(&[
+            (1, "2026-11-01".into(), Some(4)), (1, "2026-11-02".into(), Some(2)),
+            (2, "2026-11-01".into(), Some(1)), (2, "2026-11-02".into(), Some(2)),
+            (3, "2026-11-01".into(), Some(1)), (3, "2026-11-02".into(), None),
+        ]);
+        assert_eq!(ordered.iter().map(|rank| rank.user).collect::<Vec<_>>(), [2, 1, 3]);
+        assert_eq!(ordered[2].total, 2);
+        assert_eq!(ordered[0].distribution, [1, 1, 0, 0, 0, 0]);
+    }

@@ -80,7 +80,7 @@ function createCaseReel(track, pets, renderCard) {
   };
 }
 
-function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, leaderboardRequest, leaderboardAvatar, openCase, history, avatar }) {
+function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, leaderboardRequest, leaderboardAvatar, tradesRequest, openCase, history, avatar }) {
   const nameEl = root.querySelector("#cases-name");
   const initial = root.querySelector("#cases-initial");
   const avatarEl = root.querySelector("#cases-avatar");
@@ -104,6 +104,9 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
   const leaderboardTab = root.querySelector("#cases-leaderboard");
   const leaderboardPanel = root.querySelector("#cases-leaderboard-panel");
   const leaderboardTitle = root.querySelector("#cases-leaderboard-title");
+  const tradesTab = root.querySelector("#cases-trades-tab");
+  const tradesPanel = root.querySelector("#cases-trades");
+  const tradesTitle = root.querySelector("#cases-trades-title");
   const casePanel = root.querySelector("#cases-case");
   const caseTitle = root.querySelector("#cases-case-title");
   const caseArt = root.querySelector(".case-stage-art");
@@ -160,6 +163,10 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
 
   const leaderboard = createCasesLeaderboard({
     root: leaderboardPanel, request: leaderboardRequest, avatar: leaderboardAvatar, showPetArt, showSecretSilhouette,
+  });
+  const trades = createCasesTrades({
+    root: tradesPanel, request: tradesRequest, avatar: leaderboardAvatar,
+    onSettled: () => { warehouse.reload(); upgrade.reload(); contract.reload(); leaderboard.reload(); },
   });
   const warehouse = createCasesInventory({
     root: warehousePanel,
@@ -250,13 +257,14 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     if (panel !== upgradePanel) upgrade.hide();
     if (panel !== contractPanel) contract.hide();
     if (panel !== leaderboardPanel) leaderboard.hide();
+    if (panel !== tradesPanel) trades.hide();
     if (panel !== casePanel) {
       selectedCase = null;
       stopOpening();
       resetResult();
     }
-    for (const section of [cataloguePanel, casePanel, warehousePanel, upgradePanel, contractPanel, leaderboardPanel]) section.hidden = section !== panel;
-    for (const button of [casesHome, warehouseTab, upgradeTab, contractTab, leaderboardTab]) {
+    for (const section of [cataloguePanel, casePanel, warehousePanel, upgradePanel, contractPanel, leaderboardPanel, tradesPanel]) section.hidden = section !== panel;
+    for (const button of [casesHome, warehouseTab, upgradeTab, contractTab, leaderboardTab, tradesTab]) {
       if (button === tab) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
@@ -699,6 +707,11 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
   upgradeTab.addEventListener("click", showUpgrade);
   contractTab.addEventListener("click", showContract);
   leaderboardTab.addEventListener("click", showLeaderboard);
+  tradesTab.addEventListener("click", () => {
+    showSection(tradesPanel, tradesTitle, tradesTab);
+    trades.show();
+    tradesTitle.focus();
+  });
   root.querySelector("#cases-back").addEventListener("click", () => showCatalogueScreen(true));
   root.querySelector("#cases-result-back").addEventListener("click", () => showCatalogueScreen(true));
   openButton.addEventListener("click", () => purchase());

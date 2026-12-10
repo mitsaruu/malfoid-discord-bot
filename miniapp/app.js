@@ -108,6 +108,7 @@ window.addEventListener("message", (event) => {
     }
     else if (activeGame === "words") setStatus(reason, "error");
     else if (activeGame !== "ai") gameLobby.querySelector("h1").textContent = reason;
+    wordRating?.hide();
     for (const button of gameLinks) button.disabled = true;
     return;
   }
@@ -194,6 +195,12 @@ async function loadActivityImage(path, signal = AbortSignal.timeout(8000)) {
 }
 
 const gameAvatar = user => loadActivityImage(`api/game-avatar/${encodeURIComponent(user)}.png`);
+const ratingRoot = document.getElementById("word-rating");
+const wordRating = ratingRoot && typeof createWordRating === "function" ? createWordRating(
+  ratingRoot,
+  (language, month, signal) => api(`api/words/rating?${new URLSearchParams(month ? { lang: language, month } : { lang: language })}`, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }),
+  user => loadActivityImage(`api/cases/leaderboard/avatar/${encodeURIComponent(user)}.png`),
+) : null;
 
 // ---------- Экран загрузки ----------
 function loading(text, percent) {
@@ -448,6 +455,7 @@ async function press(key) {
         render(before);
         showGameStatus();
         refreshPlayers();
+        wordRating?.refresh();
       }
     } catch (error) {
       setStatus(error.message, "error");
@@ -543,6 +551,7 @@ function openGame(game) {
   }
   if (activeGame === "rocket") rocket?.hide();
   if (activeGame === "cases") casesView?.hide();
+  if (activeGame === "words") wordRating?.hide();
   casinoViews.get(activeGame)?.hide();
   activeGame = game;
   document.body.dataset.game = game;
@@ -588,6 +597,7 @@ function openGame(game) {
     document.documentElement.lang = lang;
     reloadWords = true;
     loadWords();
+    wordRating?.show(lang);
   } else if (game === "cases") {
     document.title = "Зверушник";
     document.documentElement.lang = "ru";
@@ -722,7 +732,10 @@ async function start() {
         leaderboardRequest: (signal) => api("api/cases/leaderboard", undefined, {
           signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
         }),
-        leaderboardAvatar: (user) => loadGameAvatar(`api/cases/leaderboard/avatar/${encodeURIComponent(user)}.png`),
+        leaderboardAvatar: (user) => loadActivityImage(`api/cases/leaderboard/avatar/${encodeURIComponent(user)}.png`),
+        tradesRequest: (body, signal) => api("api/cases/trades", body, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+        }),
         inventoryRequest: (action, fields, signal) => api(
           action ? `api/cases/inventory/${action}` : "api/cases/inventory",
           fields,

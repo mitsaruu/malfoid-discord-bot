@@ -7,13 +7,18 @@ use std::collections::BTreeSet;
 
 /// Какие команды работают только в канале для игр, если его выбрали (settings.ini → [channels] games_commands).
 pub const DEFAULT_GAMES_COMMANDS: &str = "rank, leaderboard, money_leaderboard, work, balance, give_money, coinflip, slots, blackjack, games, rocket, roulette, case, pets, pets_collect, pet_feed, pet_sell, \
-    dice, roll, predskazanie, shar, words, daily, shop, shop_buy, pet_battle, pet_trade, wordstats, wordtop, wordduel, quiz";
+    dice, roll, prediction, magic_ball, words, daily, shop, shop_buy, pet_battle, quiz";
 
 /// Названия через запятую → набор названий без «/» и в нижнем регистре.
 pub fn parse_commands(text: &str) -> BTreeSet<String> {
     let mut commands: BTreeSet<_> = text.split(',').map(|name| {
         let name = name.trim().trim_start_matches('/').to_lowercase();
-        if matches!(name.as_str(), "wort" | "slovo") { "words".to_string() } else { name }
+        match name.as_str() {
+            "wort" | "slovo" => "words".into(),
+            "predskazanie" => "prediction".into(),
+            "shar" => "magic_ball".into(),
+            _ => name,
+        }
     }).filter(|name| !name.is_empty() && !crate::music_channels::is_music_command(name)).collect();
     // Старые настройки игрового канала включают команды, объединённые в /games.
     if commands.contains("words") || commands.contains("rocket") {
@@ -142,7 +147,7 @@ mod tests {
         assert!(!allowed_here(&games, "rank", Some(9), 5, None));
         assert!(allowed_here(&games, "rank", Some(9), 9, None));
         assert!(allowed_here(&games, "rank", Some(9), 5, Some(9))); // ветка внутри канала для игр
-        assert!(parse_commands(DEFAULT_GAMES_COMMANDS).contains("wordduel"));
+        assert!(parse_commands(DEFAULT_GAMES_COMMANDS).contains("magic_ball"));
         let legacy = parse_commands("wort, /slovo, wordstats");
         assert!(legacy.contains("words"));
         assert!(!allowed_here(&legacy, "games", Some(9), 5, None));

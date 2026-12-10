@@ -1,4 +1,4 @@
-//! Мелкие игры: /dice, /roll, /predskazanie и /shar.
+//! Мелкие игры: /dice, /roll, /prediction и /magic_ball.
 
 use crate::ai::{self, Turn};
 use crate::text::plural;
@@ -9,7 +9,7 @@ use rand::Rng;
 
 const DICE_FACES: [&str; 6] = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]; // грани кубика от 1 до 6
 
-/// Тексты предсказаний лежат в predictions.txt рядом с этим файлом: строки после «[day]» — для /predskazanie,
+/// Тексты предсказаний лежат в predictions.txt рядом с этим файлом: строки после «[day]» — для /prediction,
 /// после «[ball]» — ответы магического шара. {name} в тексте заменяется на упоминание того, кто вызвал команду.
 const PREDICTIONS: &str = include_str!("predictions.txt");
 
@@ -89,7 +89,7 @@ pub async fn roll(ctx: Context<'_>) -> Result<(), Error> {
 
 /// Шуточное предсказание
 #[poise::command(slash_command)]
-pub async fn predskazanie(ctx: Context<'_>) -> Result<(), Error> {
+pub async fn prediction(ctx: Context<'_>) -> Result<(), Error> {
     let mention = format!("<@{}>", ctx.author().id);
     let answer = predictions("day").choose(&mut rand::rng()).copied().unwrap_or("Сегодня без предсказаний.").replace("{name}", &mention);
     ctx.say(format!("🔮 Предсказание для {mention}\n> {answer}")).await?; // "> " — цитата
@@ -98,7 +98,7 @@ pub async fn predskazanie(ctx: Context<'_>) -> Result<(), Error> {
 
 /// Магический шар: уверенные, сомневающиеся и шуточные ответы
 #[poise::command(slash_command)]
-pub async fn shar(
+pub async fn magic_ball(
     ctx: Context<'_>,
     #[description = "Вопрос, на который можно ответить «да» или «нет»"]
     #[min_length = 1]

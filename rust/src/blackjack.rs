@@ -1,22 +1,19 @@
-//! Блэкджек на монеты (/blackjack). Правила — как в bot.py: дилер добирает до 17, блэкджек платит 3 к 2,
+//! Карты и подсчёт очков для блекджека. Правила — как в bot.py: дилер добирает до 17, блэкджек платит 3 к 2,
 //! можно удвоить ставку (одна карта и стоп) и разделить пару (до 4 рук; разделённые тузы получают по одной карте).
 //! Карты сдаются из общего «башмака» сервера — 3 колоды вместе, как в казино.
 
-use crate::db::Database;
-use crate::reply::{display_name, whisper};
+#[cfg(test)]
 use crate::text::money_text;
-use crate::{wagers, Context, Error};
-use poise::serenity_prelude as serenity;
 use rand::seq::SliceRandom;
-use std::time::Duration;
 
+#[cfg(test)]
 const RANKS: [&str; 13] = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+#[cfg(test)]
 const SUITS: [&str; 4] = ["♠", "♥", "♦", "♣"];
 const ACE: u8 = 12;
 const DECKS: usize = 3; // сколько колод в башмаке (3 × 52 = 156 карт)
-const RESHUFFLE_BELOW: usize = DECKS * 52 / 4; // осталось меньше четверти — перед раздачей мешаем новый
+#[cfg(test)]
 const MAX_HANDS: usize = 4;
-const TIMEOUT: Duration = Duration::from_secs(120); // столько не нажимают кнопки — бот сам говорит «Хватит»
 
 /// Карта: (достоинство — номер в RANKS, масть — номер в SUITS).
 pub type Card = (u8, u8);
@@ -29,6 +26,7 @@ pub fn new_shoe() -> Vec<Card> {
 }
 
 /// Берёт карту из башмака. Если карты вдруг кончились посреди партии — мешает новый башмак.
+#[cfg(test)]
 fn draw(shoe: &mut Vec<Card>) -> Card {
     if shoe.is_empty() {
         *shoe = new_shoe();
@@ -57,6 +55,7 @@ pub fn hand_value(hand: &[Card]) -> i64 {
 }
 
 /// Карты текстом: `A♠` `10♥`. hide_second — спрятать вторую карту дилера.
+#[cfg(test)]
 pub fn hand_text(hand: &[Card], hide_second: bool) -> String {
     hand.iter()
         .enumerate()
@@ -72,6 +71,7 @@ pub fn hand_text(hand: &[Card], hide_second: bool) -> String {
 }
 
 /// Чем закончилась партия.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
     pub lines: Vec<String>, // итог по каждой руке
@@ -80,6 +80,7 @@ pub struct Outcome {
 }
 
 /// Одна партия: только правила, без Discord и базы — поэтому её удобно проверять тестами.
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub struct Game {
     pub hands: Vec<Vec<Card>>, // руки игрока (после разделения их несколько)
@@ -90,6 +91,7 @@ pub struct Game {
     pub outcome: Option<Outcome>, // пока None — партия идёт
 }
 
+#[cfg(test)]
 impl Game {
     pub fn deal(shoe: &mut Vec<Card>, bet: i64) -> Self {
         let hand = vec![draw(shoe), draw(shoe)];
@@ -239,234 +241,6 @@ impl Game {
 }
 
 /// Игрок занят партией, пока жив этот объект: при любом выходе из команды (и при ошибке) место освобождается.
-struct Seat<'a> {
-    data: &'a crate::Data,
-    user: u64,
-}
-
-impl Drop for Seat<'_> {
-    fn drop(&mut self) {
-        self.data.blackjack_players.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(&self.user);
-    }
-}
-
-/// Билеты переживают перезапуск. При отмене задачи возвращаем их сразу, если база доступна.
-struct Stakes<'a> {
-    db: &'a Database,
-    round: u64,
-    tickets: Vec<u64>,
-    settled: bool,
-}
-
-impl Stakes<'_> {
-    fn settle(&mut self, guild: u64, user: u64, payout: i64) -> rusqlite::Result<i64> {
-        let payouts: Vec<_> = self.tickets.iter().enumerate()
-            .map(|(index, &ticket)| (ticket, if index == 0 { payout } else { 0 }))
-            .collect();
-        let balance = self.db.transaction(|tx| {
-            wagers::settle_on(tx, self.round, &payouts)?;
-            tx.query_row(
-                "SELECT balance FROM economy WHERE guild_id = ?1 AND user_id = ?2",
-                rusqlite::params![guild as i64, user as i64],
-                |row| row.get(0),
-            )
-        })?;
-        self.settled = true;
-        Ok(balance)
-    }
-}
-
-impl Drop for Stakes<'_> {
-    fn drop(&mut self) {
-        if self.settled {
-            return;
-        }
-        if let Err(error) = wagers::refund(self.db, Some(self.round)) {
-            eprintln!("Блэкджек: ставки раунда {} остались в журнале: {error}", self.round);
-        }
-    }
-}
-
-/// Карточка с текущим состоянием партии. result — итог с балансом, когда партия закончена.
-fn embed(game: &Game, name: &str, avatar: &str, cards_left: usize, balance: Option<i64>) -> serenity::CreateEmbed {
-    let outcome = game.outcome.as_ref();
-    let color = match outcome {
-        None => 0x3B82F6,
-        Some(outcome) if outcome.payout > outcome.total_bet => 0x22C55E, // зелёный — выигрыш
-        Some(outcome) if outcome.payout == outcome.total_bet => 0x94A3B8, // серый — ничья
-        Some(_) => 0xEF4444,                                             // красный — проигрыш
-    };
-    let mut embed = serenity::CreateEmbed::new().color(color).author(serenity::CreateEmbedAuthor::new(name).icon_url(avatar));
-    for (index, hand) in game.hands.iter().enumerate() {
-        let title = if game.hands.len() == 1 {
-            "Твоя рука".to_string()
-        } else {
-            let arrow = if index == game.current && outcome.is_none() { "▶ " } else { "" };
-            format!("{arrow}Рука {}", index + 1)
-        };
-        let doubled = if game.doubled[index] { " (×2)" } else { "" };
-        embed = embed.field(title, format!(
-            "{}\n\nОчки: **{}**\nСтавка: {}{doubled}", hand_text(hand, false), hand_value(hand), money_text(game.bets[index])), true);
-    }
-    embed = match outcome {
-        // в конце показываем все карты дилера, а пока игра идёт — вторая карта скрыта
-        Some(_) => embed.field("Рука дилера", format!(
-            "{}\n\nОчки: **{}**", hand_text(&game.dealer, false), hand_value(&game.dealer)), true),
-        None => embed.field("Рука дилера", format!(
-            "{}\n\nОчки: **{}**", hand_text(&game.dealer, true), card_value(game.dealer[0])), true),
-    };
-    if let (Some(outcome), Some(balance)) = (outcome, balance) {
-        embed = embed.field("Итог", format!("{}\nБаланс: {}", outcome.lines.join("\n"), money_text(balance)), false);
-    }
-    embed.footer(serenity::CreateEmbedFooter::new(format!("Карт в колоде: {cards_left}")))
-}
-
-/// Кнопки под партией; серые (выключенные) — то, что сейчас сделать нельзя.
-fn buttons(game: &Game, balance: i64) -> Vec<serenity::CreateActionRow> {
-    use serenity::ButtonStyle::{Primary, Secondary, Success};
-    let button = |id: &str, label: &str, style| serenity::CreateButton::new(id).label(label).style(style);
-    vec![serenity::CreateActionRow::Buttons(vec![
-        button("bj:hit", "Ещё", Primary),
-        button("bj:stand", "Хватит", Success),
-        button("bj:double", "Удвоить", Secondary).disabled(!game.can_double(balance)),
-        button("bj:split", "Разделить", Secondary).disabled(!game.can_split(balance)),
-    ])]
-}
-
-/// Блэкджек на монеты: можно удвоить и разделить (победа ×2, блэкджек ×2.5)
-#[poise::command(slash_command, guild_only)]
-pub async fn blackjack(
-    ctx: Context<'_>,
-    #[description = "Сколько монет поставить или all — все монеты"] bet: String,
-) -> Result<(), Error> {
-    let (data, guild, user) = (ctx.data(), ctx.guild_id().unwrap().get(), ctx.author().id.get());
-    let (start, name) = (data.economy.start_balance, display_name(ctx).await);
-    let avatar = ctx.author().face();
-    let wallet = |data: &crate::Data| data.db.wallet(guild, user, &name, start).map(|(balance, _)| balance);
-
-    // Занимаем место сразу, чтобы нельзя было начать две партии
-    if !data.blackjack_players.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(user) {
-        return whisper(ctx, "Сначала доиграй текущую партию 🙂").await;
-    }
-    let _seat = Seat { data, user };
-    let round = ctx.id();
-    wallet(data)?;
-    let bet = match wagers::place(&data.db, round, round, guild, user, &bet, data.economy.min_bet)? {
-        Ok(bet) => bet,
-        Err(problem) => return whisper(ctx, problem).await,
-    };
-    let mut stakes = Stakes { db: &data.db, round, tickets: vec![round], settled: false };
-    // Башмак общий на сервер; замок берём коротко, на один ход, и не держим его во время ожидания Discord
-    let with_shoe = |action: &mut dyn FnMut(&mut Vec<Card>)| -> usize {
-        let mut shoes = data.blackjack_shoes.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let shoe = shoes.entry(guild).or_default();
-        action(shoe);
-        shoe.len()
-    };
-    let mut game = None;
-    let mut cards_left = with_shoe(&mut |shoe| {
-        if shoe.len() < RESHUFFLE_BELOW {
-            *shoe = new_shoe(); // карт мало — мешаем новый башмак перед раздачей, а не посреди партии
-        }
-        let mut dealt = Game::deal(shoe, bet);
-        if dealt.natural() {
-            dealt.finish(shoe); // у кого-то сразу 21 — партия заканчивается
-        }
-        game = Some(dealt);
-    });
-    let mut game = game.unwrap();
-
-    // Выплата и карточка с итогом
-    let settle = |stakes: &mut Stakes<'_>, game: &Game, cards_left: usize| -> Result<serenity::CreateEmbed, Error> {
-        let payout = game.outcome.as_ref().map(|outcome| outcome.payout).unwrap_or(0);
-        let balance = stakes.settle(guild, user, payout)?;
-        Ok(embed(game, &name, &avatar, cards_left, Some(balance)))
-    };
-    if game.outcome.is_some() {
-        ctx.send(poise::CreateReply::default().embed(settle(&mut stakes, &game, cards_left)?)).await?;
-        return Ok(());
-    }
-    let reply = ctx
-        .send(poise::CreateReply::default()
-            .embed(embed(&game, &name, &avatar, cards_left, None))
-            .components(buttons(&game, wallet(data)?)))
-        .await?;
-    let message_id = reply.message().await?.id;
-
-    let mut deadline = tokio::time::Instant::now() + TIMEOUT;
-    loop {
-        let press = serenity::ComponentInteractionCollector::new(ctx.serenity_context())
-            .message_id(message_id)
-            .filter(|press| matches!(press.data.custom_id.as_str(), "bj:hit" | "bj:stand" | "bj:double" | "bj:split"))
-            .timeout(deadline.saturating_duration_since(tokio::time::Instant::now()))
-            .await;
-        let Some(press) = press else {
-            // Никто не нажимал кнопки — бот сам говорит «Хватит» и убирает кнопки
-            cards_left = with_shoe(&mut |shoe| game.stand_all(shoe));
-            let finished = poise::CreateReply::default()
-                .embed(settle(&mut stakes, &game, cards_left)?)
-                .components(Vec::new());
-            let _ = reply.edit(ctx, finished).await;
-            return Ok(());
-        };
-        if press.user.id != ctx.author().id {
-            let note = serenity::CreateInteractionResponseMessage::new()
-                .content("Это не твоя партия 🙂 Начни свою: /blackjack")
-                .ephemeral(true);
-            let _ = press.create_response(ctx, serenity::CreateInteractionResponse::Message(note)).await;
-            continue;
-        }
-        press.create_response(ctx, serenity::CreateInteractionResponse::Acknowledge).await?;
-        deadline = tokio::time::Instant::now() + TIMEOUT;
-        let balance = wallet(data)?;
-        let refused = match press.data.custom_id.as_str() {
-            "bj:hit" => {
-                cards_left = with_shoe(&mut |shoe| game.hit(shoe));
-                None
-            }
-            "bj:stand" => {
-                cards_left = with_shoe(&mut |shoe| game.stand(shoe));
-                None
-            }
-            action => {
-                let double = action == "bj:double";
-                let allowed = if double { game.can_double(balance) } else { game.can_split(balance) };
-                if !allowed {
-                    Some(if double { "Удвоить сейчас нельзя 🙂".into() } else { "Разделить сейчас нельзя 🙂".into() })
-                } else {
-                    let ticket = press.id.get();
-                    match wagers::place(&data.db, round, ticket, guild, user, &game.bets[game.current].to_string(), 1)? {
-                        Ok(_) => {
-                            stakes.tickets.push(ticket);
-                            cards_left = with_shoe(&mut |shoe| {
-                                if double { game.double(shoe) } else { game.split(shoe) }
-                            });
-                            None
-                        }
-                        Err(reason) => Some(reason),
-                    }
-                }
-            }
-        };
-        if let Some(text) = refused {
-            let note = serenity::CreateInteractionResponseFollowup::new().content(text).ephemeral(true);
-            press.create_followup(ctx, note).await?;
-            continue;
-        }
-        let update = if game.outcome.is_some() {
-            serenity::EditInteractionResponse::new().embed(settle(&mut stakes, &game, cards_left)?).components(Vec::new())
-        } else {
-            serenity::EditInteractionResponse::new()
-                .embed(embed(&game, &name, &avatar, cards_left, None))
-                .components(buttons(&game, wallet(data)?))
-        };
-        press.edit_response(ctx, update).await?;
-        if game.outcome.is_some() {
-            return Ok(());
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

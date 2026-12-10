@@ -16,6 +16,17 @@ const WORK_BONUS_CAP: i64 = 100;
 const DAILY_BONUS_CAP: i64 = 200;
 // This much qualified income is enough to reach either cap.
 const INCOME_CAP: i64 = INCOME_DAYS * 2_000;
+const DAILY_FACTS: &str = include_str!("daily_facts.tsv");
+const FACT_COUNT: i64 = 365;
+
+fn daily_fact(position: i64) -> String {
+    let (category, body, source) = DAILY_FACTS.lines().nth(position as usize)
+        .and_then(|line| {
+            let mut fields = line.split('\t');
+            Some((fields.next()?, fields.next()?, fields.next()?))
+        }).expect("daily facts corpus covers the full cycle");
+    format!("📚 **{category}**\n{body}\n[Источник](<{source}>)")
+}
 const ALL_IN_WORDS: [&str; 7] = ["all", "все", "всё", "ва-банк", "вабанк", "allin", "all-in"];
 const WORK_TEXTS: [&str; 10] = [
     "Ремонт осциллографа в лаборатории",
@@ -183,7 +194,7 @@ fn claim_daily(
     economy: &EconomySettings,
     today: NaiveDate,
     time: f64,
-) -> rusqlite::Result<Result<(i64, Claim), i64>> {
+) -> rusqlite::Result<Result<(i64, Claim, i64), i64>> {
     database.transaction(|tx| {
         let last = tx.query_row(
             "SELECT last_day, streak FROM daily_bonus WHERE guild_id = ?1 AND user_id = ?2",
@@ -201,7 +212,14 @@ fn claim_daily(
              ON CONFLICT (guild_id, user_id) DO UPDATE SET last_day = excluded.last_day, streak = excluded.streak",
             params![wallet.guild as i64, wallet.user as i64, today.to_string(), streak],
         )?;
-        Ok(Ok((streak, claim)))
+        let fact_position = tx.query_row(
+            "INSERT INTO daily_fact_cursor(guild_id,user_id,position) VALUES (?1,?2,0)
+             ON CONFLICT(guild_id,user_id) DO UPDATE SET position=(daily_fact_cursor.position+1)%?3
+             RETURNING position",
+            params![wallet.guild as i64, wallet.user as i64, FACT_COUNT],
+            |row| row.get(0),
+        )?;
+        Ok(Ok((streak, claim, fact_position)))
     })
 }
 
@@ -278,7 +296,7 @@ pub async fn daily(ctx: Context<'_>) -> Result<(), Error> {
     let name = display_name(ctx).await;
     let today = chrono::Utc::now().with_timezone(&economy.timezone).date_naive();
     let wallet = Wallet { guild, user, name: &name, start: economy.start_balance };
-    let (streak, claim) = match claim_daily(&data.db, wallet, economy, today, db::now())? {
+    let (streak, claim, fact) = match claim_daily(&data.db, wallet, economy, today, db::now())? {
         Ok(grant) => grant,
         Err(streak) => {
             let midnight = (today + Duration::days(1)).and_hms_opt(0, 0, 0).unwrap();
@@ -296,7 +314,7 @@ pub async fn daily(ctx: Context<'_>) -> Result<(), Error> {
     } else {
         text += " — база достигла максимума серии.";
     }
-    say(ctx, text).await
+    say(ctx, format!("{text}\n\n{}", daily_fact(fact))).await
 }
 
 /// Перевести монеты другому участнику
@@ -411,7 +429,7 @@ mod tests {
         let today = NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
 
         let new_work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
-        let (_, new_daily) = claim_daily(&database, wallet, &economy, today, time).unwrap().unwrap();
+        let (_, new_daily, _) = claim_daily(&database, wallet, &economy, today, time).unwrap().unwrap();
         assert_eq!((new_work.bonus, new_daily.bonus), (0, 0));
         transfer_money(&database, wallet, recipient, 100).unwrap().unwrap();
         database.add_money(7, 1, "Alice", 500, 50_000).unwrap();
@@ -422,13 +440,32 @@ mod tests {
             Ok(())
         }).unwrap();
         let work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
-        let (_, daily) = claim_daily(&database, wallet, &economy, today.succ_opt().unwrap(), time + 86_400.0)
+        let (_, daily, _) = claim_daily(&database, wallet, &economy, today.succ_opt().unwrap(), time + 86_400.0)
             .unwrap().unwrap();
         assert_eq!((work.base, work.bonus, daily.base, daily.bonus), (250, 50, 400, 100));
         database.transaction(|tx| credit_regular_income(tx, wallet, 70_000, time)).unwrap();
         let work = claim_work(&database, wallet, 250, time, 0).unwrap().unwrap();
-        let (_, daily) = claim_daily(&database, wallet, &economy, today + Duration::days(2), time + 2.0 * 86_400.0)
+        let (_, daily, _) = claim_daily(&database, wallet, &economy, today + Duration::days(2), time + 2.0 * 86_400.0)
             .unwrap().unwrap();
         assert_eq!((work.bonus, daily.bonus), (100, 200));
+    }
+
+    #[test]
+    fn daily_facts_rotate_after_365_successful_claims_and_skip_rejected_retries() {
+        let database = db::Database::in_memory().unwrap();
+        let economy = settings();
+        let wallet = Wallet { guild: 7, user: 1, name: "Alice", start: 500 };
+        let start = NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
+        assert_eq!(DAILY_FACTS.lines().count(), FACT_COUNT as usize);
+        let mut texts = std::collections::HashSet::new();
+        for offset in 0..=FACT_COUNT {
+            let day = start + Duration::days(offset * 2);
+            let (_, _, position) = claim_daily(&database, wallet, &economy, day, 0.0).unwrap().unwrap();
+            assert_eq!(position, offset % FACT_COUNT);
+            let fact = daily_fact(position);
+            assert!(fact.contains("[Источник](<https://"));
+            assert_eq!(texts.insert(fact), offset < FACT_COUNT);
+            assert!(claim_daily(&database, wallet, &economy, day, 0.0).unwrap().is_err());
+        }
     }
 }

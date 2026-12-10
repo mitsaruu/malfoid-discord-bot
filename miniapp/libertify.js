@@ -90,7 +90,6 @@ const Libertify = (() => {
 
     let tracks = [];
     let playlists = [];
-    let featured;
     let selection = "home";
     let query = "";
     let catalogStatus = "";
@@ -358,6 +357,42 @@ const Libertify = (() => {
       }));
     }
 
+    function shortcut(title, item, activate, symbol = "play") {
+      const button = node("button", "lib-shortcut");
+      button.type = "button";
+      const art = item ? artwork(item) : node("span", "lib-shortcut-icon");
+      if (!item) art.innerHTML = icon(symbol);
+      button.append(art, node("strong", "", title));
+      button.onclick = activate;
+      return button;
+    }
+
+    function renderLibrary() {
+      const saved = playlists.filter(item => state.playlistIds.includes(item.id));
+      const shortcuts = [
+        shortcut("Избранное", null, () => {
+          if (state.favorites.length) void player.playQueue(state.favorites, 0, "Избранное");
+          else selectPage("library");
+        }, "heart"),
+      ];
+      if (state.recent.length) shortcuts.push(shortcut("Недавно слушали", state.recent[0],
+        () => player.playQueue(state.recent, 0, "Недавно слушали")));
+      find("library-pane").replaceChildren(...shortcuts, ...saved.map(item => shortcut(item.title, item, () => playPlaylist(item))));
+      const quickLists = [...saved, ...playlists.filter(item => !state.playlistIds.includes(item.id))].slice(0, 4 - shortcuts.length);
+      find("quick").replaceChildren(...shortcuts.map((_, i) => i === 0
+        ? shortcut("Избранное", null, shortcuts[0].onclick, "heart")
+        : shortcut("Недавно слушали", state.recent[0], shortcuts[1].onclick)),
+        ...quickLists.map(item => shortcut(item.title, item, () => playPlaylist(item))));
+    }
+
+    function renderNext(element) {
+      const rest = state.queue?.slice(state.queueIndex + 1, state.queueIndex + 7) ?? [];
+      element.replaceChildren(...rest.map((track, i) => shortcut(track.title, track, () => {
+        void player.playQueue(state.queue, state.queueIndex + i + 1, state.queueTitle);
+      })));
+      if (!rest.length) element.replaceChildren(empty("Очередь пуста."));
+    }
+
     function spotifyCard(id, data, failed = false) {
       const card = node("article", "lib-spotify-preview");
       if (data?.hasCover) card.append(artwork({ id, spotifyId: id }));
@@ -497,7 +532,11 @@ const Libertify = (() => {
       if (nextId && currentTrack !== nextId) {
         buildPlayer(track);
         buildNow(track);
+        const artworkButton = trackPreview(track);
+        artworkButton.classList.add("lib-playing-card");
+        find("playing-pane").replaceChildren(artworkButton, iconButton("favorite", "heart", "В любимое"));
       }
+      if (!nextId) find("playing-pane").replaceChildren(empty("Выбери трек."));
       currentTrack = nextId;
       updateButtons();
       renderProgress(state);
@@ -508,15 +547,11 @@ const Libertify = (() => {
         button.setAttribute("aria-label", button.title);
       }
 
+      renderLibrary();
+      renderNext(find("next"));
+      renderNext(find("mobile-next"));
       if (selection === "home") {
-        shelf(find("recent"), state.recent.slice(0, 12), "tracks", "Запустите трек, чтобы он появился здесь.");
-        find("feature").hidden = !featured;
-        if (featured) {
-          find("feature-title").textContent = featured.title;
-          find("feature-description").textContent = featured.description || "Треки из каталога этого сервера.";
-          artwork(featured, find("feature-cover"));
-          root.querySelector('[data-lib-action="save-feature"]').setAttribute("aria-pressed", String(state.playlistIds.includes(featured.id)));
-        }
+        trackRows(find("recent"), state.recent.slice(0, 12), "Запусти трек, чтобы он появился здесь.", "Недавно слушали");
       } else if (selection === "search") {
         renderResults();
       } else {
@@ -563,8 +598,6 @@ const Libertify = (() => {
     }
 
     const actions = {
-      feature: () => playPlaylist(featured),
-      "save-feature": () => player.togglePlaylist(featured.id),
       "open-now": button => presentNow(true, button),
       "close-now": () => presentNow(false),
       queue: button => presentQueue(true, button),
@@ -633,9 +666,8 @@ const Libertify = (() => {
         catalogStatus = "Демокаталог · оригинальные инструментальные фрагменты";
       }
       spotifyIds = new Map(tracks.filter(track => track.spotifyId).map(track => [track.id, track.spotifyId]));
-      featured = collection();
+      const featured = collection();
       if (featured && !playlists.length) playlists = [featured];
-      find("feature").toggleAttribute("data-demo", featured?.id === "demo:waves");
       shelf(find("collections"), playlists, "playlists", "Подборок пока нет.");
       catalogueLoaded = true;
       render();

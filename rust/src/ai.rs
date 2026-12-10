@@ -38,7 +38,7 @@ pub struct AiSettings {
 
 pub const HYDROGEN_MODEL: &str = "gemini-4-hydrogen";
 pub const FLASH_LITE_MODEL: &str = "gemini-3.5-flash-lite";
-pub const HYDROGEN_DAILY_LIMIT: i64 = 3;
+pub const HYDROGEN_DAILY_LIMIT: i64 = 5;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, poise::ChoiceParameter)]
 pub enum ModelChoice {
@@ -360,7 +360,7 @@ impl std::error::Error for AiError {}
 /// Понятный текст ошибки ИИ для чата.
 pub fn error_text(error: &AiError) -> &'static str {
     match error {
-        AiError::HydrogenLimit => "Лимит Hydrogen на сегодня закончился: 3 ответа в сутки. Сброс в 00:00 МСК.",
+        AiError::HydrogenLimit => "Лимит Hydrogen на сегодня закончился: 5 ответов в сутки. Сброс в 00:00 МСК.",
         AiError::Busy => "Сейчас слишком много запросов к ИИ. Попробуй чуть позже.",
         AiError::Quota => "😵 Лимит запросов к ИИ на сейчас исчерпан. Попробуй позже.",
         AiError::Overloaded => "😵 ИИ сейчас перегружен, попробуй через пару минут.",
@@ -975,6 +975,7 @@ pub async fn ask(
     channel: u64,
     images: Vec<(Vec<u8>, String)>,
     chat: &str,
+    style_example: &str,
 ) -> Result<String, AiError> {
     let mut system = format!("{}\nСегодня {}.", system_prompt(data), chrono::Local::now().format("%d.%m.%Y"));
     if wants_structured_answer(question) {
@@ -982,6 +983,7 @@ pub async fn ask(
             Выполни требования к полноте и оформлению: сохраняй разделы и абзацы; если запрошены таблицы или LaTeX, используй их. \
             Обычные предпочтения краткого ответа и записи формул обычным текстом здесь не применяются.");
     }
+    system.push_str(&format!("\nОриентир интонации для этой реплики: «{style_example}». Формулируй ответ по смыслу, не повторяй образец дословно. В ролевом диалоге допустимы короткие действия курсивом между репликами. Обычный разговор не превращай в роль."));
     let current = format!("{name}: {question}");
     let image_count = images.len();
     let mut prompt = current.clone();
@@ -1123,7 +1125,7 @@ mod tests {
         let mut selected = request_settings(&data.ai.settings, RequestOptions { model: ModelChoice::Hydrogen, ..Default::default() });
         selected.retries = 0;
         let options = RequestOptions { user: Some(9), ..Default::default() };
-        for _ in 0..3 {
+        for _ in 0..5 {
             let result = generate_with_settings(&data, &selected, options, std::time::Duration::ZERO, std::time::Duration::from_secs(1), |_| {
                 std::future::ready(Ok(Answer { text: "готово".into(), cut: false }))
             }).await;
@@ -1136,7 +1138,7 @@ mod tests {
         }).await;
         assert_eq!(result, Err(AiError::HydrogenLimit));
         assert_eq!(calls, 0);
-        assert_eq!(data.db.ai_model_usage(9, &moscow_day(), HYDROGEN_MODEL).unwrap(), 3);
+        assert_eq!(data.db.ai_model_usage(9, &moscow_day(), HYDROGEN_MODEL).unwrap(), 5);
 
         selected.model = "primary".into(); selected.fallback_model = Some(HYDROGEN_MODEL.into());
         let result = generate_with_settings(&data, &selected, RequestOptions { user: Some(10), ..Default::default() }, std::time::Duration::ZERO, std::time::Duration::from_secs(1), |model| {
@@ -1158,7 +1160,7 @@ mod tests {
         let result = generate_with_settings(&data, &settings, options, std::time::Duration::ZERO, budget, |_| std::future::pending::<Result<Answer, AiError>>()).await;
         assert!(result.is_err());
         assert_eq!(data.db.ai_model_usage(11, &moscow_day(), HYDROGEN_MODEL).unwrap(), 0);
-        for _ in 0..3 { assert!(data.db.reserve_ai_model(11, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap()); }
+        for _ in 0..HYDROGEN_DAILY_LIMIT { assert!(data.db.reserve_ai_model(11, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap()); }
         assert!(!data.db.reserve_ai_model(11, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap());
     }
 
@@ -1180,7 +1182,7 @@ mod tests {
         generate_with_settings(&data, &settings, options, std::time::Duration::ZERO, std::time::Duration::from_secs(1), |_| body()).await.unwrap();
         receipt.delivered(); receipt.delivered();
         assert_eq!(data.db.ai_model_usage(50, &moscow_day(), HYDROGEN_MODEL).unwrap(), 1);
-        for _ in 0..2 { assert!(data.db.reserve_ai_model(50, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap()); }
+        for _ in 0..HYDROGEN_DAILY_LIMIT - 1 { assert!(data.db.reserve_ai_model(50, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap()); }
         assert!(!data.db.reserve_ai_model(50, &moscow_day(), HYDROGEN_MODEL, HYDROGEN_DAILY_LIMIT).unwrap());
     }
 

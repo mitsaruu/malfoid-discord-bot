@@ -144,12 +144,12 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
-        "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
-        "slots-portrait.png" => file(&app, &name, "image/png").await,
+        "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
         "case-secret-explosion.mp4" => file(&app, &name, "video/mp4").await,
@@ -456,6 +456,27 @@ async fn cases_leaderboard(State(app): State<App>, headers: HeaderMap) -> Reply 
         })
     }).collect();
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "players": players }))).into_response())
+}
+
+async fn cases_trades(State(app): State<App>, headers: HeaderMap) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let result = crate::pet_trades::list(&app.data.db, session.wallet(&app.data)).map_err(failed)?;
+    Ok(private_json(result))
+}
+
+async fn cases_trade_action(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let wallet = session.wallet(&app.data);
+    let field = |key| body.get(key).and_then(positive_integer)
+        .ok_or_else(|| json_error("Выбери питомцев или предложение.", StatusCode::BAD_REQUEST));
+    let action = body["action"].as_str().unwrap_or_default();
+    let result = if action == "create" {
+        crate::pet_trades::create(&app.data.db, wallet, field("offered")?, field("requested")?)
+    } else {
+        crate::pet_trades::resolve(&app.data.db, wallet, field("id")?, action)
+    };
+    result.map_err(failed)?.map_err(|message| json_error(message, StatusCode::CONFLICT))?;
+    Ok(private_json(crate::pet_trades::list(&app.data.db, wallet).map_err(failed)?))
 }
 
 async fn cases_inventory_move(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
@@ -850,6 +871,42 @@ async fn avatar(State(app): State<App>, Path((guild, file)): Path<(u64, String)>
     Ok(([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "private, no-store")], bytes).into_response())
 }
 
+async fn word_rating(State(app): State<App>, headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Reply {
+    let (_, session) = app.authorized(&headers, None, false).await?;
+    let lang = query.get("lang").and_then(|key| Lang::from_key(key)).unwrap_or(session.lang);
+    let today = words::today(&app.data, lang);
+    let month = query.get("month").map(String::as_str).unwrap_or(&today[..7]);
+    if month.len() != 7 || format!("{month}-01").parse::<chrono::NaiveDate>().is_err() {
+        return Err(json_error("Выбери месяц.", StatusCode::BAD_REQUEST));
+    }
+    let rows = app.data.db.word_results(lang.table(), session.guild, None, Some(month)).map_err(failed)?;
+    let ranks = crate::wordstats::ranks(&crate::wordstats::results(lang, &rows));
+    let display = |index: usize, rank: &crate::wordstats::Rank| -> Result<Value, Response> {
+        let name = if rank.user == session.user {
+            session.name.clone()
+        } else {
+            crate::wordsummary::profile(&app.data.db, session.guild, rank.user).map_err(failed)?
+                .map(|(name, _)| name)
+                .or_else(|| {
+                    let guild = app.ctx.cache.guild(serenity::GuildId::new(session.guild))?;
+                    guild.members.get(&serenity::UserId::new(rank.user)).map(|member| member.display_name().to_owned())
+                })
+                .unwrap_or_else(|| "Игрок".into())
+        };
+        Ok(json!({
+            "id":rank.user.to_string(), "name":name, "rank":index + 1,
+            "wins":rank.wins, "played":rank.total, "distribution":rank.distribution,
+            "average": (rank.wins > 0).then(|| rank.attempts as f64 / rank.wins as f64),
+        }))
+    };
+    let top = ranks.iter().take(10).enumerate().map(|(i, rank)| display(i, rank)).collect::<Result<Vec<_>, _>>()?;
+    let me = ranks.iter().enumerate().find(|(_, rank)| rank.user == session.user)
+        .map(|(i, rank)| display(i, rank)).transpose()?
+        .unwrap_or_else(|| json!({"id":session.user.to_string(), "name":session.name, "wins":0,
+            "played":0,"distribution":[0,0,0,0,0,0],"rank":null,"average":null}));
+    Ok(private_json(json!({"month":month,"lang":lang.key(),"top":top,"me":me})))
+}
+
 /// Аватар участника того же стола. Подлинная сессия нужна даже для загрузки своего аватара.
 async fn durak_avatar(State(app): State<App>, Path((room, file)): Path<(String, String)>, headers: HeaderMap) -> Reply {
     let missing = || StatusCode::NOT_FOUND.into_response();
@@ -1079,6 +1136,8 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/cases/open", post(cases_open).layer(DefaultBodyLimit::max(1024)))
         .route("/api/cases/inventory", get(cases_inventory))
         .route("/api/cases/leaderboard", get(cases_leaderboard))
+        .route("/api/cases/trades", get(cases_trades).post(cases_trade_action).layer(DefaultBodyLimit::max(1024)))
+        .route("/api/words/rating", get(word_rating))
         .route("/api/cases/leaderboard/avatar/{file}", get(cases_leaderboard_avatar))
         .route("/api/cases/inventory/collect", post(cases_inventory_collect))
         .route("/api/cases/inventory/move", post(cases_inventory_move).layer(DefaultBodyLimit::max(1024)))

@@ -1,11 +1,10 @@
-//! Питомцы и кейсы: мини-приложение, /pets_collect и /pet_trade.
+//! Питомцы и кейсы: мини-приложение и /pets_collect.
 //! Питомец сам приносит монеты в час; корм поднимает уровень (+25% к доходу за уровень).
 
 use crate::db::{self, Database, Pet, Wallet};
-use crate::reply::{challenge, display_name, finish_challenge, insufficient_money, say, whisper};
+use crate::reply::{display_name, insufficient_money, say, whisper};
 use crate::text::money_text;
 use crate::{Context, Error};
-use poise::serenity_prelude as serenity;
 use rand::Rng;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use std::collections::BTreeMap;
@@ -626,23 +625,6 @@ pub(crate) fn feed_owned_pet(
     })
 }
 
-/// Подсказки в поле «питомец»: список своих питомцев.
-async fn pet_autocomplete(ctx: Context<'_>, partial: &str) -> serenity::CreateAutocompleteResponse {
-    let response = serenity::CreateAutocompleteResponse::new();
-    let Some(guild) = ctx.guild_id() else { return response };
-    let pets = ctx.data().db.user_pets(guild.get(), ctx.author().id.get()).unwrap_or_default();
-    let partial = partial.to_lowercase();
-    let choices: Vec<serenity::AutocompleteChoice> = sorted_pets(pets)
-        .into_iter()
-        .enumerate()
-        .map(|(index, (pet, species))| (format!("{}. {}", index + 1, title(species, pet.level)), pet.id))
-        .filter(|(label, _)| label.to_lowercase().contains(&partial))
-        .take(25)
-        .map(|(label, id)| serenity::AutocompleteChoice::new(label, id))
-        .collect();
-    response.set_choices(choices)
-}
-
 /// Забрать монеты, которые заработали питомцы
 #[poise::command(slash_command, guild_only)]
 pub async fn pets_collect(ctx: Context<'_>) -> Result<(), Error> {
@@ -713,62 +695,6 @@ pub(crate) fn sell_inventory_pets(
 }
 
 /// Подсказки в поле «питомец соперника»: питомцы того, кого выбрали в поле member.
-async fn their_pet_autocomplete(ctx: Context<'_>, partial: &str) -> serenity::CreateAutocompleteResponse {
-    let response = serenity::CreateAutocompleteResponse::new();
-    let (Some(guild), poise::Context::Application(app)) = (ctx.guild_id(), ctx) else { return response };
-    let chosen = app.interaction.data.options.iter().find_map(|option| match (&*option.name, &option.value) {
-        ("member", serenity::CommandDataOptionValue::User(id)) => Some(*id),
-        _ => None,
-    });
-    let Some(member) = chosen else { return response };
-    let pets = ctx.data().db.user_pets(guild.get(), member.get()).unwrap_or_default();
-    let partial = partial.to_lowercase();
-    let choices: Vec<serenity::AutocompleteChoice> = sorted_pets(pets)
-        .into_iter()
-        .enumerate()
-        .map(|(index, (pet, species))| (format!("{}. {}", index + 1, title(species, pet.level)), pet.id))
-        .filter(|(label, _)| label.to_lowercase().contains(&partial))
-        .take(25)
-        .map(|(label, id)| serenity::AutocompleteChoice::new(label, id))
-        .collect();
-    response.set_choices(choices)
-}
-
-/// Предложить обмен питомцами: твой питомец на питомца другого участника
-#[poise::command(slash_command, guild_only)]
-pub async fn pet_trade(
-    ctx: Context<'_>,
-    #[description = "С кем меняться"] member: serenity::User,
-    #[description = "Какого своего питомца отдаёшь"]
-    #[autocomplete = "pet_autocomplete"]
-    pet: i64,
-    #[description = "Какого питомца хочешь взамен"]
-    #[autocomplete = "their_pet_autocomplete"]
-    their_pet: i64,
-) -> Result<(), Error> {
-    let (data, guild, user, other) = (ctx.data(), ctx.guild_id().unwrap().get(), ctx.author().id.get(), member.id.get());
-    if member.bot || other == user {
-        return whisper(ctx, "Меняться можно с другим участником (не с ботом и не с собой).").await;
-    }
-    let with_species = |pet: Option<Pet>| pet.and_then(|pet| find_species(&pet.species).map(|species| (pet, species)));
-    let (Some((mine, my_species)), Some((theirs, their_species))) =
-        (with_species(data.db.own_pet(pet, guild, user)?), with_species(data.db.own_pet(their_pet, guild, other)?))
-    else {
-        return whisper(ctx, "Выбери своего питомца и питомца соперника из списков.").await;
-    };
-    let (my_title, their_title) = (title(my_species, mine.level), title(their_species, theirs.level));
-    let offer = format!(
-        "🤝 <@{other}>, <@{user}> предлагает обмен: его {my_title} на твоего {their_title}. \
-         Накопленные монеты уходят вместе с питомцем.");
-    let Some(press) = challenge(ctx, member.id, offer).await? else { return Ok(()) };
-    let text = if data.db.swap_pets(guild, (mine.id, user), (theirs.id, other))? {
-        format!("🤝 Обмен состоялся: <@{user}> получает {their_title}, <@{other}> получает {my_title}.")
-    } else {
-        "Обмен отменён: у кого-то больше нет этого питомца.".to_string()
-    };
-    finish_challenge(ctx, &press, text).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

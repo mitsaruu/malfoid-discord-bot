@@ -32,6 +32,7 @@ mod miniapp;
 mod moderation;
 mod patchnotes;
 mod pets;
+mod pet_trades;
 mod polls;
 mod qol;
 #[cfg(feature="voice")]
@@ -111,7 +112,6 @@ pub struct Data {
     /// Кто сейчас играет в блэкджек: нельзя начать вторую партию, не закончив первую
     pub blackjack_players: std::sync::Mutex<std::collections::HashSet<u64>>,
     /// Башмак блэкджека на каждом сервере: id сервера → оставшиеся карты
-    pub blackjack_shoes: std::sync::Mutex<std::collections::HashMap<u64, Vec<blackjack::Card>>>,
     pub ytdlp: String,
     /// Музыка: что играет на каждом сервере (очередь — в базе)
     #[cfg(feature = "voice")]
@@ -156,7 +156,6 @@ impl Data {
             dir,
             web: reqwest::Client::new(),
             blackjack_players: Default::default(),
-            blackjack_shoes: Default::default(),
             ytdlp,
             #[cfg(feature = "voice")]
             music: Default::default(),
@@ -294,7 +293,8 @@ fn global_command_payload(
 // Bulk registration replaces the selected scope. Remove retired commands from the other scopes
 // too, leaving unrelated commands and the Activity entry point intact.
 fn retired_command(name: &str) -> bool {
-    matches!(name, "warns" | "warns_clear" | "dick_growth" | "dick_size" | "dick_leaderboard")
+    matches!(name, "warns" | "warns_clear" | "dick_growth" | "dick_size" | "dick_leaderboard"
+        | "predskazanie" | "shar" | "blackjack" | "pet_trade" | "wordtop" | "wordstats" | "wordduel")
 }
 
 async fn remove_retired_commands(ctx: &serenity::Context, ready: &serenity::Ready, replaced: Option<&Registration>) {
@@ -355,9 +355,7 @@ fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
         economy::work(),
         economy::daily(),
         economy::give_money(),
-        blackjack::blackjack(),
         pets::pets_collect(),
-        pets::pet_trade(),
         shop::shop(),
         shop::shop_buy(),
         shop::shop_add(),
@@ -366,13 +364,10 @@ fn bot_commands() -> Vec<poise::Command<Shared, Error>> {
         levels::leaderboard(),
         levels::money_leaderboard(),
         wordboard::games(),
-        wordstats::wordstats(),
-        wordstats::wordtop(),
-        wordstats::wordduel(),
         fun::dice(),
         fun::roll(),
-        fun::predskazanie(),
-        fun::shar(),
+        fun::prediction(),
+        fun::magic_ball(),
         reminders::remind(),
         reminders::reminders(),
         polls::poll(),
@@ -667,22 +662,23 @@ mod tests {
             "balance", "slovo", "wort", "words", "rocket", "mines", "poker", "durak", "slots", "roulette", "admin_money",
             "ask", "case", "cases", "pet_battle", "coinflip", "pets", "pet_sell", "pet_feed",
             "weather", "weather_cities", "warns", "warns_clear", "dick_growth", "dick_size", "dick_leaderboard",
+            "predskazanie", "shar", "blackjack", "pet_trade", "wordtop", "wordstats", "wordduel",
         ] {
             assert!(!names.contains(retired), "/{retired} is still in the guild payload");
         }
         assert!(!names.contains("welcome_channel"));
         assert!(names.contains("music_channel") && names.contains("status"));
-        for active in ["help", "remind", "patchnotes", "blackjack", "pets_collect", "pet_trade", "forget", "ai_limits", "summary", "quiz"] {
+        for active in ["help", "remind", "patchnotes", "pets_collect", "prediction", "magic_ball", "forget", "ai_limits", "summary", "quiz"] {
             assert!(names.contains(active), "/{active} is missing from the guild payload");
         }
         #[cfg(feature = "voice")]
         {
-            assert_eq!(names.len(), 60);
+            assert_eq!(names.len(), 55);
             assert!(names.contains("favorites") && names.contains("history"));
         }
         #[cfg(not(feature = "voice"))]
         {
-            assert_eq!(names.len(), 39);
+            assert_eq!(names.len(), 34);
             assert!(!names.contains("favorites") && !names.contains("history"));
         }
     }

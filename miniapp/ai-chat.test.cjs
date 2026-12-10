@@ -52,7 +52,7 @@ function fixture(request, {
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
-const quota = { limit: 3, remaining: 1, reset_at: Math.floor(Date.now() / 1000) + 60 };
+const quota = { limit: 5, remaining: 1, reset_at: Math.floor(Date.now() / 1000) + 60 };
 
 function change(node, value, type = "change") {
   node.value = value;
@@ -182,8 +182,8 @@ test("an open chat refreshes exhausted quota automatically at the server reset t
   let timer;
   const { view, get } = fixture(async path => {
     assert.equal(path, "api/ai");
-    const remaining = currentTime < reset ? 0 : 3;
-    return { chats: [], quota: { limit: 3, remaining, reset_at: (reset + (remaining ? 86400000 : 0)) / 1000 } };
+    const remaining = currentTime < reset ? 0 : 5;
+    return { chats: [], quota: { limit: 5, remaining, reset_at: (reset + (remaining ? 86400000 : 0)) / 1000 } };
   }, {
     clock: {
       Date: { now: () => currentTime },
@@ -205,7 +205,7 @@ test("an open chat refreshes exhausted quota automatically at the server reset t
   assert.equal(get("ai-model-hydrogen").disabled, false);
   assert.equal(get("ai-send").disabled, false);
   assert.equal(prompt.value, "Draft");
-  assert.match(get("ai-quota").textContent, /Hydrogen.*3 из 3/);
+  assert.match(get("ai-quota").textContent, /Hydrogen.*5 из 5/);
 });
 
 test("changing either choice starts a new request and minimal is exclusive to Flash-Lite", async t => {

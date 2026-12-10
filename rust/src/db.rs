@@ -139,6 +139,12 @@ impl Database {
                  amount   INTEGER NOT NULL,
                  PRIMARY KEY (guild_id, user_id, day)
              );
+             CREATE TABLE IF NOT EXISTS daily_fact_cursor (
+                 guild_id INTEGER NOT NULL,
+                 user_id INTEGER NOT NULL,
+                 position INTEGER NOT NULL,
+                 PRIMARY KEY(guild_id,user_id)
+             );
              CREATE TABLE IF NOT EXISTS daily_bonus (
                  guild_id INTEGER,
                  user_id  INTEGER,
@@ -345,6 +351,7 @@ impl Database {
         let database = Self { connection: Mutex::new(connection) };
         database.prepare_pet_activity()?;
         database.prepare_case_history()?;
+        crate::pet_trades::prepare(&database)?;
         crate::wordsummary::prepare(&database)?;
         crate::wordstats::prepare_duels(&database)?;
         crate::shop::prepare(&database)?;
@@ -559,21 +566,23 @@ impl Database {
 
     /// Обмен питомцами: каждый питомец переходит к другому хозяину. Если, пока ждали согласия, кого-то из
     /// питомцев продали или отдали — ничего не меняется и возвращается false.
+    #[cfg(test)]
     pub fn swap_pets(&self, guild: u64, first: (i64, u64), second: (i64, u64)) -> rusqlite::Result<bool> {
-        let mut connection = self.lock();
-        let transaction = connection.transaction()?;
+        self.transaction(|tx| Self::swap_pets_on(tx, guild, first, second))
+    }
+
+    pub(crate) fn swap_pets_on(transaction: &Transaction<'_>, guild: u64, first: (i64, u64), second: (i64, u64)) -> rusqlite::Result<bool> {
         let (Some(first_pet), Some(second_pet)) = (
-            Self::own_pet_on(&transaction, first.0, guild, first.1)?,
-            Self::own_pet_on(&transaction, second.0, guild, second.1)?,
+            Self::own_pet_on(transaction, first.0, guild, first.1)?,
+            Self::own_pet_on(transaction, second.0, guild, second.1)?,
         ) else {
             return Ok(false);
         };
         let time = now();
-        Self::set_pet_activity_on(&transaction, &first_pet, second_pet.inactive_since.is_none(), time)?;
-        Self::set_pet_activity_on(&transaction, &second_pet, first_pet.inactive_since.is_none(), time)?;
+        Self::set_pet_activity_on(transaction, &first_pet, second_pet.inactive_since.is_none(), time)?;
+        Self::set_pet_activity_on(transaction, &second_pet, first_pet.inactive_since.is_none(), time)?;
         transaction.execute("UPDATE pets SET user_id = ?1 WHERE id = ?2", params![second.1 as i64, first.0])?;
         transaction.execute("UPDATE pets SET user_id = ?1 WHERE id = ?2", params![first.1 as i64, second.0])?;
-        transaction.commit()?;
         Ok(true)
     }
 

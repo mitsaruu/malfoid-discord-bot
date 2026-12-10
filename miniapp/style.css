@@ -90,14 +90,19 @@ body:not([data-game]) .activity-shell { display: none; }
   letter-spacing: -.035em;
 }
 .brand-mark {
-  display: grid;
-  place-items: center;
   inline-size: 32px;
   block-size: 32px;
+  flex: none;
+  position: relative;
+  overflow: hidden;
   border-radius: 8px;
-  background: var(--mint);
-  color: var(--accent-ink);
-  font-size: 17px;
+}
+.brand-mark img {
+  position: absolute;
+  inset: -8% auto auto -21%;
+  width: 142%;
+  height: auto;
+  max-width: none;
 }
 .activity-navigation {
   --sidebar-row-gap: 6px;

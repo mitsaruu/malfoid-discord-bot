@@ -2,11 +2,11 @@
 /* Libertify occupies the Activity content panel and keeps its own scroll area. */
 body[data-game="libertify"] .activity-content { padding: 0; }
 .libertify {
-  --lib-ink: #f3f7ff;
-  --lib-muted: #afbecf;
-  --lib-mint: #94efd0;
-  --lib-line: #9ebbd238;
-  --lib-surface: #182c3bd9;
+  --lib-ink: var(--text);
+  --lib-muted: var(--muted);
+  --lib-mint: var(--mint);
+  --lib-line: var(--line);
+  --lib-surface: var(--surface);
   --lib-dock: 108px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -15,7 +15,7 @@ body[data-game="libertify"] .activity-content { padding: 0; }
   height: 100dvh;
   min-width: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 82% 0%, #172d46, transparent 55%), #0c1722;
+  background: var(--bg);
   color: var(--lib-ink);
 }
 .libertify [hidden] { display: none; }
@@ -33,7 +33,7 @@ body[data-game="libertify"] .activity-content { padding: 0; }
   padding: 16px clamp(15px, 2.6vw, 40px);
   min-width: 0;
   border-bottom: 1px solid #a7bee012;
-  background: #0d1826db;
+  background: var(--inset);
   z-index: 2;
 }
 .lib-header h1 { display: flex; gap: 9px; align-items: center; font-size: clamp(23px, 2.4vw, 32px); letter-spacing: -.035em; }
@@ -195,7 +195,7 @@ body[data-game="libertify"] .activity-content { padding: 0; }
 .lib-song > span:last-child { min-width: 0; }
 .lib-player, .lib-queue {
   border: 1px solid var(--lib-line);
-  background: linear-gradient(150deg,#213b50eb,#111d2bed);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-radius: 16px;
@@ -224,7 +224,7 @@ body[data-game="libertify"] .activity-content { padding: 0; }
 .lib-player-notice:empty { display: none; }
 .lib-now {
   position: absolute; z-index: 5; inset: 0; overflow: auto; overscroll-behavior: contain;
-  background: radial-gradient(ellipse at 64% 26%, var(--lib-now-color, #293d71), transparent 55%), linear-gradient(148deg,#122a42,#111b32 64%,#132737);
+  background: radial-gradient(ellipse at 64% 26%, color-mix(in srgb, var(--lib-now-color, var(--surface)) 24%, transparent), transparent 55%), var(--bg);
   padding: 16px clamp(16px, 4vw, 44px) calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .lib-now header, .lib-queue header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -286,4 +286,51 @@ body[data-game="libertify"] .activity-content { padding: 0; }
   .lib-now-cover { width: min(100%, 50dvh); justify-self: center; }
   .lib-now-meta { margin-bottom: 10px; }
   .lib-queue { inset: auto 12px calc(var(--lib-dock) + env(safe-area-inset-bottom, 0px)); width: auto; }
+}
+
+.lib-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.lib-library-pane, .lib-playing-pane { display: none; }
+.lib-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lib-quick-list { display: grid; gap: 6px; }
+.lib-shortcut {
+  display: flex; align-items: center; gap: 8px; text-align: left; min-width: 0;
+  padding: 6px; border: 1px solid var(--lib-line); border-radius: 9px; background: var(--inset);
+}
+.lib-shortcut:hover { background: var(--surface-hover); }
+.lib-shortcut strong { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.lib-shortcut :is(.lib-cover,.lib-shortcut-icon) { width: 40px; border-radius: 6px; }
+.lib-shortcut-icon { display: grid; place-items: center; aspect-ratio: 1; background: var(--surface-hover); color: var(--mint); flex: none; }
+.lib-playing-card { display: grid; width: 100%; }
+.lib-playing-card .lib-cover { width: 100%; }
+.lib-playing-card :is(.lib-name,.lib-byline) { white-space: normal; overflow-wrap: anywhere; }
+.lib-playing-pane [data-lib-playing-pane] { padding-block: 12px; border-bottom: 1px solid var(--line); }
+.lib-playing-pane h3, .lib-now-next h3 { margin-block: 14px 8px; }
+.lib-now-next { max-inline-size: 950px; margin: 20px auto 0; }
+.lib-content [data-lib-page=home] > :first-child { margin-top: 0; }
+.libertify :is(.lib-profile,.lib-spotify-preview,.lib-cover,.lib-spotify-cover,.lib-player-notice,.lib-tabs) {
+  background-color: var(--lib-surface);
+}
+.libertify :is(.lib-search,.lib-spotify-retry,.lib-queue-button) { background: var(--inset); }
+.lib-song:is(:hover,[aria-current=true]) { background: var(--surface-hover); }
+@media (min-width: 1050px) {
+  .lib-workspace {
+    grid-template-columns: minmax(150px, .75fr) minmax(320px, 2.4fr) minmax(185px, .95fr);
+    gap: 12px; padding: 14px 15px calc(var(--lib-dock) + 10px);
+  }
+  .lib-pane {
+    display: block; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain;
+    background: var(--lib-surface); border: 1px solid var(--lib-line); border-radius: var(--panel-radius);
+    padding: clamp(10px, 1.2vw, 18px); scrollbar-width: thin;
+  }
+  .lib-pane > h2 { font-size: clamp(17px, 1.45vw, 23px); margin-block-end: 12px; }
+  .lib-shelf { grid-auto-columns: clamp(82px, 8.3vw, 170px); gap: 9px; }
+  .lib-playing-pane .lib-playing-card .lib-cover { max-inline-size: 320px; }
+}
+@media (max-width: 335px) {
+  .lib-quick-grid { grid-template-columns: minmax(0, 1fr); }
 }
