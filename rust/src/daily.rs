@@ -60,9 +60,9 @@ impl Zone {
 
 #[derive(poise::ChoiceParameter, Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
-    #[name = "☀️ Утреннее"]
+    #[name = "Утреннее"]
     Morning,
-    #[name = "🌙 Вечернее"]
+    #[name = "Вечернее"]
     Evening,
 }
 
@@ -297,18 +297,108 @@ fn change_schedule(db: &Database, guild: u64, settings: Option<&DailySettings>) 
     Ok(changed == 1)
 }
 
+// Каждая строка хранит наблюдение, его источник и отдельную реплику Малфоид.
+// Нечётные размеры списков дают разные обращения и при чередовании через один слот.
+const MORNING: &[&str] = &[
+    "Доброе утро. У меня до первой встречи пара минут, а у вас ровно одна попытка меня удивить.",
+    "Проснулись? Тогда начнём с вопроса поинтереснее, чем «кто опять выключил будильник».",
+    "Утро. Пока вы собирались с мыслями, я уже нашла, чем их занять.",
+    "Отложите на минуту список дел. Да, я сама это сказала.",
+    "Я собиралась спокойно допить кофе, но кое-что всё-таки заслуживает вашего внимания.",
+    "Доброе утро, сони. Сегодня от вас потребуется только любопытство.",
+    "Сначала завтрак. Пока вы едите, я вам кое-что расскажу.",
+    "Кто уже успел заявить, что видел в этой жизни всё? Есть у меня одно возражение.",
+    "У меня для вас маленькая разминка. Кофе можете взять с собой.",
+    "С добрым утром. Дайте мне полминуты, прежде чем окончательно проснётесь.",
+    "Я тут отвлеклась от дел. По исключительно уважительной причине, между прочим.",
+    "Вставайте. У мира за пределами одеяла нашёлся один весомый аргумент.",
+    "Я обещала себе до обеда ни во что не вмешиваться. Продержалась до завтрака.",
+    "Доброе утро. Попробуем сегодня обойтись без разговора о том, как мало мы спали.",
+    "Смотрите, что я нашла, пока чай остывал.",
+    "За окном уже утро. А теперь кое-что менее предсказуемое.",
+    "Кому там нечего почитать за завтраком? Пользуйтесь, пока я добрая.",
+    "Так, глаза открыли. Теперь давайте проверим, работает ли воображение.",
+    "На сегодня у меня плотное расписание. Эту историю я всё же в него втиснула.",
+    "Доброе утро. Подвиньтесь, я на минуту к вам с чаем.",
+    "Удивительное дело, я встала раньше будильника. И вот на что потратила выигранное время.",
+    "Сонные головы, внимание. Пересказывать потом не буду.",
+    "Я почти уверена, что об этом вы за завтраком ещё не спорили.",
+    "Есть повод проснуться хотя бы из любопытства.",
+    "Доброе утро. Держите мою находку, пока я не ушла разбирать почту.",
+    "Если вы всё ещё в постели, читайте лёжа. На этот раз разрешаю.",
+    "Пока все заняты поисками чистой кружки, я успею рассказать одну вещь.",
+    "Я нашла вам тему для первого умного разговора за день. Не растратьте её зря.",
+    "Утреннюю тишину я ценю высоко. Ради этого готова сделать исключение.",
+    "Ну что, кто тут ждал знака, что пора вставать? Считайте, дождались.",
+    "С утра я особенно придирчива к тому, на что трачу время. Это стоило прочесть.",
+];
+
+const EVENING: &[&str] = &[
+    "А теперь закройте глаза. Остальные вопросы вполне переживут одну ночь.",
+    "Я, пожалуй, ещё немного об этом подумаю. А вы спите.",
+    "Оставлю вас с этой мыслью. Спокойной ночи.",
+    "Тише, уже поздно. Договорим за завтраком.",
+    "Если вы ждали, пока я закончу работу, можете ложиться. Осталось совсем немного.",
+    "Можно и не искать ответ прямо сейчас. Иногда мне самой полезно об этом напоминать.",
+    "Всё, я убираю записи. И вам пора отдохнуть.",
+    "Хорошо, что вы ещё не спали. Мне хотелось кому-нибудь об этом рассказать.",
+    "Ложитесь поудобнее. Сегодня я больше не стану вас отвлекать.",
+    "На этом я закрываю последнюю вкладку. Попробуйте как-нибудь, удивительно приятное чувство.",
+    "Спокойной ночи. И да, я заметила, как вы устали.",
+    "Мне хватит этой истории до самого утра.",
+    "Убавьте яркость экрана. Я тоже скоро уйду.",
+    "Остальное расскажу в другой раз. Не хочу красть у вас ещё и сон.",
+    "Больше всего я люблю такие минуты перед сном, когда уже никуда не нужно спешить.",
+    "Вы ещё здесь? Ладно, посижу с вами минутку.",
+    "За окном уже ночь. Пожалуй, самое время свернуть мои бумаги.",
+    "Теперь можно выдохнуть. Я сегодня больше ничего от вас не требую.",
+    "Пусть это будет последним, что вы сегодня прочтёте. Спокойной ночи.",
+    "Странно, как тихо становится в комнате, когда отрываешься от чтения.",
+    "Я бы продолжила, но вы ведь потом снова будете зевать за завтраком.",
+    "Завтра напомните мне, на чём мы остановились. А сейчас пора спать.",
+    "Не буду спрашивать, почему вы всё ещё онлайн. Сама такая.",
+    "Надеюсь, вы укрылись. Да, я иногда об этом думаю.",
+    "На моих часах уже давно пора отложить телефон. На ваших, подозреваю, тоже.",
+    "Спите. Эти несколько тихих часов я за вас никому не отдам.",
+    "Мне понравилось заканчивать день в вашей компании. Только не зазнавайтесь.",
+    "Что ж, я всё-таки рада, что заглянула сюда перед сном.",
+    "На сегодня с меня хватит загадок. Гашу свет.",
+    "Пойду поставлю чашку в раковину и тоже лягу. Честное слово.",
+    "Иногда на ночь достаточно и одной хорошей истории.",
+    "Закрываю блокнот. Не сидите тут до рассвета, мне потом с вами разговаривать.",
+    "Спокойной ночи. Побудем хоть немного в тишине.",
+    "Я оставлю эту страницу открытой до утра. Вдруг захочется перечитать.",
+    "Ладно, ещё пять минут тишины вместе. Потом спать.",
+    "Я закончила. Теперь ваша очередь отложить дела.",
+    "Если сон пока не идёт, просто полежите в темноте. Я вас торопить не стану.",
+];
+
 fn make_text(kind: Kind, position: i64) -> String {
-    let (topic, note, source) = DAILY_FACTS.lines().nth(position as usize)
-        .and_then(|row| {
-            let (topic, rest) = row.split_once('\t')?;
-            let (note, source) = rest.split_once('\t')?;
-            Some((topic, note, source))
-        }).expect("daily facts corpus covers the full cycle");
-    let fact = format!("📚 **{topic}**\n{note}\n[Источник](<{source}>)");
-    match kind {
-        Kind::Morning => format!("Доброе утро! Удачи всем сегодня — пусть всё получится 💪\n\n{fact}"),
-        Kind::Evening => format!("{fact}\n\nПусть завтрашний день будет удачным. Спокойной ночи! 🌙"),
-    }
+    let index = position.rem_euclid(FACT_COUNT) as usize;
+    let mut fields = DAILY_FACTS.lines().nth(index).expect("daily fact").split('\t');
+    let _topic = fields.next();
+    let note = fields.next().expect("observation");
+    let source = fields.next().expect("source");
+    let comment = fields.next().expect("Malfoid's comment");
+    let body = match kind {
+        Kind::Morning => {
+            let start = MORNING[index % MORNING.len()];
+            match index % 3 {
+                0 => format!("{start}\n\n{note}\n\n{comment}"),
+                1 => format!("{start}\n\n{note} {comment}"),
+                _ => format!("{start} {note}\n\n{comment}"),
+            }
+        }
+        Kind::Evening => {
+            let end = EVENING[index % EVENING.len()];
+            match index % 3 {
+                0 => format!("{note}\n\n{comment} {end}"),
+                1 => format!("{note} {comment}\n\n{end}"),
+                _ => format!("{note}\n\n{comment}\n\n{end}"),
+            }
+        }
+    };
+    format!("{body}\n\n[Источник](<{source}>)")
 }
 
 fn preview_text(connection: &Connection, guild: u64, kind: Kind) -> rusqlite::Result<String> {
@@ -316,13 +406,12 @@ fn preview_text(connection: &Connection, guild: u64, kind: Kind) -> rusqlite::Re
 }
 
 fn message(kind: Kind, text: String) -> serenity::CreateMessage {
-    let description: String = text.chars().take(2000).collect();
-    let (title, color) = match kind {
-        Kind::Morning => ("☀️ Доброе утро!", 0xF59E0B),
-        Kind::Evening => ("🌙 Спокойной ночи!", 0x6366F1),
+    let color = match kind {
+        Kind::Morning => 0xF59E0B,
+        Kind::Evening => 0x6366F1,
     };
     serenity::CreateMessage::new()
-        .embed(serenity::CreateEmbed::new().title(title).description(description).color(color))
+        .embed(serenity::CreateEmbed::new().description(text).color(color))
         .allowed_mentions(serenity::CreateAllowedMentions::new())
 }
 
@@ -480,7 +569,7 @@ pub async fn daily_test(ctx: Context<'_>, #[description = "Какое сообщ
     let channel = channel.filter(|channel| *channel > 0).map_or(ctx.channel_id(), serenity::ChannelId::new);
     ctx.defer_ephemeral().await?;
     let text = match channel.send_message(ctx.http(), message(kind, preview)).await {
-        Ok(_) => "✅ Отправила.",
+        Ok(_) => "Отправила.",
         Err(error) => {
             report_error(ctx.http(), data, Some(guild), "Отправка ежедневного сообщения", &error.to_string()).await;
             "Не получилось отправить — подробности в канале логов."
@@ -568,17 +657,27 @@ mod tests {
         let rows: Vec<_> = DAILY_FACTS.lines().collect();
         assert_eq!(rows.len(), 365);
         let mut notes = std::collections::HashSet::new();
+        let mut comments = std::collections::HashSet::new();
+        let mut messages = std::collections::HashSet::new();
         for (index, row) in rows.into_iter().enumerate() {
             let fields: Vec<_> = row.split('\t').collect();
-            let [topic, note, source] = fields.as_slice() else {
+            let [topic, note, source, comment] = fields.as_slice() else {
                 panic!("Invalid fact row {}", index + 1);
             };
             assert!(!topic.trim().is_empty() && !note.trim().is_empty());
+            assert!(!comment.is_empty() && comments.insert(*comment), "Bad remark in row {}", index + 1);
             assert!(source.starts_with("https://") && source.len() > "https://".len());
             assert!(notes.insert(*note), "Duplicate note in row {}", index + 1);
             for kind in [Kind::Morning, Kind::Evening] {
                 let text = make_text(kind, index as i64);
-                assert!(text.contains(&format!("**{topic}**\n{note}\n[Источник](<{source}>)")));
+                assert!(text.contains(note) && text.contains(comment));
+                assert!(text.ends_with(&format!("[Источник](<{source}>)")));
+                assert!(!text.contains(['☀', '🌙', '📚', '💪', '🧠', '☺', '⭐', '✨']));
+                assert!(messages.insert(text.clone()));
+                match kind {
+                    Kind::Morning => assert!(text.starts_with(MORNING[index % MORNING.len()])),
+                    Kind::Evening => assert!(text.contains(EVENING[index % EVENING.len()])),
+                }
                 assert!(text.encode_utf16().count() <= 2000);
             }
         }
