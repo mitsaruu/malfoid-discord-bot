@@ -1,0 +1,238 @@
+use super::*;
+fn tick(price: i64) -> Tick {
+    Tick {
+        price,
+        ms: (db::now() * 1000.) as i64,
+        seq: 1,
+    }
+}
+fn w() -> Wallet<'static> {
+    Wallet {
+        guild: 1,
+        user: 1,
+        name: "guest",
+        start: 10000,
+    }
+}
+fn setup() -> (Database, Market) {
+    let db = Database::in_memory().unwrap();
+    let m = Market::default();
+    *m.tick.lock().unwrap() = (tick(5000000), true);
+    (db, m)
+}
+fn order(n: i64) -> Value {
+    json!({"amount":1000,"leverage":5,"sl":4800000,"tp":5200000,"quote":5000000,"request":format!("exchange-example-{n}")})
+}
+#[test]
+fn spot_and_repeat() {
+    let (db, m) = setup();
+    let go = |action: &str, v: Value| handle(&db, &m, w(), action, &v).unwrap().unwrap();
+    go("buy", order(1));
+    assert_eq!(go("buy", order(1))["repeat"], true);
+    let s = go("state", Value::Null);
+    assert_eq!(s["balance"], 9000);
+    assert_eq!(s["sats"], 1998000);
+    let mut b = order(2);
+    b["sats"] = json!(999000);
+    go("sell", b);
+    let s = go("state", Value::Null);
+    assert_eq!(s["balance"], 9498);
+    assert_eq!(s["cost"], 500);
+    assert_eq!(
+        handle(&db, &m, Wallet { guild: 2, ..w() }, "state", &Value::Null)
+            .unwrap()
+            .unwrap()["sats"],
+        0
+    );
+    assert_eq!(go("top", Value::Null)[0][1], -2);
+}
+#[test]
+fn first_crossing_and_replay() {
+    let (db, m) = setup();
+    handle(&db, &m, w(), "open", &order(1)).unwrap().unwrap();
+    assert!(handle(&db, &m, w(), "open", &order(2)).unwrap().is_err());
+    for _ in 0..2 {
+        db.transaction(|tx| process(tx, &[tick(5250000), tick(4000000)], true))
+            .unwrap();
+    }
+    let s = handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap();
+    assert!(s["position"].is_null());
+    assert_eq!(s["notice"][1], "take");
+    assert_eq!(s["balance"], 10237);
+    assert_eq!(
+        handle(&db, &m, w(), "history", &Value::Null)
+            .unwrap()
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+#[test]
+fn isolated_short_and_stale_price() {
+    let (db, m) = setup();
+    let mut b = order(1);
+    b["leverage"] = json!(-20);
+    b["sl"] = json!(0);
+    b["tp"] = json!(0);
+    m.tick.lock().unwrap().1 = false;
+    assert!(handle(&db, &m, w(), "open", &b).unwrap().is_err());
+    m.tick.lock().unwrap().1 = true;
+    handle(&db, &m, w(), "open", &b).unwrap().unwrap();
+    db.transaction(|tx| process(tx, &[tick(9000000)], true))
+        .unwrap();
+    let s = handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap();
+    assert_eq!(s["balance"], 9000);
+    assert_eq!(s["notice"][1], "liquidation");
+}
+#[test]
+fn liquidation_boundary_and_direction() {
+    for lev in [-20, -10, -5, -3, -2, -1, 1, 2, 3, 5, 10, 20] {
+        let pos = Position {
+            id: 1,
+            lev,
+            stake: 1000,
+            entry: 5000000,
+            sl: 0,
+            tp: 0,
+        };
+        assert_eq!(pos.settle(pos.liquid()).0, 0);
+        assert!(pos.settle(pos.liquid() + lev.signum()).0 > 0);
+        assert!(pos.settle(5000000 + lev.signum() * 100000).0 > pos.settle(5000000).0);
+    }
+}
+
+#[test]
+fn concurrent_close_and_restart() {
+    let path = std::env::temp_dir().join(format!("exchange-{}.sqlite", rand::random::<u128>()));
+    let m = Market::default();
+    *m.tick.lock().unwrap() = (tick(5000000), true);
+    {
+        let db = Database::open(&path).unwrap();
+        handle(&db, &m, w(), "open", &order(1)).unwrap().unwrap();
+    }
+    {
+        let db = Database::open(&path).unwrap();
+        let state = handle(&db, &m, w(), "state", &Value::Null)
+            .unwrap()
+            .unwrap();
+        assert_eq!(state["balance"], 9000);
+        let id = state["position"]["id"].as_i64().unwrap();
+        let close = |n| {
+            let mut b = order(n);
+            b["id"] = json!(id);
+            handle(&db, &m, w(), "close", &b).unwrap().is_ok()
+        };
+        std::thread::scope(|scope| {
+            let c1 = scope.spawn(|| close(2));
+            let c2 = scope.spawn(|| close(3));
+            assert_ne!(c1.join().unwrap(), c2.join().unwrap());
+        });
+        let state = handle(&db, &m, w(), "state", &Value::Null)
+            .unwrap()
+            .unwrap();
+        assert_eq!(state["balance"], 9990);
+        assert!(state["position"].is_null());
+    }
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn reject_tampering_and_apply_edited_stop() {
+    let (db, m) = setup();
+    for (field, val) in [
+        ("amount", 99),
+        ("amount", 10001),
+        ("quote", 4900000),
+        ("sl", 5100000),
+        ("tp", 4900000),
+        ("leverage", 100),
+    ] {
+        let mut b = order(1);
+        b[field] = json!(val);
+        assert!(handle(&db, &m, w(), "open", &b).unwrap().is_err());
+    }
+    handle(&db, &m, w(), "open", &order(1)).unwrap().unwrap();
+    let id = handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap()["position"]["id"]
+        .clone();
+    let mut b = order(2);
+    b["id"] = id;
+    b["sl"] = json!(4900000);
+    assert!(handle(&db, &m, Wallet { user: 2, ..w() }, "edit", &b)
+        .unwrap()
+        .is_err());
+    handle(&db, &m, w(), "edit", &b).unwrap().unwrap();
+    db.transaction(|tx| process(tx, &[tick(4899990)], true))
+        .unwrap();
+    let s = handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap();
+    assert_eq!(s["notice"][1], "stop");
+    assert_eq!(s["balance"], 9890);
+    handle(&db, &m, w(), "ack", &json!({"id":s["notice"][0]}))
+        .unwrap()
+        .unwrap();
+    assert!(handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap()["notice"]
+        .is_null());
+}
+
+#[test]
+#[ignore = "live exchange, isolated wallet"]
+fn live_market_and_restart() {
+    let path =
+        std::env::temp_dir().join(format!("exchange-live-{}.sqlite", rand::random::<u128>()));
+    for pass in 0..2 {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let data = std::sync::Arc::new(crate::Data::new(
+                    Database::open(&path).unwrap(),
+                    &Default::default(),
+                    std::env::temp_dir(),
+                    true,
+                ));
+                start(data.clone());
+                let act = |op: &str, v: Value| {
+                    handle(&data.db, &data.market, w(), op, &v)
+                        .unwrap()
+                        .unwrap()
+                };
+                let mut ready = false;
+                for _ in 0..90 {
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                    if data.market.quote().1 && data.market.chart(5).is_ok() {
+                        ready = true;
+                        break;
+                    }
+                }
+                assert!(ready);
+                let s = act("state", Value::Null);
+                let mut b = order(1 + pass);
+                b["quote"] = s["price"].clone();
+                b["sl"] = json!(0);
+                b["tp"] = json!(0);
+                b["leverage"] = json!(1);
+                if pass == 0 {
+                    act("open", b);
+                    assert_eq!(act("state", Value::Null)["balance"], 9000);
+                } else {
+                    assert_eq!(s["balance"], 9000);
+                    b["id"] = s["position"]["id"].clone();
+                    act("close", b);
+                    assert!(act("state", Value::Null)["position"].is_null());
+                }
+            });
+    }
+    std::fs::remove_file(path).unwrap();
+}

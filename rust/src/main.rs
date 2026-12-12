@@ -18,6 +18,7 @@ mod cards;
 mod chat;
 mod config;
 mod daily;
+mod exchange;
 mod db;
 mod draw;
 mod durak;
@@ -109,6 +110,7 @@ pub struct Data {
     pub dir: PathBuf,
     /// Для скачивания аватарок
     pub web: reqwest::Client,
+    pub(crate) market: exchange::Market,
     /// Кто сейчас играет в блэкджек: нельзя начать вторую партию, не закончив первую
     pub blackjack_players: std::sync::Mutex<std::collections::HashSet<u64>>,
     /// Башмак блэкджека на каждом сервере: id сервера → оставшиеся карты
@@ -155,6 +157,7 @@ impl Data {
             miniapp_ready: std::sync::atomic::AtomicBool::new(miniapp_ready),
             dir,
             web: reqwest::Client::new(),
+            market: Default::default(),
             blackjack_players: Default::default(),
             ytdlp,
             #[cfg(feature = "voice")]

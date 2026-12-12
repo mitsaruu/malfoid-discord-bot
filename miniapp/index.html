@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="static/cases-trades.css?v=1">
   <link rel="stylesheet" href="static/word-rating.css?v=1">
   <link rel="stylesheet" href="static/rocket.css?v=10">
+  <link rel="stylesheet" href="static/exchange.css?v=1">
   <link rel="stylesheet" href="static/casino.css?v=4">
   <link rel="stylesheet" href="static/roulette.css?v=5">
   <link rel="stylesheet" href="static/coinflip.css?v=2">
@@ -63,6 +64,10 @@
           <button id="activity-weather-link" type="button" data-game="weather" aria-controls="weather" aria-pressed="false" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a4 4 0 1 1 .5-8 6 6 0 0 1 11 1A3.5 3.5 0 0 1 18 17zM12 2v2m7 1-1 1M4 4l2 2"/></svg>
             Погода
+          </button>
+          <button id="activity-exchange-link" type="button" data-game="exchange" aria-controls="exchange" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M6 14l5-6 4 4 6-8m-5 0h5v5"/></svg>
+            Биржа
           </button>
         </nav>
         <nav class="game-switch" id="game-switch" aria-label="Выбор игры" lang="ru">
@@ -828,6 +833,7 @@
     </div>
   </main>
 
+  <main id="exchange" aria-label="Malfoid Exchange" lang="ru" hidden></main>
   <main class="casino" id="mines" aria-label="Минное поле" lang="ru" hidden></main>
   <main class="casino" id="poker" aria-label="Покер" lang="ru" hidden></main>
   <main class="casino" id="slots" aria-label="Слоты" lang="ru" hidden></main>
@@ -874,6 +880,7 @@
   <script src="static/libertify.js?v=5"></script>
   <script src="static/weather.js?v=1"></script>
   <script src="static/word-rating.js?v=1"></script>
-  <script src="static/app.js?v=22"></script>
+  <script src="static/exchange.js?v=1"></script>
+  <script src="static/app.js?v=23"></script>
 </body>
 </html>

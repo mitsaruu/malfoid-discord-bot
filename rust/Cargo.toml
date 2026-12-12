@@ -8,6 +8,8 @@ description = "Discord-бот на Rust"
 [dependencies]
 # Discord: poise — слэш-команды поверх serenity
 poise = "0.7"
+futures-util = {version = "0.3", features = ["sink"]}
+tokio-tungstenite = {version = "0.26", features = ["rustls-tls-webpki-roots"]}
 tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "macros", "process", "sync", "time"] }
 # bundled — SQLite собирается вместе с ботом.
 rusqlite = { version = "0.41", features = ["bundled", "backup"] }

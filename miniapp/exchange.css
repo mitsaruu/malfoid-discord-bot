@@ -1,0 +1,121 @@
+#exchange {
+  --gain: #79dfa9;
+  --loss: #ff8e97;
+  max-width: 1500px;
+  margin: 0 auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+#exchange :is(h1,h2) { margin: 0; letter-spacing: -.04em; line-height: 1.15; }
+#exchange h1 { font-size: clamp(23px,3vw,34px); }
+#exchange h1 span, #ex-result { color: var(--mint); }
+#exchange h2 { font-size: 19px; }
+#exchange small, #exchange details { color: var(--muted); font-size: 12px; line-height: 1.5; }
+#exchange button, #exchange input {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  border-radius: 9px;
+  min-width: 0;
+  min-height: 38px;
+  font: inherit;
+  color: inherit;
+}
+#exchange button { font-weight: 610; font-size: 13px; transition: background .15s; }
+#exchange button:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--line-strong); }
+#exchange button:disabled { opacity: .48; cursor: default; }
+#exchange :focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
+#exchange button[aria-pressed=true] { color: var(--mint); background: #283c32; border-color: #466350; }
+#exchange :is(.ex-head,.ex-quote,.ex-asset,.ex-line,.ex-tools,#ex-notice,.ex-field) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ex-head { margin: 0 0 22px; }
+.ex-head small, .ex-current small, .ex-asset small { display: block; margin-top: 4px; }
+.ex-wallet, .ex-current, .ex-asset > span { text-align: right; }
+.ex-wallet strong { font-size: 21px; }
+#ex-notice { padding: 8px 12px; border-radius: 12px; background: #223b2e; margin-bottom: 12px; }
+.ex-grid { display: grid; grid-template-columns: minmax(0,1fr) clamp(308px,30%,390px); gap: 16px; align-items: start; }
+.ex-grid section {
+  min-width: 0;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.ex-grid .ex-chart { background: linear-gradient(145deg,#1c231f,var(--surface) 44%); }
+.ex-quote i {
+  display: grid; place-items: center;
+  background: #f59b31; width: 42px; height: 42px; border-radius: 50%;
+  font: 800 29px/1 system-ui; color: white; transform: rotate(12deg);
+}
+.ex-current { margin-left: auto; }
+#ex-price { font-size: clamp(20px,2.4vw,30px); letter-spacing: -.04em; }
+#exchange .ex-gain { color: var(--gain); }
+#exchange .ex-loss { color: var(--loss); }
+.ex-tools { padding-top: 13px; border-top: 1px solid var(--line); margin: 16px 0 8px; flex-wrap: wrap; }
+.ex-tools > div { display: flex; gap: 4px; }
+#exchange .ex-tools button { font-size: 13px; min-height: 32px; padding: 5px 9px; }
+#exchange .ex-tools button[aria-pressed=false] { background: none; border-color: transparent; color: var(--muted); }
+#ex-ohlc { display: block; min-height: 20px; white-space: pre-wrap; }
+#ex-plot { display: block; width: 100%; height: clamp(300px,38vh,520px); margin-top: 8px; touch-action: none; cursor: crosshair; }
+.ex-ticket { grid-column: 2; grid-row: 1 / span 2; }
+.ex-ticket, #ex-form, .ex-actions { display: grid; gap: 14px; }
+.ex-group, #ex-levels, .ex-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px; }
+#exchange #ex-side button { min-height: 43px; }
+#exchange #ex-side button:first-child[aria-pressed=true] { color: var(--gain); }
+#exchange #ex-side button:last-child[aria-pressed=true] { color: var(--loss); background: #41282b; border-color: #77464c; }
+#exchange .ex-field { border: 1px solid var(--line-strong); padding-right: 12px; border-radius: 10px; color: var(--muted); background: var(--inset); margin-top: -6px; }
+#exchange input { width: 100%; color: var(--text); user-select: text; font-size: 16px; }
+#exchange #ex-amount { font-size: 21px; min-height: 48px; border: 0; }
+#exchange :is(#ex-leverage,#ex-pct) button { padding: 5px 0; color: var(--muted); }
+#exchange #ex-leverage button[aria-pressed=true] { color: var(--mint); }
+#ex-leverage, #ex-levels input { margin-top: 7px; }
+#ex-levels label { min-width: 0; font-size: 13px; }
+#ex-estimate { font-size: 13px; color: var(--muted); }
+#exchange #ex-submit { background: var(--gain); color: var(--accent-ink); min-height: 48px; font-size: 16px; }
+#exchange #ex-submit.ex-red { background: var(--loss); color: #381a1d; }
+#exchange #ex-submit:hover:not(:disabled) { filter: brightness(1.09); }
+#ex-result:empty { display: none; }
+#exchange summary { cursor: pointer; }
+#exchange details { border-top: 1px solid var(--line); padding-top: 12px; }
+#ex-tab { max-width: 400px; margin-bottom: 12px; }
+#exchange .ex-asset { padding: 12px 0; overflow-wrap: anywhere; }
+#exchange .ex-asset + .ex-asset, #ex-position { border-top: 1px solid var(--line); }
+#ex-position > small { display: block; padding-top: 12px; }
+.ex-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(104px,1fr)); gap: 10px; margin-bottom: 14px; }
+.ex-stats small { display: block; margin-bottom: 5px; }
+#ex-table { font-size: 13px; color: var(--muted); max-height: 460px; overflow: auto; }
+#ex-table .ex-asset { color: var(--text); }
+@container (max-width: 815px) {
+  .ex-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .ex-ticket { grid-column: auto; grid-row: auto; }
+  .ex-grid section { padding: 14px; }
+  #ex-plot { height: clamp(210px,32vh,360px); }
+}
+@container (max-width: 530px) {
+  .ex-head { margin-bottom: 14px; }
+  #exchange h1 { font-size: 20px; }
+  #exchange h2 { font-size: 16px; }
+  #exchange small { font-size: 11px; }
+  .ex-wallet strong { font-size: 16px; }
+  .ex-quote i { width: 30px; height: 30px; font-size: 21px; }
+  #exchange .ex-quote, #exchange .ex-tools { gap: 5px; }
+  .ex-tools > div { gap: 1px; }
+  #exchange .ex-tools button { min-height: 36px; font-size: 12px; padding: 4px 5px; }
+  #ex-change { display: block; }
+  #exchange .ex-tools button { min-width: 31px; }
+  #exchange #ex-ohlc { font-size: 10px; min-height: 30px; }
+  #exchange #ex-tab button { padding: 6px 0; font-size: 12px; }
+  .ex-grid section { padding: 11px; }
+  .ex-wallet { flex: none; }
+}
+@container (max-width: 340px) {
+  #exchange h1 { max-width: 110px; }
+  .ex-tools > div:last-child { margin-left: auto; }
+  .ex-quote i { display: none; }
+  #exchange .ex-tools button { padding-inline: 3px; min-width: 27px; }
+}

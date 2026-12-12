@@ -49,6 +49,7 @@ let casesView = null;
 const casesRoot = document.getElementById("cases");
 let reloadWords = false;
 const casinoTitles = {
+  exchange: "Malfoid Exchange",
   mines: "Минное поле", poker: "Техасский холдем", slots: "Слоты", blackjack: "Блэкджек",
   roulette: "Рулетка", coinflip: "Орёл или решка", durak: "Дурак",
 };
@@ -57,6 +58,7 @@ const casinoViews = new Map();
 const gameSwitch = document.getElementById("game-switch");
 const gameLobby = document.getElementById("game-lobby");
 const aiLink = document.getElementById("activity-ai-link");
+const exchangeLink = document.getElementById("activity-exchange-link");
 const weatherLink = document.getElementById("activity-weather-link");
 const weatherRoot = document.getElementById("weather");
 const libertifyLink = document.getElementById("activity-libertify-link");
@@ -65,6 +67,10 @@ const navLinks = [...gameSwitch.querySelectorAll("button[data-game]")];
 if (aiLink) navLinks.push(aiLink);
 if (libertifyLink) navLinks.push(libertifyLink);
 if (weatherLink) navLinks.push(weatherLink);
+if (exchangeLink && window.CasinoGames?.exchange) {
+  navLinks.push(exchangeLink);
+  exchangeLink.hidden = false;
+}
 const gameLinks = [...navLinks, ...gameLobby.querySelectorAll("button[data-game]")];
 const wordsRetry = document.getElementById("words-retry");
 const activityMenu = createActivityMenu();
