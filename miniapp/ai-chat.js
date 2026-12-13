@@ -36,6 +36,11 @@ function createAiChat({ request, image, profile, closeMenu }) {
   const supportedImages = new Set(["image/png", "image/jpeg", "image/webp"]);
   const maxImageBytes = 4 * 1024 * 1024;
 
+  const panel = byId("ai-panel");
+  const historySearch = byId("ai-history-search");
+  const modeNames = { normal: "Настройки", character: "Малфоид", brief: "Кратко", study: "Учёба", code: "Код" };
+  const contextNames = { exchange: "Биржа", pets: "Питомцы", forecasts: "Прогнозы", music: "Музыка", web: "Google Поиск" };
+  let memory = null;
   let visible = false;
   let chatId = null;
   let chats = null;
@@ -54,7 +59,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
 
   function currentDraft() {
     if (!drafts.has(chatId)) {
-      drafts.set(chatId, { text: "", file: null, url: "", model: "auto", thinking: "medium", attempt: null, error: "" });
+      drafts.set(chatId, { text: "", file: null, url: "", model: "auto", thinking: "medium", mode: "normal", context: "", attempt: null, error: "" });
     }
     return drafts.get(chatId);
   }
@@ -109,6 +114,9 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const article = element("article", "ai-turn");
     const question = element("div", "ai-question");
     if (turn.prompt) question.append(element("p", "ai-question-text", turn.prompt));
+    if (turn.mime === "application/pdf" || turn.mime === "text/plain") {
+      question.append(element("small", "ai-file-tag", turn.mime === "application/pdf" ? "Документ PDF" : "Текстовый файл"));
+    }
     if (previewUrl) {
       const img = element("img", "ai-message-image");
       img.alt = "Прикреплённое изображение";
@@ -120,7 +128,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
       void loadTurnImage(turn.id, attachment, turnImages.signal);
     }
     const reply = element("div", "ai-reply");
-    reply.append(element("h2", "ai-reply-label", "Malfoid"));
+    reply.append(element("h2", "ai-reply-label", turn.pro ? "Malfoid AI Pro" : "Malfoid AI"));
     const answer = element("div", "ai-answer");
     if (turn.answer_html) {
       // The Activity endpoint supplies sanitized HTML. Preserve its native MathML.
@@ -143,6 +151,25 @@ function createAiChat({ request, image, profile, closeMenu }) {
       answer.textContent = turn.answer;
     }
     reply.append(answer);
+    if (turn.suggestions) {
+      const frame = element("iframe", "ai-search-suggestions");
+      frame.title = "Запросы Google";
+      frame.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+      frame.referrerPolicy = "no-referrer";
+      frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">' + turn.suggestions;
+      reply.append(frame);
+    }
+    if (turn.id) {
+      const copy = element("button", "ai-text-button", "Копировать");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(turn.answer);
+          copy.textContent = "Скопировано";
+        } catch { copy.textContent = "Буфер обмена недоступен"; }
+      });
+      reply.append(copy);
+    }
     article.append(question, reply);
     return article;
   }
@@ -156,8 +183,8 @@ function createAiChat({ request, image, profile, closeMenu }) {
     greeting.hidden = !welcome;
     thread.hidden = welcome;
     thread.setAttribute("aria-busy", String(Boolean(detailRequest)));
-    title.textContent = conversation?.chat.title || "Чат с ИИ";
-    prompt.placeholder = welcome ? "Спросить Malfoid" : "Напишите сообщение";
+    title.textContent = conversation?.chat.title || "Malfoid AI";
+    prompt.placeholder = welcome ? "Спросить Malfoid AI" : "Напишите сообщение";
     if (renderedTurns !== turns || !visible) {
       clearTurnImages();
       thread.replaceChildren(...(visible ? turns.map(turn => createTurn(turn)) : []));
@@ -169,7 +196,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
       pendingTurn = null;
     }
     if (currentPending && visible) {
-      pendingTurn = createTurn({ prompt: currentPending.text, answer: "Готовлю ответ…" }, currentPending.url);
+      pendingTurn = createTurn({ prompt: currentPending.text, mime: currentPending.mime, pro: currentPending.model === "hydrogen", answer: currentPending.partial || "Готовлю ответ…" }, currentPending.url);
       thread.append(pendingTurn);
     }
     scrollToLatest();
@@ -179,6 +206,13 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const draft = currentDraft();
     const sending = pending?.chatId === chatId;
     const limited = quota?.remaining === 0;
+    const cost = draft.model === "hydrogen" ? quota?.pro_cost : quota?.basic_cost;
+    const insufficient = quota?.energy != null ? quota.energy < cost : draft.model === "hydrogen" && limited;
+    if (panel) {
+      byId("ai-options-label").textContent = contextNames[draft.context] || modeNames[draft.mode];
+      byId("ai-options").disabled = sending || Boolean(connectionError);
+      byId("ai-options").dataset.active = String(Boolean(draft.context) || draft.mode !== "normal");
+    }
     prompt.readOnly = sending;
     attach.disabled = sending || Boolean(connectionError);
     removeImage.disabled = sending;
@@ -194,7 +228,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     }
     const retrying = Boolean(draft.attempt);
     send.disabled = Boolean(connectionError || pending || detailRequest || threadError
-      || !(draft.text.trim() || draft.file) || (draft.model === "hydrogen" && limited && !retrying));
+      || !(draft.text.trim() || draft.file) || (insufficient && !retrying));
     const sendLabel = retrying && !sending ? "Повторить отправку" : "Отправить";
     send.setAttribute("aria-label", sendLabel);
     send.title = sendLabel;
@@ -203,11 +237,14 @@ function createAiChat({ request, image, profile, closeMenu }) {
     if (status.textContent !== notice) status.textContent = notice;
     status.dataset.error = String(Boolean(connectionError || threadError || draft.error));
     chatRetry.hidden = !threadError || Boolean(connectionError);
-    const quotaLabel = limited ? `Hydrogen · 0 из ${quota.limit} · Сброс в 00:00 МСК`
+    const price = draft.model === "auto" && quota?.remaining ? [cost, quota.pro_cost].join(" или ") : cost;
+    const quotaLabel = quota?.energy != null
+      ? "Энергия " + quota.energy + "/" + quota.capacity + (insufficient ? " · Сброс в 00:00 МСК" : " · Ответ " + price)
+      : limited ? `Hydrogen · 0 из ${quota.limit} · Сброс в 00:00 МСК`
       : quota ? `Hydrogen · Осталось ${quota.remaining} из ${quota.limit}`
       : "Hydrogen · Лимит пока неизвестен";
     if (quotaText.textContent !== quotaLabel) quotaText.textContent = quotaLabel;
-    quotaText.dataset.limited = String(limited);
+    quotaText.dataset.limited = String(insufficient);
   }
 
   function restoreDraft() {
@@ -228,7 +265,8 @@ function createAiChat({ request, image, profile, closeMenu }) {
   function renderHistory() {
     const focused = document.activeElement?.dataset?.chatId;
     let restoredFocus;
-    historyList.replaceChildren(...(chats ?? []).map(chat => {
+    const filter = historySearch?.value.trim().toLowerCase() || "";
+    historyList.replaceChildren(...(chats ?? []).filter(chat => chat.title.toLowerCase().includes(filter)).map(chat => {
       const row = element("li");
       const button = element("button", "ai-history-link", chat.title);
       button.type = "button";
@@ -267,6 +305,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
       const result = await listRequest;
       if (connectionError || revision !== writeRevision) return;
       chats = result.chats;
+      if (typeof result.memory === "string" && !panel?.open) memory = result.memory;
       historyStatus.textContent = chats.length ? "" : "Чатов пока нет";
       renderHistory();
       updateQuota(result.quota);
@@ -317,20 +356,27 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const draft = currentDraft();
     if (draft.url) URL.revokeObjectURL(draft.url);
     draft.file = file;
-    draft.url = file ? URL.createObjectURL(file) : "";
+    draft.url = file && supportedImages.has(file.type) ? URL.createObjectURL(file) : "";
     draft.attempt = null;
     draft.error = message;
     restoreDraft();
   }
 
-  function encodeImage(file) {
+  function attachmentMime(file) {
+    if (!file) return "";
+    if (supportedImages.has(file.type) || file.type === "application/pdf") return file.type;
+    if (file.type === "text/plain" || /\.(txt|csv|md|json|log|py|js|rs|ts)$/i.test(file.name)) return "text/plain";
+    return "";
+  }
+
+  function encodeAttachment(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve({
-        mime: file.type,
+        mime: attachmentMime(file),
         data: reader.result.split(",", 2)[1],
       });
-      reader.onerror = reader.onabort = () => reject(new Error("Не удалось прочитать изображение."));
+      reader.onerror = reader.onabort = () => reject(new Error("Не удалось прочитать файл."));
       reader.readAsDataURL(file);
     });
   }
@@ -344,6 +390,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const attempt = {
       chatId: id, text: draft.text.trim(), url: draft.url,
       model: draft.model, thinking: draft.thinking,
+      partial: "", mime: attachmentMime(draft.file),
       requestId: draft.attempt ?? crypto.randomUUID(),
     };
     let updateCurrentDraft = false;
@@ -358,10 +405,23 @@ function createAiChat({ request, image, profile, closeMenu }) {
       if (model) body.model = attempt.model;
       if (thinking) body.thinking = attempt.thinking;
       if (id !== null) body.chat_id = id;
-      if (draft.file) body.image = await encodeImage(draft.file);
+      if (draft.file) body.image = await encodeAttachment(draft.file);
+      if (model) {
+        body.stream = true;
+        body.mode = draft.mode;
+        if (draft.context === "web") body.web = true;
+        else if (draft.context) body.context = draft.context;
+      }
       if (connection.signal.aborted) return;
       draft.attempt = attempt.requestId;
-      const result = await request("api/ai/send", body, connection.signal);
+      const result = await request("api/ai/send", body, connection.signal, frame => {
+        if (frame.reset) attempt.partial = "";
+        if (frame.delta) attempt.partial += frame.delta;
+        if (chatId !== id || !visible || !pendingTurn) return;
+        const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+        pendingTurn.querySelector(".ai-answer").textContent = attempt.partial || "Готовлю ответ…";
+        if (stick) scrollToLatest();
+      });
       if (connection.signal.aborted) return;
       const savedId = result.chat.id;
       writeRevision++;
@@ -371,7 +431,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
       if (draft.url) URL.revokeObjectURL(draft.url);
       drafts.delete(id);
       if (!drafts.has(savedId)) {
-        drafts.set(savedId, { ...draft, text: "", file: null, url: "", attempt: null });
+        drafts.set(savedId, { ...draft, context: "", text: "", file: null, url: "", attempt: null });
       }
       if (id === chatId) {
         updateCurrentDraft = true;
@@ -416,6 +476,42 @@ function createAiChat({ request, image, profile, closeMenu }) {
     if (atLatest) scrollToLatest();
   }
 
+  historySearch?.addEventListener("input", renderHistory);
+  byId("ai-options")?.addEventListener("click", () => {
+    const draft = currentDraft();
+    byId("ai-mode").value = draft.mode;
+    byId("ai-context").value = draft.context;
+    byId("ai-memory").value = memory ?? "";
+    byId("ai-memory").disabled = memory === null;
+    byId("ai-settings-error").textContent = "";
+    panel.showModal();
+  });
+  byId("ai-dismiss")?.addEventListener("click", () => panel.close());
+  byId("ai-settings")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const draft = currentDraft();
+    const mode = byId("ai-mode").value;
+    const context = byId("ai-context").value;
+    const note = byId("ai-memory").value.trim();
+    const save = byId("ai-apply");
+    if (save.disabled) return;
+    save.disabled = true;
+    try {
+      if (memory !== null && note !== memory) {
+        const result = await request("api/ai/memory", { memory: note }, connection.signal);
+        memory = result.memory;
+        writeRevision++;
+        draft.attempt = null;
+      }
+      if (mode !== draft.mode || context !== draft.context) draft.attempt = null;
+      Object.assign(draft, { mode, context, error: "" });
+      panel.close();
+      renderComposer();
+    } catch (error) {
+      byId("ai-settings-error").textContent = errorText(error);
+    } finally { save.disabled = false; }
+  });
+
   function updateChoices() {
     const draft = currentDraft();
     const nextModel = model?.value || "auto";
@@ -453,10 +549,10 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const file = fileInput.files[0];
     fileInput.value = "";
     if (!file || attach.disabled) return;
-    if (file.size && file.size <= maxImageBytes && supportedImages.has(file.type)) {
+    if (file.size && file.size <= maxImageBytes && attachmentMime(file)) {
       setAttachment(file);
     } else {
-      currentDraft().error = "Поддерживаются только PNG, JPEG и WebP до 4 МБ.";
+      currentDraft().error = "Поддерживаются изображения PNG, JPEG и WebP, документы PDF и текстовые файлы до 4 МБ.";
       renderComposer();
     }
   });
@@ -512,6 +608,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     },
     hide() {
       visible = false;
+      if (panel?.open) panel.close();
       updateViewport();
       clearTimeout(quotaTimer);
       renderThread();

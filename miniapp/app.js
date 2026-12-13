@@ -304,7 +304,29 @@ function connectToDiscord(clientId) {
 }
 
 // ---------- Запросы к серверу бота ----------
-async function api(path, body, { signal = AbortSignal.timeout(path === "api/token" ? 40000 : 15000) } = {}) {
+async function readAiStream(response, onProgress) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const frame = JSON.parse(line);
+        if (frame.saved) return frame.saved;
+        if (frame.error) throw Object.assign(new Error(frame.error), { status: frame.status });
+        onProgress(frame);
+      }
+      if (done) throw new Error("Связь прервалась. Повторите отправку.");
+    }
+  } finally { reader.releaseLock(); }
+}
+
+async function api(path, body, { onProgress, signal = AbortSignal.timeout(path === "api/token" ? 40000 : 15000) } = {}) {
   const options = { cache: "no-store", signal, headers: { "Content-Type": "application/json" } };
   if (session) options.headers.Authorization = "Bearer " + session;
   if (body !== undefined) {
@@ -312,6 +334,9 @@ async function api(path, body, { signal = AbortSignal.timeout(path === "api/toke
     options.body = JSON.stringify(body);
   }
   const response = await fetch(path, options);
+  if (onProgress && response.ok && response.headers.get("content-type")?.includes("application/x-ndjson")) {
+    return readAiStream(response, onProgress);
+  }
   const data = await response.json().catch(() => {
     if (signal?.aborted) throw signal.reason;
     return {};
@@ -819,7 +844,7 @@ async function start() {
     await discordCommand("AUTHENTICATE", { access_token: login.access_token });
     if (typeof createAiChat === "function" && document.getElementById("ai-chat")) {
       aiChat = createAiChat({
-        request: (path, body, signal) => api(path, body, {
+        request: (path, body, signal, onProgress) => api(path, body, { onProgress,
           signal: AbortSignal.any([signal, AbortSignal.timeout(path === "api/ai/send" ? 200000 : 15000)]),
         }),
         image: (turn, signal) => loadActivityImage(

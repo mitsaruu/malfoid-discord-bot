@@ -244,6 +244,8 @@ impl Database {
                  reserved INTEGER NOT NULL DEFAULT 0 CHECK (reserved >= 0),
                  PRIMARY KEY (user_id, day, model)
              );
+             CREATE TABLE IF NOT EXISTS ai_activity_memory(user_id INTEGER PRIMARY KEY, note TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS ai_activity_meta(user_id INTEGER, request_id TEXT, pro INTEGER NOT NULL, suggestions TEXT, PRIMARY KEY(user_id,request_id));
              CREATE TABLE IF NOT EXISTS ai_activity_chats (
                  id INTEGER PRIMARY KEY,
                  user_id INTEGER NOT NULL,

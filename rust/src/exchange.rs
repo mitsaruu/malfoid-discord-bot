@@ -6,13 +6,14 @@ mod feed;
 use feed::Tick;
 pub(crate) use feed::{start, Market};
 
-const SCALE: i128 = 10_000_000_000;
+const SCALE: i128 = 100_000_000;
 const LIMIT: i64 = 10_000_000;
 const MAX_PRICE: i64 = 1_000_000_000;
 type Reply = Result<std::result::Result<Value, String>>;
 
 pub fn schema(c: &Connection) -> Result<()> {
-    c.execute_batch("
+    let tx = c.unchecked_transaction()?;
+    tx.execute_batch("
     CREATE TABLE IF NOT EXISTS btc_spot(g INTEGER,u INTEGER,sats INTEGER NOT NULL,cost INTEGER NOT NULL,PRIMARY KEY(g,u));
     CREATE TABLE IF NOT EXISTS btc_position(g INTEGER,u INTEGER, pos INTEGER NOT NULL, entry INTEGER NOT NULL,
       stake INTEGER NOT NULL, leverage INTEGER NOT NULL, sl INTEGER NOT NULL,tp INTEGER NOT NULL, PRIMARY KEY(g,u));
@@ -20,7 +21,18 @@ pub fn schema(c: &Connection) -> Result<()> {
       price INTEGER,amount INTEGER,fee INTEGER,pnl INTEGER,at INTEGER,seen INTEGER, UNIQUE(g,u,request));
     CREATE INDEX IF NOT EXISTS btc_history ON btc_log(g,u,id);
     CREATE TABLE IF NOT EXISTS btc_cursor(id INTEGER PRIMARY KEY,seq INTEGER,ms INTEGER);
-    ")
+    CREATE TABLE IF NOT EXISTS btc_dust(g INTEGER,u INTEGER,cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND 99),PRIMARY KEY(g,u));
+    CREATE TABLE IF NOT EXISTS btc_precision(version INTEGER PRIMARY KEY);
+    ")?;
+    // Convert monetary columns once. Keep the actual entry fee of legacy positions.
+    if tx.execute("INSERT OR IGNORE INTO btc_precision VALUES(1)", [])? == 1 {
+        tx.execute_batch(
+            "UPDATE btc_spot SET cost=cost*100;
+            UPDATE btc_position SET stake=stake*100;
+            UPDATE btc_log SET amount=amount*100,fee=fee*100,pnl=pnl*100;",
+        )?;
+    }
+    tx.commit()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -28,6 +40,7 @@ struct Position {
     id: i64,
     entry: i64,
     stake: i64,
+    entry_fee: i64,
     lev: i64,
     sl: i64,
     tp: i64,
@@ -38,22 +51,28 @@ impl Position {
             id: r.get(0)?,
             entry: r.get(1)?,
             stake: r.get(2)?,
+            entry_fee: r.get(6)?,
             lev: r.get(3)?,
             sl: r.get(4)?,
             tp: r.get(5)?,
         })
     }
     fn margin(self) -> i64 {
-        self.stake * 1000 / (1000 + self.lev.abs())
+        self.stake - self.entry_fee
     }
     fn fee(self) -> i64 {
         self.stake - self.margin()
     }
-    // Round exit commission up and account value down. No debt outside this position.
+    // Settle in hundredths, with a symmetric nearest-cent rule. No debt outside this position.
     fn settle(self, p: i64) -> (i64, i64) {
         let signed = self.margin() * self.lev;
-        let fee = ceil(signed.abs() * p, 1000 * self.entry);
-        let payout = self.margin() + (signed * (p - self.entry)).div_euclid(self.entry) - fee;
+        let fee = round(signed.abs() as i128 * p as i128, 1000 * self.entry as i128);
+        let payout = self.margin()
+            + round(
+                signed as i128 * (p - self.entry) as i128,
+                self.entry as i128,
+            )
+            - fee;
         (payout.max(0), fee.min((payout + fee).max(0)))
     }
     fn liquid(self) -> i64 {
@@ -87,11 +106,28 @@ impl Position {
         self.reason(p).is_none() && (self.sl == 0 || self.settle(self.sl).0 > 0)
     }
 }
-fn ceil(n: i64, d: i64) -> i64 {
-    (n + d - 1) / d
+fn round(n: i128, d: i128) -> i64 {
+    ((n + n.signum() * (d / 2)) / d) as i64
+}
+fn coins(c: i64) -> Value {
+    if c % 100 == 0 {
+        json!(c / 100)
+    } else {
+        json!(c as f64 / 100.)
+    }
 }
 fn value(q: i64, p: i64) -> i64 {
-    (q as i128 * p as i128 / SCALE) as i64
+    round(q as i128 * p as i128, SCALE)
+}
+fn dust(tx: &Transaction, g: i64, u: i64) -> Result<i64> {
+    Ok(tx
+        .query_row(
+            "SELECT cents FROM btc_dust WHERE g=? AND u=?",
+            (g, u),
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or(0))
 }
 fn spot(tx: &Transaction, w: Wallet) -> Result<(i64, i64)> {
     Ok(tx
@@ -105,7 +141,7 @@ fn spot(tx: &Transaction, w: Wallet) -> Result<(i64, i64)> {
 }
 fn position(tx: &Transaction, w: Wallet) -> Result<Option<Position>> {
     tx.query_row(
-        "SELECT pos,entry,stake,leverage,sl,tp FROM btc_position WHERE g=? AND u=?",
+        "SELECT pos,entry,stake,leverage,sl,tp,(SELECT fee FROM btc_log WHERE id=pos) FROM btc_position WHERE g=? AND u=?",
         (w.guild as i64, w.user as i64),
         Position::row,
     )
@@ -121,7 +157,12 @@ struct Entry<'a> {
 impl Entry<'_> {
     fn book(self, tx: &Transaction, g: i64, u: i64, t: Tick, key: Option<&str>) -> Result<i64> {
         if self.amount != 0 {
-            change_balance(tx, g as u64, u as u64, self.amount)?;
+            let total = dust(tx, g, u)? + self.amount;
+            change_balance(tx, g as u64, u as u64, total.div_euclid(100))?;
+            tx.execute(
+                "INSERT OR REPLACE INTO btc_dust VALUES(?,?,?)",
+                (g, u, total.rem_euclid(100)),
+            )?;
         }
         tx.execute("INSERT INTO btc_log(g,u,request,kind,price,amount,fee,pnl,at,seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
         params![g,u,key,self.kind,t.price,self.amount,self.fee,self.pnl,t.ms/1000,key.is_some()])?;
@@ -163,10 +204,10 @@ fn checkpoint(tx: &Transaction, t: Tick) -> Result<()> {
 }
 // Process every trade in order, even a brief crossing between two UI refreshes.
 fn process(tx: &Transaction, ticks: &[Tick], save: bool) -> Result<()> {
-    let mut stmt = tx.prepare("SELECT pos,entry,stake,leverage,sl,tp,g,u FROM btc_position")?;
+    let mut stmt = tx.prepare("SELECT pos,entry,stake,leverage,sl,tp,(SELECT fee FROM btc_log WHERE id=pos),g,u FROM btc_position")?;
     let positions = stmt
         .query_map([], |r| {
-            Ok((Position::row(r)?, r.get::<_, i64>(6)?, r.get::<_, i64>(7)?))
+            Ok((Position::row(r)?, r.get::<_, i64>(7)?, r.get::<_, i64>(8)?))
         })?
         .collect::<Result<Vec<_>>>()?;
     if !positions.is_empty() && save {
@@ -181,6 +222,15 @@ fn process(tx: &Transaction, ticks: &[Tick], save: bool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+pub(crate) fn snapshot(db: &Database, market: &Market, w: Wallet) -> Result<Value> {
+    db.transaction(|tx|{
+        let (q,cost)=spot(tx,w)?;
+        let (tick,live)=market.quote();
+        let pos=position(tx,w)?.map(|a|json!({"signedLeverage":a.lev,"entryUSD":coins(a.entry),"deposit":coins(a.stake),"entryFee":coins(a.fee()),"exitFee":live.then(||coins(a.settle(tick.price).1)),"netPnl":live.then(||coins(a.settle(tick.price).0-a.stake))}));
+        Ok(json!({"game":true,"btcUSD":live.then(||coins(tick.price)),"spotSats":q,"spotCost":coins(cost),"position":pos}))
+    })
 }
 
 pub(crate) fn handle(db: &Database, market: &Market, w: Wallet, action: &str, b: &Value) -> Reply {
@@ -205,12 +255,13 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
     let (t, live) = market.quote();
     let p = t.price;
     if action == "state" {
-        let pos=position.map(|a|json!({"id":a.id,"entry":a.entry,"stake":a.stake,"margin":a.margin(),"leverage":a.lev,"sl":a.sl,"tp":a.tp,"liq":a.liquid(),"pnl":a.settle(p).0-a.stake}));
+        let pos=position.map(|a|json!({"id":a.id,"entry":a.entry,"stake":coins(a.stake),"margin":coins(a.margin()),"entryFee":coins(a.fee()),"exitFee":coins(a.settle(p).1),"leverage":a.lev,"sl":a.sl,"tp":a.tp,"liq":a.liquid(),"pnl":coins(a.settle(p).0-a.stake)}));
         let notice=tx.query_row("SELECT id,kind,pnl,price FROM btc_log WHERE g=? AND u=? AND seen=0 ORDER BY id LIMIT 1",(w.guild as i64,w.user as i64),
-            |r|Ok(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?]))).optional()?;
+            |r|Ok(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,coins(r.get::<_,i64>(2)?),r.get::<_,i64>(3)?]))).optional()?;
         let gross = value(q, p);
+        let rest = dust(tx, w.guild as i64, w.user as i64)?;
         return Ok(Ok(
-            json!({"live":live,"price":p,"time":t.ms,"balance":balance,"sats":q,"cost":cost,"net":gross-ceil(gross,1000),"position":pos,"notice":notice}),
+            json!({"live":live,"price":p,"time":t.ms,"balance":coins(balance.checked_mul(100).and_then(|b|b.checked_add(rest)).ok_or(rusqlite::Error::InvalidQuery)?),"sats":q,"cost":coins(cost),"net":coins(gross-round(gross as i128,1000)),"position":pos,"notice":notice}),
         ));
     }
     if action == "ack" {
@@ -228,9 +279,9 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
                     r.get::<_, i64>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, i64>(2)?,
-                    r.get::<_, i64>(3)?,
-                    r.get::<_, i64>(4)?,
-                    r.get::<_, i64>(5)?
+                    coins(r.get::<_, i64>(3)?),
+                    coins(r.get::<_, i64>(4)?),
+                    coins(r.get::<_, i64>(5)?)
                 ]))
             })?
             .collect::<Result<Vec<_>>>()?;
@@ -242,7 +293,7 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
             .query_map([w.guild as i64], |r| {
                 Ok(json!([
                     r.get::<_, String>(0)?,
-                    r.get::<_, i64>(1)?,
+                    coins(r.get::<_, i64>(1)?),
                     r.get::<_, i64>(2)? == w.user as i64
                 ]))
             })?
@@ -278,13 +329,14 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
             "Нужно от 100 до 10 000 000 свободных монет."
         );
     }
+    let amount = amount.saturating_mul(100);
     match action {
         "buy" | "sell" => {
             let (new_q, new_cost) = if action == "buy" {
-                let fee = ceil(amount, 1000);
+                let fee = round(amount as i128, 1000);
                 let add = ((amount - fee) as i128 * SCALE / p as i128) as i64;
                 check!(
-                    cost <= LIMIT * 10 - amount,
+                    cost <= LIMIT * 1000 - amount,
                     "Лимит портфеля — 100 млн монет."
                 );
                 book("buy", -amount, fee, 0)?;
@@ -294,11 +346,11 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
                 check!(sell > 0 && sell <= q, "Недостаточно BTC.");
                 let gross = value(sell, p);
                 check!(
-                    gross >= 100 || sell == q,
+                    gross >= 10000 || sell == q,
                     "Продайте минимум на 100 монет или весь остаток."
                 );
-                let fee = ceil(gross, 1000);
-                let basis = (cost as i128 * sell as i128 / q as i128) as i64;
+                let fee = round(gross as i128, 1000);
+                let basis = round(cost as i128 * sell as i128, q as i128);
                 book("sell", gross - fee, fee, gross - fee - basis)?;
                 (q - sell, cost - basis)
             };
@@ -320,6 +372,7 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
                     id: 0,
                     entry: p,
                     stake: amount,
+                    entry_fee: round(amount as i128 * lev.abs() as i128, 1000 + lev.abs() as i128),
                     lev,
                     sl: 0,
                     tp: 0,

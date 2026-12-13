@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=3">
-  <link rel="stylesheet" href="static/ai-chat.css?v=7">
+  <link rel="stylesheet" href="static/ai-chat.css?v=8">
   <link rel="stylesheet" href="static/libertify.css?v=5">
   <link rel="stylesheet" href="static/weather.css?v=2">
 </head>
@@ -47,6 +47,7 @@
         </button>
         <h2 class="ai-sidebar-label" id="ai-history-title">История чатов</h2>
         <div class="ai-history">
+          <input id="ai-history-search" type="search" aria-label="Поиск по названию чата" placeholder="Найти чат">
           <p id="ai-history-status" role="status"></p>
           <button class="ai-text-button" id="ai-history-retry" type="button" hidden>Обновить</button>
           <ul id="ai-history-list"></ul>
@@ -267,7 +268,40 @@
       </main>
       <main class="ai-chat" id="ai-chat" aria-labelledby="ai-title" data-mode="welcome" lang="ru" hidden>
         <header class="ai-topbar">
-          <h1 id="ai-title" tabindex="-1">Чат с ИИ</h1>
+          <h1 id="ai-title" tabindex="-1">Malfoid AI</h1>
+          <button type="button" class="ai-tool" id="ai-options" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+            <span id="ai-options-label">Настройки</span>
+          </button>
+          <dialog id="ai-panel" aria-labelledby="ai-panel-title">
+            <form id="ai-settings">
+              <div><h2 id="ai-panel-title">Malfoid AI</h2><button id="ai-dismiss" type="button" aria-label="Закрыть">×</button></div>
+              <label>Стиль ответа
+                <select id="ai-mode">
+                  <option value="normal">Обычный</option><option value="character">Характер Малфоид</option>
+                  <option value="brief">Кратко</option><option value="study">Учёба</option><option value="code">Программирование</option>
+                </select>
+              </label>
+              <label>К следующему вопросу
+                <select id="ai-context">
+                  <option value="">Без игровых данных</option><option value="exchange">Биржа · моя позиция и BTC</option>
+                  <option value="forecasts">Прогнозы · мои позиции</option><option value="pets">Зверушник · мои питомцы</option>
+                  <option value="music">Libertify · любимые треки</option><option value="web">Google Поиск · с источниками</option>
+                </select>
+              </label>
+              <small>Выбранные данные получит Gemini. Поиск может передать запрос Google. Для приватных тем используйте отдельный чат.</small>
+              <label>Память во всех моих чатах
+                <textarea id="ai-memory" maxlength="1500" rows="3" placeholder="Как ко мне обращаться, что учитывать в ответах"></textarea>
+              </label>
+              <small>Эти заметки получает Gemini, кроме запросов с поиском. Чтобы удалить их, очистите поле и сохраните.</small>
+              <section><strong>100 энергии в сутки</strong>
+                <small>Malfoid AI · Gemini 3.5 Flash-Lite · 2<br>Malfoid AI Pro · Gemini 4 Hydrogen · 20</small>
+                <small>Авто сначала пробует обычную модель, при сбое может перейти на Pro. Списание только за сохранённый ответ. Сброс в 00:00 МСК.</small>
+              </section>
+              <small role="alert" id="ai-settings-error"></small>
+              <button id="ai-apply" type="submit">Сохранить</button>
+            </form>
+          </dialog>
         </header>
         <div class="ai-workspace">
           <div class="ai-greeting" id="ai-greeting">
@@ -284,18 +318,18 @@
               <div class="ai-preview" id="ai-preview" hidden>
                 <img id="ai-preview-image" alt="" hidden>
                 <span id="ai-preview-name"></span>
-                <button class="ai-icon-button" id="ai-remove-image" type="button" aria-label="Удалить изображение">
+                <button class="ai-icon-button" id="ai-remove-image" type="button" aria-label="Удалить файл">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
               </div>
-              <textarea id="ai-prompt" rows="2" placeholder="Спросить Malfoid" aria-label="Сообщение"></textarea>
+              <textarea id="ai-prompt" rows="2" placeholder="Спросить Malfoid AI" aria-label="Сообщение"></textarea>
               <div class="ai-choices">
                 <label for="ai-model">
                   <span>Модель</span>
                   <select id="ai-model" name="model" aria-describedby="ai-quota">
                     <option value="auto" selected>Авто</option>
-                    <option value="flash_lite">Gemini 3.5 Flash-Lite</option>
-                    <option id="ai-model-hydrogen" value="hydrogen">Gemini 4 Hydrogen</option>
+                    <option value="flash_lite">Malfoid AI</option>
+                    <option id="ai-model-hydrogen" value="hydrogen">Malfoid AI Pro</option>
                   </select>
                 </label>
                 <label for="ai-thinking">
@@ -309,11 +343,11 @@
                 </label>
               </div>
               <div class="ai-composer-actions">
-                <input id="ai-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                <button class="ai-icon-button ai-attach" id="ai-attach" type="button" aria-label="Прикрепить изображение" title="Прикрепить изображение">
+                <input id="ai-file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,.txt,.csv,.md,.json,.log,.py,.js,.rs,.ts" hidden>
+                <button class="ai-icon-button ai-attach" id="ai-attach" type="button" aria-label="Прикрепить изображение, PDF или текст" title="Прикрепить изображение, PDF или текст">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-5.7-5.7l8-8a5.5 5.5 0 0 1 7.8 7.8l-8 8"/></svg>
                 </button>
-                <p id="ai-quota" class="ai-quota" role="status">Hydrogen · Проверяем лимит…</p>
+                <p id="ai-quota" class="ai-quota" role="status">Проверяем энергию…</p>
                 <button class="ai-icon-button ai-send" id="ai-send" type="submit" aria-label="Отправить" title="Отправить" disabled>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
                 </button>
@@ -881,13 +915,13 @@
   <script src="static/cases-leaderboard.js?v=4"></script>
   <script src="static/cases-trades.js?v=1"></script>
   <script src="static/cases.js?v=26"></script>
-  <script src="static/ai-chat.js?v=7"></script>
+  <script src="static/ai-chat.js?v=8"></script>
   <script src="static/libertify-player.js?v=2"></script>
   <script src="static/libertify.js?v=5"></script>
   <script src="static/weather.js?v=1"></script>
   <script src="static/word-rating.js?v=1"></script>
-  <script src="static/exchange.js?v=1"></script>
+  <script src="static/exchange.js?v=2"></script>
   <script src="static/forecasts.js?v=1"></script>
-  <script src="static/app.js?v=24"></script>
+  <script src="static/app.js?v=25"></script>
 </body>
 </html>

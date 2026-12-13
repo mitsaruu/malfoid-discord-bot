@@ -36,7 +36,7 @@ fn spot_and_repeat() {
     b["sats"] = json!(999000);
     go("sell", b);
     let s = go("state", Value::Null);
-    assert_eq!(s["balance"], 9498);
+    assert_eq!(s["balance"], 9499);
     assert_eq!(s["cost"], 500);
     assert_eq!(
         handle(&db, &m, Wallet { guild: 2, ..w() }, "state", &Value::Null)
@@ -44,7 +44,7 @@ fn spot_and_repeat() {
             .unwrap()["sats"],
         0
     );
-    assert_eq!(go("top", Value::Null)[0][1], -2);
+    assert_eq!(go("top", Value::Null)[0][1], -1);
 }
 #[test]
 fn first_crossing_and_replay() {
@@ -60,7 +60,7 @@ fn first_crossing_and_replay() {
         .unwrap();
     assert!(s["position"].is_null());
     assert_eq!(s["notice"][1], "take");
-    assert_eq!(s["balance"], 10237);
+    assert_eq!(s["balance"], 10238.56);
     assert_eq!(
         handle(&db, &m, w(), "history", &Value::Null)
             .unwrap()
@@ -96,7 +96,8 @@ fn liquidation_boundary_and_direction() {
         let pos = Position {
             id: 1,
             lev,
-            stake: 1000,
+            stake: 100000,
+            entry_fee: 500,
             entry: 5000000,
             sl: 0,
             tp: 0,
@@ -136,7 +137,7 @@ fn concurrent_close_and_restart() {
         let state = handle(&db, &m, w(), "state", &Value::Null)
             .unwrap()
             .unwrap();
-        assert_eq!(state["balance"], 9990);
+        assert_eq!(state["balance"], 9990.04);
         assert!(state["position"].is_null());
     }
     std::fs::remove_file(path).unwrap();
@@ -175,7 +176,7 @@ fn reject_tampering_and_apply_edited_stop() {
         .unwrap()
         .unwrap();
     assert_eq!(s["notice"][1], "stop");
-    assert_eq!(s["balance"], 9890);
+    assert_eq!(s["balance"], 9890.63);
     handle(&db, &m, w(), "ack", &json!({"id":s["notice"][0]}))
         .unwrap()
         .unwrap();
@@ -235,4 +236,53 @@ fn live_market_and_restart() {
             });
     }
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn short_carries_fractional_fees_across_reopens() {
+    let (db, m) = setup();
+    let go = |action: &str, v: Value| handle(&db, &m, w(), action, &v).unwrap().unwrap();
+    for i in 0..2 {
+        *m.tick.lock().unwrap() = (tick(4764610), true);
+        go(
+            "open",
+            json!({"amount":100,"quote":4764610,"leverage":-1,"sl":0,"tp":0,"request":format!("fractional-open-{i}")}),
+        );
+        *m.tick.lock().unwrap() = (tick(4761870), true);
+        schema(&db.lock()).unwrap();
+        let pos = go("state", Value::Null)["position"].clone();
+        assert_eq!(pos["margin"], 99.9);
+        assert_eq!(pos["pnl"], -0.14);
+        go(
+            "close",
+            json!({"quote":4761870,"id":pos["id"],"request":format!("fractional-close-{i}")}),
+        );
+    }
+    assert_eq!(go("state", Value::Null)["balance"], 9999.72);
+    assert_eq!(go("history", Value::Null)[0][4], 0.1);
+    assert_eq!(go("top", Value::Null)[0][1], -0.28);
+}
+
+#[test]
+fn legacy_positions_keep_their_paid_entry_fee_and_spot_basis() {
+    let (db, m) = setup();
+    {
+        let c = db.lock();
+        c.execute_batch(
+            "DELETE FROM btc_precision;
+ INSERT INTO btc_log(id,g,u,kind,amount,fee,pnl) VALUES(7,1,1,'short',-100,1,0);
+ INSERT INTO btc_position VALUES(1,1,7,5000000,100,-1,0,0);
+ INSERT INTO btc_spot VALUES(1,1,500,40);",
+        )
+        .unwrap();
+        schema(&c).unwrap();
+        schema(&c).unwrap();
+    }
+    let state = handle(&db, &m, w(), "state", &Value::Null)
+        .unwrap()
+        .unwrap();
+    assert_eq!(state["position"]["margin"], 99);
+    assert_eq!(state["position"]["entryFee"], 1);
+    assert_eq!(state["position"]["pnl"], -1.10);
+    assert_eq!(state["cost"], 40);
 }

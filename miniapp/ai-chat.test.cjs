@@ -298,3 +298,32 @@ test("cached markup sends the legacy payload at zero Hydrogen quota", async t =>
   assert.equal("thinking" in sent, false);
   assert.equal(get("ai-status").textContent, "");
 });
+
+test("energy shows real prices and permits Basic when Pro runs out", async t => {
+  const { view, get } = fixture(async () => ({ chats: [], memory: "", quota: {
+    ...quota, energy: 18, capacity: 100, basic_cost: 2, pro_cost: 20, remaining: 0,
+  } }));
+  t.after(() => view.disconnect("Disconnected"));
+  view.show();
+  await settle();
+  change(get("ai-prompt"), "Hello", "input");
+  assert.match(get("ai-quota").textContent, /18\/100.*2/);
+  assert.equal(get("ai-model-hydrogen").disabled, true);
+  assert.equal(get("ai-send").disabled, false);
+});
+
+test("stream frames survive split UTF-8 bytes and unconfirmed results fail", async () => {
+  const source = readFileSync(join(__dirname,"app.js"), "utf8");
+  const read = runInNewContext(source.slice(source.indexOf("async function readAiStream"),source.indexOf("async function api("))+";readAiStream", { TextDecoder });
+  const reply = frames => new Response(new ReadableStream({
+    start(controller) {
+      for (const byte of Buffer.from(frames.map(JSON.stringify).join("\n")+"\n")) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    }
+  }));
+  let partial = "";
+  const result = await read(reply([{delta:"Привет "},{delta:"мир"},{saved:{id:5}}]), f=>partial+=f.delta);
+  assert.equal(partial,"Привет мир");
+  assert.equal(result.id,5);
+  await assert.rejects(read(reply([{delta:"текст"}]),()=>{}), /Связь/);
+});

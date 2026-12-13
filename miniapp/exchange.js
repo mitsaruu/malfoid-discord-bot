@@ -89,7 +89,7 @@ function chartView(canvas, label) {
 }
 
 function mount({root,request}) {
-  const num=n=>n.toLocaleString("ru-RU"), usd=n=>n?(n/100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
+  const num=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2}), usd=n=>n?(n/100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
   const signed=n=>(n>0?"+":"")+num(n), btc=q=>(q/1e8).toFixed(8);
   const names={buy:"Покупка",sell:"Продажа",long:"Лонг",short:"Шорт",edit:"Изменение SL / TP",stop:"Стоп-лосс",take:"Тейк-профит",liquidation:"Ликвидация",close:"Закрытие"};
   const $=id=>root.querySelector("#ex-"+id);
@@ -130,7 +130,7 @@ function mount({root,request}) {
           <small id="ex-result" role="status"></small>
         </form>
         <details><summary>Комиссия 0,1% · Правила</summary>
-          <p>Курс равен цене последней сделки на Kraken. Покупки и позиции от 100 до 10 млн монет. Списывается указанная сумма, включая комиссию за вход. Комиссии округляются вверх до монеты, выплаты вниз.</p>
+          <p>Курс равен цене последней сделки на Kraken. Покупки и позиции от 100 до 10 млн монет. Списывается указанная сумма, включая комиссию за вход. Комиссии и результат округляются до 0,01 монеты. Дробный остаток хранится на бирже, целые монеты доступны во всех играх.</p>
           <p>Спот позволяет хранить и продавать доли BTC. Лонг приносит прибыль при росте цены, шорт — при падении. Плечо умножает и прибыль, и убыток. Одна позиция на сервер, риск ограничен внесённой суммой.</p>
           <p>Стоп и цель необязательны. Закрытие по первой сделке, пересёкшей уровень, даже когда приложение закрыто. При сбое торги приостанавливаются до сверки истории. Ввод и вывод реальных денег недоступны.</p>
         </details>
@@ -163,14 +163,14 @@ function mount({root,request}) {
   }
   function estimate(){
     const n=Number(value("amount")),p=s?.price||0,margin=mode==="margin",sell=isSell();
-    const stake=margin?Math.floor(n*1000/(1000+leverage)):0;
-    const gross=sell?Math.floor(Math.round(n*1e8)*p/1e10):n;
-    const fee=margin?n-stake:Math.ceil(gross/1000);
-    const valid=sell?/^\d+(\.\d{1,8})?$/.test(value("amount")) && n>0 && Math.round(n*1e8)<=s?.sats && (gross>=100||Math.round(n*1e8)===s?.sats)
+    const sats=Math.round(n*1e8);
+    const gross=sell&&Number.isSafeInteger(sats)?Number((BigInt(sats)*BigInt(p)+50000000n)/100000000n):n*100;
+    const feeCents=Math.round(margin?gross*leverage/(1000+leverage):gross/1000),fee=feeCents/100,stake=(gross-feeCents)/100;
+    const valid=sell?/^\d+(\.\d{1,8})?$/.test(value("amount")) && n>0 && Math.round(n*1e8)<=s?.sats && (gross>=10000||Math.round(n*1e8)===s?.sats)
       :/^\d+$/.test(value("amount")) && n>=100 && n<=Math.min(s?.balance,1e7);
     $("estimate").textContent=editing?"Укажите уровни в USD. Пустое поле снимает ограничение.":
       !p||!valid?(sell?"От 100 монет или весь остаток BTC":"От 100 монет, включая комиссию"):
-      `${margin?"Объём "+num(stake*leverage)+" мон.":sell?"К зачислению "+num(gross-fee)+" мон.":"≈ "+btc(Math.floor((n-fee)*1e10/p))+" BTC"} · Комиссия ${num(fee)}`;
+      `${margin?"Объём "+num(stake*leverage)+" мон.":sell?"К зачислению "+num(stake)+" мон.":"≈ "+btc(Number(BigInt(gross-feeCents)*100000000n/BigInt(p)))+" BTC"} · Комиссия ${num(fee)}`;
     if(margin && !editing && valid && p){
       const threshold=p*(1-side/leverage)/(1-side*.001);
       $("estimate").textContent+=" · Ликвидация ≈ "+usd(threshold)+" USD";
@@ -204,7 +204,7 @@ function mount({root,request}) {
     $("live").className=s.live?"ex-gain":"ex-loss";
     $("hold").innerHTML=btc(s.sats)+" BTC"+(s.sats&&s.price?`<small>После продажи ${num(s.net)} мон. · ${pnl(s.net-s.cost)}</small>`:"");
     $("position").innerHTML=a?`
-      <div class="ex-asset"><b>${a.leverage>0?"Лонг":"Шорт"} ×${Math.abs(a.leverage)} <small>Залог ${num(a.margin)}</small></b>
+      <div class="ex-asset"><b>${a.leverage>0?"Лонг":"Шорт"} ×${Math.abs(a.leverage)} <small>Залог ${num(a.margin)} · Вход ${num(a.entryFee)} · Выход ≈ ${num(a.exitFee)}</small></b>
         <strong>${s.price?pnl(a.pnl):"—"}</strong></div>
       <div class="ex-stats">${[["Вход",a.entry],["Ликвидация",a.liq],["Стоп-лосс",a.sl],["Тейк-профит",a.tp]].map(([k,v])=>`<div><small>${k}</small>${usd(v)}</div>`).join("")}</div>
       <div class="ex-actions"><button data-do="edit">${editing?"Отмена":"Стоп и цель"}</button><button class="ex-loss" data-do="close" ${busy||!s.live?"disabled":""}>Закрыть позицию</button></div>`

@@ -963,20 +963,47 @@ async fn ai_chat(State(app): State<App>, Path(chat): Path<String>, headers: Head
     Ok(private_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
 }
 
+async fn ai_memory(State(app):State<App>,headers:HeaderMap,Json(body):Json<Value>)->Reply {
+    let (_,session)=app.authorized(&headers,None,false).await?;
+    Ok(private_json(ai_activity::set_memory(&app.data,session.user,&body).map_err(ai_activity_error)?))
+}
+
 async fn ai_send(State(app): State<App>, incoming: Request) -> Reply {
     let (_, session) = app.authorized(incoming.headers(), None, false).await?;
     let Json(body) = Json::<Value>::from_request(incoming, &app).await.map_err(|error| {
         let status = error.status();
         let message = if status == StatusCode::PAYLOAD_TOO_LARGE {
-            "Запрос слишком большой. Прикрепи изображение до 4 МБ."
+            "Запрос слишком большой. Прикрепи файл до 4 МБ."
         } else {
             "Не удалось прочитать сообщение. Попробуй отправить его ещё раз."
         };
         json_error(message, status)
     })?;
     let request = ai_activity::Request::from_json(&body).map_err(ai_activity_error)?;
+    let stream=body["stream"]==true;
     drop(body);
-    let history = ai_activity::send(&app.data, session.user, request).await.map_err(ai_activity_error)?;
+    if stream {
+        let (tx,rx)=tokio::sync::mpsc::channel::<Value>(16);
+        tokio::spawn(async move{
+            let result=tokio::select!{
+                _=tx.closed()=>return,
+                result=ai_activity::send(&app.data,session.wallet(&app.data),request,Some(tx.clone()))=>result,
+            };
+            let last=match result{
+                Ok(history)=>match ai_math::render_activity_turns(history).await{
+                    Ok(saved)=>json!({"saved":saved}),
+                    Err(_)=>json!({"error":"Не удалось отобразить ответ. Повторите отправку."})
+                },
+                Err(e)=>json!({"error":e.message(),"status":e.status().as_u16()}),
+            };
+            let _=tx.send(last).await;
+        });
+        let lines=futures_util::stream::unfold(rx,|mut rx|async move{
+            rx.recv().await.map(|frame|(Ok::<_,std::convert::Infallible>(format!("{frame}\n")),rx))
+        });
+        return Ok(([(header::CONTENT_TYPE,"application/x-ndjson"),(header::CACHE_CONTROL,"private, no-store, no-transform"),(header::HeaderName::from_static("x-accel-buffering"),"no")],axum::body::Body::from_stream(lines)).into_response());
+    }
+    let history = ai_activity::send(&app.data, session.wallet(&app.data), request,None).await.map_err(ai_activity_error)?;
     Ok(private_json(ai_math::render_activity_turns(history).await.map_err(failed)?))
 }
 
@@ -1322,6 +1349,7 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/token", post(token))
         .route("/api/ai", get(ai_overview))
         .route("/api/ai/chats/{chat}", get(ai_chat))
+        .route("/api/ai/memory", post(ai_memory))
         .route("/api/ai/send", post(ai_send).layer(DefaultBodyLimit::max(6 * 1024 * 1024)))
         .route("/api/ai/image/{turn}", get(ai_image))
         .route("/api/libertify/catalog", get(libertify_catalog))

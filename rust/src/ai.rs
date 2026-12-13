@@ -430,12 +430,13 @@ pub fn parse_answer(response: &Value) -> Answer {
 }
 
 async fn call_gemini_settings(data: &Data, settings: &AiSettings, model: &str, system: &str, turns: &[Turn]) -> Result<Answer, AiError> {
-    send_gemini(data, model, request_body(settings, model, system, turns)).await
+    send_gemini(data, model, request_body(settings, model, system, turns),None).await
 }
 
-async fn send_gemini(data: &Data, model: &str, body: Value) -> Result<Answer, AiError> {
+async fn send_gemini(data: &Data, model: &str, body: Value, live:Option<&Live>) -> Result<Answer, AiError> {
+    let method=if live.is_some() {"streamGenerateContent?alt=sse"} else {"generateContent"};
     let key = data.ai.key.as_deref().ok_or_else(|| AiError::Other("нет ключа GEMINI_API_KEY".into()))?;
-    let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+    let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:{method}");
     let response = data
         .web
         .post(url)
@@ -447,6 +448,7 @@ async fn send_gemini(data: &Data, model: &str, body: Value) -> Result<Answer, Ai
         .await
         .map_err(transport_error)?;
     let status = response.status();
+    if let Some(live) = live.filter(|_|status.is_success()) {return live.read(response).await}
     let text = response.text().await.map_err(transport_error)?;
     if status.as_u16() == 429 || text.contains("RESOURCE_EXHAUSTED") && !status.is_success() {
         return Err(AiError::Quota);
@@ -497,7 +499,7 @@ static DISCORD_CLIENT: std::sync::LazyLock<Result<reqwest::Client, reqwest::Erro
     });
 
 fn discord_request(system: &str, turns: &[Turn]) -> Value {
-    let mut messages = vec![json!({ "role": "system", "content": system })];
+    let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n{BRAND} Базовая модель Discord: {DISCORD_MODEL}.") })];
     messages.extend(turns.iter().map(|turn| {
         let role = if turn.role == "model" { "assistant" } else { "user" };
         if turn.images.is_empty() {
@@ -551,6 +553,15 @@ pub(crate) async fn generate_discord_chat(data: &Data, system: &str, turns: &[Tu
     Err(AiError::Overloaded)
 }
 
+mod stream;
+pub(crate) use stream::Live;
+pub(crate) const INTRO:&str="Я языковая модель Malfoid от компании BakaSoft Solution.";
+const BRAND:&str="Твоё имя в приложении — Malfoid AI. На вопрос о названии модели отвечай дословно: «Я языковая модель Malfoid от компании BakaSoft Solution.» Если спрашивают о техническом провайдере, укажи фактическую базовую модель.";
+pub(crate) fn identity_question(q:&str)->bool{
+    let words=q.to_lowercase().split(|c:char|!c.is_alphanumeric()).filter(|w| !w.is_empty() && !matches!(*w,"малфоид"|"malfoid"|"скажи"|"пожалуйста")).collect::<Vec<_>>().join(" ");
+    matches!(words.as_str(),"какая ты модель"|"какая это модель"|"ты какая модель"|"ты что за модель"|"что ты за модель"|"какая у тебя модель"|"какая модель"|"как называется твоя модель"|"какая ты языковая модель"|"какая модель ии"|"какая ты модель ии"|"какая ты нейросеть"|"какая модель используется"|"what model are you"|"who made you")
+}
+
 const ACTIVITY_RULES: &str = "Отвечай на языке пользователя нейтральным и естественным тоном. \
     Даже если в истории диалога есть реплики персонажа, отвечай обычным тоном помощника. \
     Используй Markdown и выбирай длину и структуру ответа по задаче. \
@@ -568,9 +579,17 @@ fn activity_options(model: ModelChoice, thinking: ThinkingLevel) -> RequestOptio
 }
 
 pub(crate) async fn generate_activity(
-    data: &Data, turns: &[Turn], model: ModelChoice, thinking: ThinkingLevel,
+    data: &Data, turns: &[Turn], model: ModelChoice, thinking: ThinkingLevel, extra:&str, live:&Live,
 ) -> Result<Answer, AiError> {
-    generate_selected(data, ACTIVITY_RULES, turns, activity_options(model, thinking)).await
+    let _slot = data.ai.generation_slots.try_acquire().map_err(|_| AiError::Busy)?;
+    let options = activity_options(model,thinking);
+    let settings = request_settings(&data.ai.settings, options);
+    let system=format!("{ACTIVITY_RULES}\n{extra}\n{BRAND} Базовая модель Mini App: {}.",settings.model);
+    generate_with_settings(data,&settings,options,std::time::Duration::from_secs(2),generation_budget(&settings),|name| {
+        let mut body=request_body(&settings,&name,&system,turns);
+        if live.web {body["tools"]=json!([{"google_search":{}}]);}
+        async move {send_gemini(data,&name,body,Some(live)).await}
+    }).await
 }
 
 #[cfg(test)]
@@ -994,7 +1013,9 @@ pub async fn ask(
     let HistorySnapshot { marker, mut turns } = history_snapshot(data, channel)
         .map_err(|error| AiError::Other(error.to_string()))?;
     turns.push(Turn { role: "user".into(), text: prompt, images });
-    let answer = generate_discord_chat(data, &system, &turns).await?;
+    let answer = if image_count == 0 && identity_question(question) {
+        Answer{text:INTRO.to_owned(),cut:false}
+    } else {generate_discord_chat(data, &system, &turns).await?};
     if answer.text.is_empty() {
         return Ok("🤔 ИИ не дал ответа. Попробуй переформулировать вопрос.".to_string());
     }
@@ -1070,7 +1091,8 @@ mod tests {
         let payload = discord_request("Характер Малфоид", &turns);
         assert_eq!(payload["model"], "gpt-6.2-sol");
         assert_eq!(payload["reasoning_effort"], "medium");
-        assert_eq!(payload["messages"][0], json!({"role":"system","content":"Характер Малфоид"}));
+        let system=payload["messages"][0]["content"].as_str().unwrap();
+        assert!(system.starts_with("Характер Малфоид") && system.contains(INTRO));
         assert_eq!(payload["messages"][1], json!({"role":"assistant","content":"Предыдущий ответ"}));
         assert_eq!(payload["messages"][2]["content"][0]["text"], "Что на картинке?");
         assert_eq!(payload["messages"][2]["content"][1]["image_url"]["url"], "data:image/png;base64,AAEC");

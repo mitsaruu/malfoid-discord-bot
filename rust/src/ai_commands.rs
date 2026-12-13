@@ -32,7 +32,7 @@ pub async fn ai_limits(ctx: Context<'_>) -> Result<(), Error> {
     let tomorrow = (chrono::Local::now().date_naive() + chrono::Duration::days(1)).and_hms_opt(0, 0, 0).unwrap();
     let personal_reset = tomorrow.and_local_timezone(chrono::Local).earliest().map_or(0, |time| time.timestamp());
     let wait = settings.cooldown as f64 - (db::now() - last);
-    let (hydrogen_used, hydrogen_reserved) = ai::hydrogen_usage(data, ctx.author().id.get(), &ai::moscow_day())?;
+    let energy = crate::ai_activity::quota(&data.db.lock(), ctx.author().id.get())?;
     let provider_usage = ai::provider_usage(data, &ai::google_day())?;
     let google_reset = ai::google_reset_time();
     // <t:ЧИСЛО:t> и <t:ЧИСЛО:R> — формат Discord: каждый увидит время в своём часовом поясе
@@ -42,8 +42,8 @@ pub async fn ai_limits(ctx: Context<'_>) -> Result<(), Error> {
         "**Твой личный лимит** (ограничение бота):".to_string(),
         format!("• Осталось вопросов сегодня: **{left}** из {}", settings.daily_limit),
         format!("• Обновится: <t:{personal_reset}:t> (<t:{personal_reset}:R>)"),
-        format!("• Hydrogen: **{}** из {} ответов доступно, зарезервировано {hydrogen_reserved}. Сброс в 00:00 МСК (<t:{}:R>)",
-                (ai::HYDROGEN_DAILY_LIMIT - hydrogen_used - hydrogen_reserved).max(0), ai::HYDROGEN_DAILY_LIMIT, ai::moscow_reset_time()),
+        format!("• В Mini App доступно **{} из {}** энергии. Malfoid AI — {}, Pro — {}. Сброс в 00:00 МСК (<t:{}:R>)",
+                energy["energy"], energy["capacity"], energy["basic_cost"], energy["pro_cost"], energy["reset_at"]),
     ];
     if wait > 0.0 {
         lines.push(format!("• Следующий вопрос можно задать через {} сек", wait as i64 + 1));

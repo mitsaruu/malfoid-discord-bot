@@ -522,3 +522,63 @@ body[data-game="ai"] .ai-profile {
 @media (prefers-reduced-motion: reduce) {
   .activity-shell :is(.activity-sidebar, .ai-backdrop) { transition: none; }
 }
+
+.ai-tool, #ai-dismiss, #ai-apply {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:40px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  color:var(--text);
+  background:var(--inset);
+  font:inherit;
+  cursor:pointer;
+}
+.ai-tool { margin-left:auto; flex:none; font-size:.82rem; }
+.ai-tool svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.ai-tool[data-active="true"], .ai-file-tag, .ai-tool:hover { color:var(--accent,#a7dfc1); }
+#ai-panel {
+  width:min(440px,94vw);
+  max-height:80dvh;
+  padding:20px;
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--line-strong);
+  border-radius:20px;
+  box-shadow:0 16px 70px #0007;
+  margin:auto;
+  overscroll-behavior:contain;
+}
+#ai-panel::backdrop { background:#0009; }
+#ai-settings { display:grid; gap:14px; }
+#ai-settings > div { display:flex; align-items:center; justify-content:space-between; }
+#ai-settings h2 { font-size:1.2rem; margin:0; }
+#ai-dismiss { font-size:1.35rem; }
+#ai-settings label, #ai-settings section { display:grid; gap:7px; font-size:.9rem; font-weight:600; }
+#ai-settings small { display:block; font-size:.8rem; font-weight:400; color:var(--muted); line-height:1.45; }
+#ai-settings section { border-top:1px solid var(--line); padding-top:14px; }
+#ai-settings #ai-settings-error { color:#ffa49e; }
+#ai-settings-error:empty { display:none; }
+#ai-panel select, #ai-panel textarea, #ai-history-search {
+  min-width:0;
+  width:100%;
+  border-radius:10px;
+  border:1px solid var(--line-strong);
+  background:var(--inset);
+  color:var(--text);
+  font:inherit;
+  font-weight:400;
+  padding:10px;
+}
+#ai-history-search { font-size:.82rem; margin-block:3px 6px; }
+#ai-apply { background:var(--accent,#a7dfc1); color:#102219; font-weight:650; }
+.ai-search-suggestions { display:block; width:100%; border:0; height:95px; }
+.ai-reply .ai-text-button { font-size:.78rem; margin-top:8px; }
+.ai-file-tag { display:block; margin-top:6px; }
+@media (max-width:780px) {
+  #ai-panel select, #ai-panel textarea, #ai-history-search { font-size:16px; }
+  .ai-tool, #ai-dismiss, #ai-apply { min-height:44px; }
+}
