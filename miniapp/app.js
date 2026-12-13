@@ -49,7 +49,7 @@ let casesView = null;
 const casesRoot = document.getElementById("cases");
 let reloadWords = false;
 const casinoTitles = {
-  exchange: "Malfoid Exchange",
+  exchange: "Malfoid Exchange", forecasts: "Прогнозы · Malfoid Market",
   mines: "Минное поле", poker: "Техасский холдем", slots: "Слоты", blackjack: "Блэкджек",
   roulette: "Рулетка", coinflip: "Орёл или решка", durak: "Дурак",
 };
@@ -70,6 +70,11 @@ if (weatherLink) navLinks.push(weatherLink);
 if (exchangeLink && window.CasinoGames?.exchange) {
   navLinks.push(exchangeLink);
   exchangeLink.hidden = false;
+}
+const forecastsLink = document.getElementById("activity-forecasts-link");
+if (forecastsLink && window.CasinoGames?.forecasts) {
+  navLinks.push(forecastsLink);
+  forecastsLink.hidden = false;
 }
 const gameLinks = [...navLinks, ...gameLobby.querySelectorAll("button[data-game]")];
 const wordsRetry = document.getElementById("words-retry");
@@ -753,7 +758,9 @@ function openGame(game) {
       const avatar = game === "durak"
         ? (room, user) => loadActivityImage(`api/durak/avatar/${encodeURIComponent(room)}/${encodeURIComponent(user)}.png`)
         : gameAvatar;
-      casinoViews.set(game, mount({ root, request, avatar, profile: game === "durak" ? activityProfile : null }));
+      casinoViews.set(game, mount({ root, request, avatar,
+        openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
+        profile: game === "durak" ? activityProfile : null }));
     }
     casinoViews.get(game).show();
   }

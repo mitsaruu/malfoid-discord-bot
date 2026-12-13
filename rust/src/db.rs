@@ -123,6 +123,7 @@ impl Database {
 
     fn prepare(connection: Connection) -> rusqlite::Result<Self> {
         crate::exchange::schema(&connection)?;
+        crate::forecasts::schema(&connection)?;
         // Таблицы создаются теми же командами, что в bot.py: если базу уже создал Python — ничего не меняется.
         connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS economy (

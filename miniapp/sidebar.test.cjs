@@ -11,7 +11,7 @@ test("the sidebar groups optional destinations in one navigation list", () => {
   assert.ok(sections);
   assert.deepEqual(
     [...sections.matchAll(/<button\b[^>]*data-game="([^"]+)"[^>]*>/g)].map(([, game]) => game),
-    ["ai", "libertify", "weather", "exchange"],
+    ["ai", "libertify", "weather", "exchange", "forecasts"],
   );
   for (const [button] of sections.matchAll(/<button\b[^>]*>/g)) {
     assert.match(button, /\shidden(?=[\s>])/);
@@ -22,7 +22,7 @@ test("every sidebar destination is a native toggle button with a panel target", 
   assert.ok(sidebar);
   const buttons = [...sidebar.matchAll(/<button\b([^>]*\bdata-game="([^"]+)"[^>]*)>/g)];
   assert.deepEqual(buttons.map(([, , game]) => game), [
-    "ai", "libertify", "weather", "exchange", "lobby", "cases", "words", "rocket", "mines",
+    "ai", "libertify", "weather", "exchange", "forecasts", "lobby", "cases", "words", "rocket", "mines",
     "poker", "durak", "slots", "blackjack", "roulette", "coinflip",
   ]);
   for (const [, attributes, game] of buttons) {

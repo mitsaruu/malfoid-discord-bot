@@ -144,9 +144,9 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
-        "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
@@ -719,7 +719,7 @@ async fn casino_action(
     Json(body): Json<Value>,
 ) -> Reply {
     let rule = match game.as_str() {
-        "exchange" | "mines" | "poker" | "slots" | "blackjack" | "roulette" | "coinflip" | "durak" => game.as_str(),
+        "forecasts" | "exchange" | "mines" | "poker" | "slots" | "blackjack" | "roulette" | "coinflip" | "durak" => game.as_str(),
         _ => return Err(StatusCode::NOT_FOUND.into_response()),
     };
     if action.len() > 24 || !body.is_object() {
@@ -728,13 +728,18 @@ async fn casino_action(
     let (_, session) = app.authorized(&headers, None, false).await?;
     // Новые игры появились после настройки части серверов, поэтому применяем
     // игровой канал к ним и при отсутствии их имён в старом конфиге.
-    if matches!(rule, "exchange" | "poker" | "mines" | "durak") {
+    if matches!(rule, "forecasts" | "exchange" | "poker" | "mines" | "durak") {
         let channel = app.data.db.games_channel(session.guild).map_err(failed)?;
         if channel.is_some_and(|id| id != session.channel && Some(id) != session.parent) {
             return Err(json_error("Эта игра доступна только в игровом канале сервера.", StatusCode::FORBIDDEN));
         }
     } else {
         check_game_channel(&app.data, &session, rule)?;
+    }
+    if game == "forecasts" {
+        let state = crate::forecasts::handle(&app.data, session.wallet(&app.data), &action, &body)
+            .await.map_err(failed)?.map_err(|error| json_error(&error, StatusCode::CONFLICT))?;
+        return Ok(Json(state).into_response());
     }
     let data = app.data.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -1364,6 +1369,7 @@ pub fn router(app: App) -> axum::Router {
 pub fn start(ctx: serenity::Context, data: Shared, client_secret: String, listener: tokio::net::TcpListener) {
     start_game_cleanup(data.clone());
     crate::exchange::start(data.clone());
+    crate::forecasts::start(data.clone());
     let app = Arc::new(Miniapp {
         data: data.clone(), ctx, client_secret, sessions: Default::default(), libertify_audio: Default::default(),
     });
