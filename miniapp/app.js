@@ -175,7 +175,7 @@ function createActivityMenu() {
   backdrop.addEventListener("click", () => close());
   mobile.addEventListener("change", () => close());
   document.addEventListener("keydown", event => {
-    if (!menuOpen) return;
+    if (!menuOpen || event.target?.closest?.("dialog[open]")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -839,7 +839,7 @@ async function start() {
     });
     session = login.session;
     if (login.user_id && login.name) {
-      activityProfile = { name: login.name, avatar: () => gameAvatar(login.user_id) };
+      activityProfile = { id: login.user_id, name: login.name, avatar: () => gameAvatar(login.user_id) };
     }
     await discordCommand("AUTHENTICATE", { access_token: login.access_token });
     if (typeof createAiChat === "function" && document.getElementById("ai-chat")) {

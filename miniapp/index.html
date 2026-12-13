@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=3">
-  <link rel="stylesheet" href="static/ai-chat.css?v=8">
+  <link rel="stylesheet" href="static/ai-chat.css?v=9">
   <link rel="stylesheet" href="static/libertify.css?v=5">
   <link rel="stylesheet" href="static/weather.css?v=2">
 </head>
@@ -45,9 +45,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Новый чат
         </button>
+        <div class="ai-filters">
+          <button type="button" id="ai-favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5L6 21.5l1-7-5-5 7-1z"/></svg>Избранное</button>
+          <button type="button" id="ai-projects" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/></svg>Проекты</button>
+        </div>
         <h2 class="ai-sidebar-label" id="ai-history-title">История чатов</h2>
         <div class="ai-history">
-          <input id="ai-history-search" type="search" aria-label="Поиск по названию чата" placeholder="Найти чат">
+          <input id="ai-history-search" type="search" aria-label="Поиск по названию чата" placeholder="Поиск чатов">
           <p id="ai-history-status" role="status"></p>
           <button class="ai-text-button" id="ai-history-retry" type="button" hidden>Обновить</button>
           <ul id="ai-history-list"></ul>
@@ -269,10 +273,18 @@
       <main class="ai-chat" id="ai-chat" aria-labelledby="ai-title" data-mode="welcome" lang="ru" hidden>
         <header class="ai-topbar">
           <h1 id="ai-title" tabindex="-1">Malfoid AI</h1>
-          <button type="button" class="ai-tool" id="ai-options" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
-            <span id="ai-options-label">Настройки</span>
-          </button>
+          <button class="ai-picker-toggle" type="button" aria-haspopup="dialog"><span>Авто</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button id="ai-compose-new" class="ai-icon-button" type="button" aria-label="Новый чат" title="Новый чат"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-8M9 15l1-4L19 2l3 3-9 9Z"/></svg></button>
+          <dialog id="ai-organize" class="ai-modal" aria-labelledby="ai-organize-title">
+            <form method="dialog">
+              <h2 id="ai-organize-title">Сохранить чат</h2>
+              <label><input id="ai-star-chat" type="checkbox"> В избранном</label>
+              <label>Проект<input type="text" list="ai-folders" id="ai-project" maxlength="48" placeholder="Например, Учёба"></label>
+              <datalist id="ai-folders"></datalist>
+              <small>Избранное и проекты сохраняются на этом устройстве.</small>
+              <div><button value="cancel">Отмена</button><button value="save">Сохранить</button></div>
+            </form>
+          </dialog>
           <dialog id="ai-panel" aria-labelledby="ai-panel-title">
             <form id="ai-settings">
               <div><h2 id="ai-panel-title">Malfoid AI</h2><button id="ai-dismiss" type="button" aria-label="Закрыть">×</button></div>
@@ -295,18 +307,50 @@
               </label>
               <small>Эти заметки получает Gemini, кроме запросов с поиском. Чтобы удалить их, очистите поле и сохраните.</small>
               <section><strong>100 энергии в сутки</strong>
-                <small>Malfoid AI · Gemini 3.5 Flash-Lite · 2<br>Malfoid AI Pro · Gemini 4 Hydrogen · 20</small>
+                <small>Malfoid Air · Gemini 3.5 Flash-Lite · 2<br>Malfoid Pro · Gemini 4 Hydrogen · 20</small>
                 <small>Авто сначала пробует обычную модель, при сбое может перейти на Pro. Списание только за сохранённый ответ. Сброс в 00:00 МСК.</small>
               </section>
               <small role="alert" id="ai-settings-error"></small>
               <button id="ai-apply" type="submit">Сохранить</button>
             </form>
           </dialog>
+          <dialog id="ai-picker" class="ai-modal" aria-labelledby="ai-picker-title">
+            <h2 id="ai-picker-title">Модель</h2>
+            <select id="ai-model" hidden aria-label="Модель">
+              <option value="auto" selected>Авто</option>
+              <option value="flash_lite">Malfoid Air</option>
+              <option id="ai-model-hydrogen" value="hydrogen">Malfoid Pro</option>
+            </select>
+            <div class="ai-models">
+              <button type="button" data-choice="auto"><b>Авто</b><small>Air, при сбое — Pro</small><span>2 или 20</span></button>
+              <button type="button" data-choice="flash_lite"><b>Malfoid Air</b><small>Быстрые ответы</small><span>2</span></button>
+              <button type="button" data-choice="hydrogen"><b>Malfoid Pro</b><small>Сложные задачи</small><span>20</span></button>
+            </div>
+            <div class="ai-choices">
+                <label for="ai-thinking">
+                  <span>Уровень рассуждений</span>
+                  <select id="ai-thinking" name="thinking">
+                    <option id="ai-thinking-minimal" value="minimal" disabled>Минимум</option>
+                    <option value="low">Низкое</option>
+                    <option value="medium" selected>Среднее</option>
+                    <option value="high">Высокое</option>
+                  </select>
+                </label>
+            </div>
+            <button type="button" id="ai-picker-done">Готово</button>
+          </dialog>
         </header>
         <div class="ai-workspace">
           <div class="ai-greeting" id="ai-greeting">
-            <h2 id="ai-greeting-title">Привет!</h2>
-            <p>О чём поговорим?</p>
+            <svg class="ai-star" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 3 Q46 30 77 40 Q46 49 40 77 Q33 49 3 40 Q33 30 40 3Z"/><path d="M28 49h6m12 0h6M31 49V31l9 15 9-15v18M27 31h4m18 0h4"/></svg>
+            <h2 id="ai-greeting-title">Добро пожаловать</h2>
+            <p>Чем займёмся сегодня?</p>
+            <div class="ai-suggestions">
+              <button type="button" data-starter="Объясни по шагам, как решить эту задачу: "><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 7h6m-6 5h1m4 0h1m-6 4h1m4 0h1"/></svg><span>Разобрать задачу</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+              <button type="button" data-starter="Напиши код и объясни, как он работает. Задача: "><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg><span>Написать код</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+              <button type="button" data-starter="Расскажи, что известно о "><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6"/></svg><span>Найти информацию</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+              <button type="button" data-starter="Давай поболтаем. Как прошёл твой день?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg><span>Просто поболтать</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+            </div>
           </div>
           <div class="ai-thread" id="ai-thread" role="region" aria-label="Сообщения" tabindex="0" hidden></div>
           <div class="ai-compose-area">
@@ -323,36 +367,27 @@
                 </button>
               </div>
               <textarea id="ai-prompt" rows="2" placeholder="Спросить Malfoid AI" aria-label="Сообщение"></textarea>
-              <div class="ai-choices">
-                <label for="ai-model">
-                  <span>Модель</span>
-                  <select id="ai-model" name="model" aria-describedby="ai-quota">
-                    <option value="auto" selected>Авто</option>
-                    <option value="flash_lite">Malfoid AI</option>
-                    <option id="ai-model-hydrogen" value="hydrogen">Malfoid AI Pro</option>
-                  </select>
-                </label>
-                <label for="ai-thinking">
-                  <span>Размышление</span>
-                  <select id="ai-thinking" name="thinking">
-                    <option id="ai-thinking-minimal" value="minimal" disabled>Минимум</option>
-                    <option value="low">Низкое</option>
-                    <option value="medium" selected>Среднее</option>
-                    <option value="high">Высокое</option>
-                  </select>
-                </label>
-              </div>
               <div class="ai-composer-actions">
                 <input id="ai-file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,.txt,.csv,.md,.json,.log,.py,.js,.rs,.ts" hidden>
                 <button class="ai-icon-button ai-attach" id="ai-attach" type="button" aria-label="Прикрепить изображение, PDF или текст" title="Прикрепить изображение, PDF или текст">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-5.7-5.7l8-8a5.5 5.5 0 0 1 7.8 7.8l-8 8"/></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg>
                 </button>
-                <p id="ai-quota" class="ai-quota" role="status">Проверяем энергию…</p>
+                <button type="button" id="ai-web" class="ai-icon-button" aria-pressed="false" aria-label="Поиск Google для следующего сообщения" title="Поиск Google для следующего сообщения"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
+                <button type="button" class="ai-tool" id="ai-options" aria-haspopup="dialog" title="Настройки чата">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+            <span id="ai-options-label">Настройки</span>
+          </button>
+                <button class="ai-picker-toggle" type="button" aria-haspopup="dialog"><span>Авто</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                 <button class="ai-icon-button ai-send" id="ai-send" type="submit" aria-label="Отправить" title="Отправить" disabled>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
                 </button>
               </div>
             </form>
+            <div class="ai-meter">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
+              <span id="ai-quota" class="ai-quota" role="status">Проверяем энергию…</span>
+              <span class="ai-meter-track" aria-hidden="true"><span id="ai-charge"></span></span>
+            </div>
           </div>
         </div>
       </main>
@@ -915,13 +950,13 @@
   <script src="static/cases-leaderboard.js?v=4"></script>
   <script src="static/cases-trades.js?v=1"></script>
   <script src="static/cases.js?v=26"></script>
-  <script src="static/ai-chat.js?v=8"></script>
+  <script src="static/ai-chat.js?v=9"></script>
   <script src="static/libertify-player.js?v=2"></script>
   <script src="static/libertify.js?v=5"></script>
   <script src="static/weather.js?v=1"></script>
   <script src="static/word-rating.js?v=1"></script>
   <script src="static/exchange.js?v=2"></script>
   <script src="static/forecasts.js?v=1"></script>
-  <script src="static/app.js?v=25"></script>
+  <script src="static/app.js?v=26"></script>
 </body>
 </html>

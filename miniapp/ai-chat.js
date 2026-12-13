@@ -40,6 +40,22 @@ function createAiChat({ request, image, profile, closeMenu }) {
   const historySearch = byId("ai-history-search");
   const modeNames = { normal: "Настройки", character: "Малфоид", brief: "Кратко", study: "Учёба", code: "Код" };
   const contextNames = { exchange: "Биржа", pets: "Питомцы", forecasts: "Прогнозы", music: "Музыка", web: "Google Поиск" };
+  const picker = byId("ai-picker");
+  const toggles = [...(root.querySelectorAll?.(".ai-picker-toggle") ?? [])];
+  const choices = [...(picker?.querySelectorAll?.("[data-choice]") ?? [])];
+  const web = byId("ai-web");
+  const names = { auto: "Авто", hydrogen: "Malfoid Pro", flash_lite: "Malfoid Air" };
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const organizer = byId("ai-organize");
+  const storageKey = profile?.id && "malfoid:chats:" + profile.id;
+  const labels = new Map();
+  try {
+    if (storageKey) for (const [id, label] of JSON.parse(localStorage.getItem(storageKey) || "[]")) {
+      if (typeof label?.project === "string") labels.set(id, label);
+    }
+  } catch { /* Хранилище браузера может быть отключено. */ }
+  let filterMode = "";
+  let editingChat;
   let memory = null;
   let visible = false;
   let chatId = null;
@@ -128,7 +144,11 @@ function createAiChat({ request, image, profile, closeMenu }) {
       void loadTurnImage(turn.id, attachment, turnImages.signal);
     }
     const reply = element("div", "ai-reply");
-    reply.append(element("h2", "ai-reply-label", turn.pro ? "Malfoid AI Pro" : "Malfoid AI"));
+    const heading = element("h2", "ai-reply-label", turn.pro ? names.hydrogen : turn.pro === false ? names.flash_lite : "Malfoid AI");
+    const star = greeting.querySelector?.(".ai-star")?.cloneNode(true);
+    if (star) heading.prepend(star);
+    if (turn.pro) heading.dataset.pro = "";
+    reply.append(heading);
     const answer = element("div", "ai-answer");
     if (turn.answer_html) {
       // The Activity endpoint supplies sanitized HTML. Preserve its native MathML.
@@ -179,6 +199,8 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const turns = conversation?.turns ?? noTurns;
     const currentPending = pending?.chatId === chatId ? pending : null;
     const welcome = chatId === null && !currentPending;
+    const move = visible && !reduceMotion.matches && root.dataset.mode === "welcome" && currentPending;
+    const before = move && form.getBoundingClientRect?.().top;
     root.dataset.mode = welcome ? "welcome" : "conversation";
     greeting.hidden = !welcome;
     thread.hidden = welcome;
@@ -196,8 +218,16 @@ function createAiChat({ request, image, profile, closeMenu }) {
       pendingTurn = null;
     }
     if (currentPending && visible) {
-      pendingTurn = createTurn({ prompt: currentPending.text, mime: currentPending.mime, pro: currentPending.model === "hydrogen", answer: currentPending.partial || "Готовлю ответ…" }, currentPending.url);
+      pendingTurn = createTurn({ prompt: currentPending.text, mime: currentPending.mime, pro: currentPending.model === "auto" ? undefined : currentPending.model === "hydrogen", answer: currentPending.partial || "Готовлю ответ…" }, currentPending.url);
+      pendingTurn.dataset.waiting = String(!currentPending.partial);
       thread.append(pendingTurn);
+      if (Number.isFinite(before)) {
+        const offset = before - form.getBoundingClientRect().top;
+        if (Math.abs(offset) > 2) form.parentElement.animate(
+          [{ transform: "translateY(" + offset + "px)" }, { transform: "translateY(0)" }],
+          { duration: 350, easing: "cubic-bezier(.2,.8,.25,1)" }
+        );
+      }
     }
     scrollToLatest();
   }
@@ -209,7 +239,9 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const cost = draft.model === "hydrogen" ? quota?.pro_cost : quota?.basic_cost;
     const insufficient = quota?.energy != null ? quota.energy < cost : draft.model === "hydrogen" && limited;
     if (panel) {
-      byId("ai-options-label").textContent = contextNames[draft.context] || modeNames[draft.mode];
+      byId("ai-options-label").textContent = draft.context && draft.context !== "web" ? contextNames[draft.context] : modeNames[draft.mode];
+      byId("ai-options-label").hidden = !draft.context && draft.mode === "normal" || draft.context === "web";
+      byId("ai-options").setAttribute("aria-label", "Настройки чата · " + byId("ai-options-label").textContent);
       byId("ai-options").disabled = sending || Boolean(connectionError);
       byId("ai-options").dataset.active = String(Boolean(draft.context) || draft.mode !== "normal");
     }
@@ -226,6 +258,22 @@ function createAiChat({ request, image, profile, closeMenu }) {
       thinking.value = draft.thinking;
       thinking.disabled = sending || Boolean(connectionError);
     }
+    root.dataset.model = draft.model;
+    for (const button of toggles) {
+      button.disabled = model.disabled;
+      button.querySelector("span").textContent = names[draft.model];
+    }
+    for (const button of choices) {
+      const pro = button.dataset.choice === "hydrogen";
+      button.disabled = pro && limited;
+      button.setAttribute("aria-pressed", String(button.dataset.choice === draft.model));
+      if (pro) button.querySelector("small").textContent = limited ? "До 00:00 МСК" : "Сложные задачи";
+    }
+    if (web) {
+      web.disabled = sending || Boolean(connectionError);
+      web.setAttribute("aria-pressed", String(draft.context === "web"));
+    }
+    if (quota?.capacity) byId("ai-charge")?.style.setProperty("--charge", String(quota.energy / quota.capacity));
     const retrying = Boolean(draft.attempt);
     send.disabled = Boolean(connectionError || pending || detailRequest || threadError
       || !(draft.text.trim() || draft.file) || (insufficient && !retrying));
@@ -233,7 +281,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     send.setAttribute("aria-label", sendLabel);
     send.title = sendLabel;
     const notice = connectionError || threadError || draft.error
-      || (detailRequest ? "Загружаем чат…" : sending ? "Malfoid готовит ответ…" : "");
+      || (detailRequest ? "Загружаем чат…" : sending && draft.context === "web" ? "Ищу источники…" : "");
     if (status.textContent !== notice) status.textContent = notice;
     status.dataset.error = String(Boolean(connectionError || threadError || draft.error));
     chatRetry.hidden = !threadError || Boolean(connectionError);
@@ -266,7 +314,15 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const focused = document.activeElement?.dataset?.chatId;
     let restoredFocus;
     const filter = historySearch?.value.trim().toLowerCase() || "";
-    historyList.replaceChildren(...(chats ?? []).filter(chat => chat.title.toLowerCase().includes(filter)).map(chat => {
+    const items = (chats ?? []).filter(chat => {
+      const label = labels.get(chat.id);
+      if (filterMode && !label?.[filterMode]) return false;
+      return (chat.title + " " + (label?.project || "")).toLowerCase().includes(filter);
+    });
+    if (filterMode === "project") items.sort((a,b) => labels.get(a.id).project.localeCompare(labels.get(b.id).project, "ru"));
+    if (chats && !listRequest?.aborted) historyStatus.textContent = items.length ? "" : filterMode
+      ? "Нажмите «···» у чата, чтобы добавить его сюда." : filter ? "Чаты не найдены" : "Чатов пока нет";
+    historyList.replaceChildren(...items.map(chat => {
       const row = element("li");
       const button = element("button", "ai-history-link", chat.title);
       button.type = "button";
@@ -275,10 +331,45 @@ function createAiChat({ request, image, profile, closeMenu }) {
       if (chat.id === chatId) button.setAttribute("aria-current", "true");
       if (chat.id === focused) restoredFocus = button;
       button.addEventListener("click", () => selectChat(chat.id));
-      row.append(button);
+      const label = labels.get(chat.id);
+      if (label?.star) button.dataset.star = "";
+      if (label?.project) button.append(element("small", "ai-project-tag", label.project));
+      const more = element("button", "ai-more", "···");
+      more.type = "button";
+      more.setAttribute("aria-label", "Избранное и проект · " + chat.title);
+      more.addEventListener("click", () => {
+        editingChat = chat.id;
+        byId("ai-star-chat").checked = Boolean(label?.star);
+        byId("ai-project").value = label?.project || "";
+        const folders = new Set([...labels.values()].map(item => item.project).filter(Boolean));
+        byId("ai-folders").replaceChildren(...Array.from(folders, name => new Option(name, name)));
+        organizer.returnValue = "";
+        organizer.showModal();
+      });
+      row.append(button, more);
       return row;
     }));
     restoredFocus?.focus({ preventScroll: true });
+  }
+
+  organizer?.addEventListener("close", () => {
+    if (organizer.returnValue !== "save") return;
+    const project = byId("ai-project").value.trim();
+    const star = byId("ai-star-chat").checked;
+    if (project || star) labels.set(editingChat, { project, star });
+    else labels.delete(editingChat);
+    renderHistory();
+    try {
+      if (storageKey) localStorage.setItem(storageKey, JSON.stringify([...labels]));
+    } catch { historyStatus.textContent = "Метки сохранятся только до закрытия приложения."; }
+  });
+  const filters = { star: byId("ai-favorites"), project: byId("ai-projects") };
+  for (const [mode, button] of Object.entries(filters)) {
+    button?.addEventListener("click", () => {
+      filterMode = filterMode === mode ? "" : mode;
+      for (const [key, el] of Object.entries(filters)) el.setAttribute("aria-pressed", String(filterMode === key));
+      renderHistory();
+    });
   }
 
   function scheduleQuota(delay) {
@@ -329,6 +420,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     restoreDraft();
     renderHistory();
     renderThread();
+    if (id === null && visible) updateGreeting();
     if (fromMenu) {
       closeMenu?.();
       if (id === null && !mobile.matches) prompt.focus({ preventScroll: true });
@@ -419,7 +511,23 @@ function createAiChat({ request, image, profile, closeMenu }) {
         if (frame.delta) attempt.partial += frame.delta;
         if (chatId !== id || !visible || !pendingTurn) return;
         const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
-        pendingTurn.querySelector(".ai-answer").textContent = attempt.partial || "Готовлю ответ…";
+        pendingTurn.dataset.waiting = String(!attempt.partial);
+        const text = pendingTurn.querySelector(".ai-answer");
+        if (frame.reset) text.textContent = "Готовлю ответ…";
+        if (frame.delta) {
+          if (attempt.partial === frame.delta) text.textContent = "";
+          if (reduceMotion.matches) text.append(frame.delta);
+          else {
+            const span = element("span", "ai-delta", frame.delta);
+            span.addEventListener("animationend", () => {
+              if (span.previousSibling?.nodeType === Node.TEXT_NODE) {
+                span.previousSibling.appendData(span.textContent);
+                span.remove();
+              } else span.replaceWith(span.textContent);
+            }, { once: true });
+            text.append(span);
+          }
+        }
         if (stick) scrollToLatest();
       });
       if (connection.signal.aborted) return;
@@ -529,6 +637,45 @@ function createAiChat({ request, image, profile, closeMenu }) {
     renderComposer();
   }
 
+  for (const button of toggles) {
+    button.addEventListener("click", () => {
+      picker.showModal();
+      const bounds = button.getBoundingClientRect();
+      const top = mobile.matches ? bounds.bottom + 8 : bounds.top - picker.offsetHeight - 8;
+      picker.style.top = Math.max(8, Math.min(top, window.innerHeight - picker.offsetHeight - 8)) + "px";
+      picker.style.left = Math.max(8, Math.min(window.innerWidth - picker.offsetWidth - 8,
+        mobile.matches ? (window.innerWidth - picker.offsetWidth) / 2 : bounds.right - picker.offsetWidth)) + "px";
+      picker.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    });
+  }
+  for (const button of choices) {
+    button.addEventListener("click", () => {
+      model.value = button.dataset.choice;
+      updateChoices();
+    });
+  }
+  byId("ai-picker-done")?.addEventListener("click", () => picker.close());
+  picker?.addEventListener("click", event => {
+    if (event.target !== picker) return;
+    const rect = picker.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) picker.close();
+  });
+  web?.addEventListener("click", () => {
+    const draft = currentDraft();
+    draft.context = draft.context === "web" ? "" : "web";
+    draft.attempt = null;
+    draft.error = "";
+    renderComposer();
+  });
+  for (const button of greeting.querySelectorAll?.("[data-starter]") || []) {
+    button.addEventListener("click", () => {
+      if (prompt.readOnly || connectionError) return;
+      prompt.setRangeText(button.dataset.starter, prompt.selectionStart, prompt.selectionEnd, "end");
+      prompt.dispatchEvent(new Event("input"));
+      prompt.focus();
+    });
+  }
+  byId("ai-compose-new")?.addEventListener("click", () => selectChat(null));
   model?.addEventListener("change", updateChoices);
   thinking?.addEventListener("change", updateChoices);
   prompt.addEventListener("input", () => {
@@ -573,13 +720,18 @@ function createAiChat({ request, image, profile, closeMenu }) {
     if (visible && document.visibilityState === "visible") void refreshHistory();
   });
 
+  function updateGreeting() {
+    const hour = new Date().getHours();
+    const welcome = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
+    byId("ai-greeting-title").textContent = profile?.name ? welcome + ", " + profile.name : welcome;
+  }
+
   let loadedProfile = false;
   async function loadProfile() {
     if (loadedProfile || !profile || connectionError) return;
     loadedProfile = true;
     byId("ai-profile-name").textContent = profile.name;
     byId("ai-profile-initial").textContent = Array.from(profile.name)[0]?.toUpperCase() ?? "?";
-    byId("ai-greeting-title").textContent = `Привет, ${profile.name}!`;
     try {
       const blob = await profile.avatar();
       if (!blob || connectionError) return;
@@ -599,6 +751,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
   return {
     show() {
       visible = true;
+      updateGreeting();
       updateViewport();
       scheduleQuota();
       restoreDraft();
@@ -608,7 +761,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
     },
     hide() {
       visible = false;
-      if (panel?.open) panel.close();
+      for (const modal of [panel, picker, organizer]) if (modal?.open) modal.close();
       updateViewport();
       clearTimeout(quotaTimer);
       renderThread();

@@ -5,7 +5,7 @@ const test = require("node:test");
 const { runInNewContext } = require("node:vm");
 
 function fixture(request, {
-  image = async () => null, clock = { Date, setTimeout, clearTimeout }, legacyMarkup = false, mobile = false,
+  image = async () => null, clock = { Date, setTimeout, clearTimeout }, legacyMarkup = false, mobile = false, profile = null, localStorage,
 } = {}) {
   class Element extends EventTarget {
     hidden = false;
@@ -18,6 +18,7 @@ function fixture(request, {
     removeAttribute() {}
     replaceChildren(...children) { this.children = children; }
     append(...children) { this.children.push(...children); }
+    showModal() { this.open = true; }
     remove() {}
     focus() { document.activeElement = this; }
   }
@@ -39,7 +40,7 @@ function fixture(request, {
   });
   const source = readFileSync(join(__dirname, "ai-chat.js"), "utf8");
   const createView = runInNewContext(source + "\ncreateAiChat", {
-    document, window, AbortController, URL, crypto, ...clock,
+    document, window, AbortController, URL, crypto, localStorage, ...clock,
     FileReader: class {
       readAsDataURL() {
         this.result = "data:image/png;base64,YnN0";
@@ -47,7 +48,7 @@ function fixture(request, {
       }
     },
   });
-  const view = createView({ request, image, profile: null });
+  const view = createView({ request, image, profile });
   return { view, get: id => document.getElementById(id) };
 }
 
@@ -205,7 +206,7 @@ test("an open chat refreshes exhausted quota automatically at the server reset t
     return { chats: [], quota: { limit: 5, remaining, reset_at: (reset + (remaining ? 86400000 : 0)) / 1000 } };
   }, {
     clock: {
-      Date: { now: () => currentTime },
+      Date: class extends Date { constructor() { super(currentTime); } static now() { return currentTime; } },
       setTimeout: (callback, delay) => { timer = { callback, delay }; return timer; },
       clearTimeout: () => { timer = null; },
     },
@@ -310,6 +311,35 @@ test("energy shows real prices and permits Basic when Pro runs out", async t => 
   assert.match(get("ai-quota").textContent, /18\/100.*2/);
   assert.equal(get("ai-model-hydrogen").disabled, true);
   assert.equal(get("ai-send").disabled, false);
+});
+
+test("projects and favorites persist on the device for only the current Discord profile", async t => {
+  const values = new Map();
+  const localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  async function login(id) {
+    const profile = { id, name: "Кирилл", avatar: async () => null };
+    const { view, get } = fixture(async () => ({ chats: [{id:"1", title:"Задача"}, {id:"2", title:"Рим"}], quota }), { profile, localStorage });
+    t.after(() => view.disconnect("Disconnected"));
+    view.show();
+    await settle();
+    assert.match(get("ai-greeting-title").textContent, /, Кирилл$/);
+    return get;
+  }
+  const first = await login("a");
+  first("ai-history-list").children[0].children[1].dispatchEvent(new Event("click"));
+  first("ai-star-chat").checked = true;
+  first("ai-project").value = "Математика";
+  first("ai-organize").returnValue = "save";
+  first("ai-organize").dispatchEvent(new Event("close"));
+  for (const id of ["a", "b"]) {
+    const get = await login(id);
+    for (const filter of ["ai-favorites", "ai-projects"]) {
+      get(filter).dispatchEvent(new Event("click"));
+      const rows = get("ai-history-list").children;
+      assert.equal(rows.length, id === "a" ? 1 : 0);
+      if (rows.length) assert.equal(rows[0].children[0].dataset.chatId, "1");
+    }
+  }
 });
 
 test("stream frames survive split UTF-8 bytes and unconfirmed results fail", async () => {
