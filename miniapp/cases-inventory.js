@@ -95,7 +95,8 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
       const picked = selling && selected.has(card.dataset.petId);
       const pick = card.querySelector(".inventory-pick");
       const upgrade = card.querySelector(".inventory-upgrade");
-      pick.disabled = !selling || !enabled;
+      pick.disabled = !selling || !enabled || liked(card.dataset.petId);
+      card.querySelector(".pet-more").hidden=selling;
       if (selling) pick.setAttribute("aria-pressed", String(picked));
       else pick.removeAttribute("aria-pressed");
       card.toggleAttribute("data-selected", picked);
@@ -129,10 +130,72 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
     });
   }
 
+  const sort=document.createElement("select");
+  sort.className="arc-sort";
+  sort.setAttribute("aria-label","Порядок питомцев");
+  for(const [key,name] of [["base","По умолчанию"],["income","По доходу"],["sale_price","По стоимости"],["rarity","По редкости"],["stars","Сначала избранные"]])
+    sort.add(new Option(name,key));
+  const album=document.createElement("button");
+  album.type="button";album.className="arc-sort";
+  const shelf=document.createElement("div");shelf.className="pet-tools";
+  shelf.append(album,sort);groups[0].element.before(shelf);
+  sort.onchange=renderPets;
+  const liked=id=>library?.prefs.pets.includes(id);
+  const numberOf=v=>Number(String(v).replace(/[^0-9]/g,""));
+  const rarity=["common","rare","epic","legendary","mythic","secret"];
+  function metric(entry){
+    return sort.value==="stars"?Number(liked(entry.id)):sort.value==="rarity"?rarity.indexOf(entry.pet.rarity):numberOf(entry[sort.value]);
+  }
+  function showPet(entry){
+    const box=library.dialog(entry.pet.name);
+    const art=template.content.querySelector(".case-pet-art").cloneNode(true);
+    showPetArt(art,entry.pet);
+    const select=document.createElement("select");select.className="arc-sort";
+    select.add(new Option("Сравнить с питомцем",""));
+    for(const p of pets)if(p.id!==entry.id)select.add(new Option(p.pet.name+" · ур. "+p.level,p.id));
+    const details=document.createElement("div");
+    box.append(art,select,details);
+    select.onchange=()=>{
+      const other=pets.find(p=>p.id===select.value);
+      details.replaceChildren();
+      for(const [title,read] of [["Редкость",p=>p.pet.rarity_name],["Уровень",p=>p.level],["Доход",p=>p.income],["Продажа",p=>money.format(BigInt(p.sale_price))]]){
+        const line=document.createElement("div");line.className="arc-line";
+        for(const text of [title,read(entry),other?read(other):""]){
+          const col=document.createElement("span");col.textContent=text;line.append(col);
+        }
+        details.append(line);
+      }
+    };
+    select.onchange();
+  }
   function renderPets() {
-    const cards = pets.map((entry) => {
+    const species=new Set(pets.map(p=>p.pet.key||p.pet.name));
+    const all=library?.species||new Map();
+    album.textContent="Альбом · "+species.size+(all.size?" / "+all.size+" · "+Math.round(species.size/all.size*100)+"%":"");
+    album.onclick=()=>{
+      const box=library.dialog(album.textContent);
+      for(const [key,pet] of all){
+        const line=document.createElement("p");line.textContent=(species.has(key)?"✓ ":"○ ")+pet.name;box.append(line);
+      }
+    };
+    const cards = [...pets].sort((a,b)=>metric(b)-metric(a)).map((entry) => {
       const card = template.content.firstElementChild.cloneNode(true);
       card.dataset.petId = entry.id;
+      const buttons=document.createElement("div");buttons.className="pet-more";
+      const star=document.createElement("button"),info=document.createElement("button");
+      info.type=star.type="button";info.textContent="Подробнее";
+      info.onclick=()=>showPet(entry);
+      function paintStar(){
+        star.textContent=liked(entry.id)?"★":"☆";
+        star.setAttribute("aria-pressed",String(liked(entry.id)));
+        star.title=liked(entry.id)?"Снять защиту от продажи":"В избранное и защитить от продажи";
+        star.setAttribute("aria-label",star.title);
+      }
+      star.onclick=()=>{
+        library.prefs.pets=liked(entry.id)?library.prefs.pets.filter(id=>id!==entry.id):[...library.prefs.pets,entry.id];
+        library.save();paintStar();syncControls();
+      };
+      paintStar();buttons.append(info,star);card.append(buttons);
       card.dataset.rarity = entry.pet.rarity;
       card.dataset.active = String(entry.active);
       card.querySelector(".case-pet-name").textContent = entry.pet.name;
@@ -199,6 +262,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
       });
       card.addEventListener("click", () => {
         if (!selling || !ready || mutating || !canMutate()) return;
+        if(liked(entry.id)){status.textContent="Питомец в избранном и защищён от продажи.";return}
         if (selected.has(entry.id)) selected.delete(entry.id);
         else selected.add(entry.id);
         syncControls();

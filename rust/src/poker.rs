@@ -782,7 +782,7 @@ fn training(
         }
         let seats = vec![
             Seat::new(Some(user), name.into(), stacks[0], None),
-            Seat::new(None, "Бот".into(), stacks[1], None),
+            Seat::new(None, "Malfoid".into(), stacks[1], None),
         ];
         let mut table = Table::new(rand::random(), seats, now);
         table.deal(dealer, now);

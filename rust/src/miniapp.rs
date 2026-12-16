@@ -37,6 +37,7 @@ struct Session {
     created: Instant,
     checked: Instant,
     lang: Lang,
+    playing: Option<(String, Instant)>,
 }
 
 impl Session {
@@ -144,11 +145,12 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
-        "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
-        "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
+        "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
+        "dealer-hall.webp" | "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
@@ -246,6 +248,36 @@ fn check_game_channel(data: &crate::Data, session: &Session, command: &str) -> R
     Err(json_error("Эта игра доступна только в игровом канале сервера.", StatusCode::FORBIDDEN))
 }
 
+// Only count recently visible game screens, once per member in the same guild.
+async fn library(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
+    let (pass, session) = app.authorized(&headers, Some("games"), false).await?;
+    let game = text_field(&body, "game");
+    let mut counts = BTreeMap::<String, usize>::new();
+    {
+        let mut sessions = locked(&app.sessions);
+        let current = sessions.get_mut(&pass).ok_or_else(authorization_error)?;
+        current.playing = match game.as_str() {
+            "poker" | "blackjack" | "rocket" | "words" | "cases" | "durak" | "mines" |
+            "roulette" | "slots" | "coinflip" => Some((game.clone(), Instant::now())),
+            _ => None,
+        };
+        if game != "lobby" { return Ok(Json(json!({})).into_response()); }
+        let mut active = HashMap::new();
+        for entry in sessions.values().filter(|s| s.guild == session.guild && s.created.elapsed() < SESSION_LIFETIME) {
+            if let Some((name, seen)) = &entry.playing {
+                if seen.elapsed() < Duration::from_secs(50) {
+                    let latest = active.entry(entry.user).or_insert((*seen, name));
+                    if latest.0 < *seen { *latest = (*seen, name); }
+                }
+            }
+        }
+        for (_, name) in active.values() { *counts.entry((*name).clone()).or_default() += 1; }
+    }
+    let balance = words::balance(&app.data, session.guild, session.user).map_err(failed)?;
+    let xp = app.data.db.xp(session.guild, session.user).map_err(failed)?;
+    Ok(Json(json!({"counts":counts, "level":crate::levels::level_info(xp).0, "balance":balance})).into_response())
+}
+
 /// Вход: страница получила от Discord одноразовый код — меняем его на токен и узнаём, кто это.
 async fn token(State(app): State<App>, Json(body): Json<Value>) -> Reply {
     let (code, guild_id) = (text_field(&body, "code"), text_field(&body, "guild_id"));
@@ -291,7 +323,7 @@ async fn token(State(app): State<App>, Json(body): Json<Value>) -> Reply {
     let now = Instant::now();
     let lang = crate::wordsummary::preferred_lang(&app.data, guild, user);
     let mut session = Session {
-        guild, user, name: name.clone(), face: member.face(), channel, parent, created: now, checked: now, lang,
+        guild, user, name: name.clone(), face: member.face(), channel, parent, created: now, checked: now, lang, playing: None,
     };
     check_game_channel(&app.data, &session, "games")?;
     let game = app.data.boards.take_word_link(guild, user, channel).await.map(|lang| {
@@ -1347,6 +1379,7 @@ pub fn router(app: App) -> axum::Router {
         .route("/static/pets/{name}", get(pet_art))
         .route("/api/config", get(config))
         .route("/api/token", post(token))
+        .route("/api/library", post(library))
         .route("/api/ai", get(ai_overview))
         .route("/api/ai/chats/{chat}", get(ai_chat))
         .route("/api/ai/memory", post(ai_memory))

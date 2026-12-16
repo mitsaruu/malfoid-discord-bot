@@ -29,9 +29,12 @@
   const coin = element("div", "coinflip-coin");
   for (const [key, title] of Object.entries(sides)) {
     const face = element("div", `coinflip-face coinflip-${key}`);
-    const mark = element("span", "coinflip-mark", key === "heads" ? "✦" : "1");
+    const mark = element("span", "coinflip-mark", key === "heads" ? "M" : "1");
     face.append(mark, element("span", "coinflip-stamp", title));
     coin.append(face);
+  }
+  for(let i=-3;i<=3;i++){
+    const rim=element("i","coin-rim");rim.style.transform="translateZ("+i+"px)";coin.append(rim);
   }
   stage.append(coin);
 
@@ -121,14 +124,15 @@
   async function toss(result) {
     let audible = !document.hidden;
     if (audible) window.GameAudio?.play("coin.launch");
-    if (motion.matches || typeof coin.animate !== "function") return audible;
+    if (globalThis.gameReduced || motion.matches || typeof coin.animate !== "function") return audible;
     const silenceWhenHidden = () => { if (document.hidden) audible = false; };
     const from = snapshot?.flip?.result === "tails" ? 180 : 0;
     const to = result === "tails" ? 1620 : 1440;
     const spin = coin.animate([
       { transform: `translateY(0) rotateY(${from}deg)` },
-      { transform: `translateY(-42px) rotateY(${from + 620}deg)`, offset: .45, easing: "cubic-bezier(.3,.1,.4,1)" },
-      { transform: `translateY(3px) rotateY(${to}deg)`, offset: .88 },
+      { transform: `translateY(-52px) rotateZ(-11deg) rotateY(${from + 640}deg)`, offset: .45, easing: "cubic-bezier(.3,.1,.4,1)" },
+      { transform: `translateY(3px) rotateY(${to}deg)`, offset: .86 },
+      { transform: `translateY(-4px) rotateY(${to+8}deg)`, offset: .93 },
       { transform: `translateY(0) rotateY(${to}deg)` },
     ], { duration: 920, easing: "ease-out", fill: "forwards" });
     animation = spin;

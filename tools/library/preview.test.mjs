@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readCatalogue} from './catalog.mjs';
+
+const file=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+const caseData=readCatalogue(file('../../config/settings.ini'),file('../../rust/src/pets.rs'));
+function createLocalPreview(){
+  const mocks=file('../dealer/demo.mjs').replaceAll('export function','function')+'\n'+file('services.js')+'\n'+file('fixtures.js');
+  const math=Object.create(Math);
+  const api=Function('caseData','petImages','Math',mocks)(caseData,{'stellochka.webp':'data:image/webp;base64,private'},math);
+  return {api,math};
+}
+
+test('preview retains the four configured cases and rarity pools',async()=>{
+  const {api}=createLocalPreview();
+  const {cases}=await api('api/cases');
+  assert.deepEqual(cases.map(p=>p.id),['cheap','medium','expensive','secret']);
+  for(const item of cases){
+    assert.ok(file('../../config/settings.ini').includes(item.id+'_case_price = '+item.cost));
+    assert.equal(item.pets.some(p=>p.rarity==='secret'),item.id==='secret');
+    assert.equal(Number(item.price.replace(/\s/g,'')),Number(item.cost));
+  }
+  assert.equal(new Set(cases.flatMap(c=>c.pets.map(p=>p.key))).size,19);
+});
+
+test('one charge per opening, result values and warehouse match',async()=>{
+  const {api}=createLocalPreview();
+  const initial=await api('api/library');
+  const inventory=()=>api('api/cases/inventory');
+  const count=(await inventory()).pets.length;
+  const {cases}=await api('api/cases');
+  let spent=0;
+  for(const item of cases){
+    const order={case:item.id,request_id:item.id,expected_price:item.cost};
+    const open=()=>api('api/cases/open',order);
+    const result=await open();
+    assert.deepEqual(await open(),result);
+    const stored=(await inventory()).pets[0];
+    assert.equal(stored.level,'1');
+    assert.equal(stored.pet.key,result.pet.key);
+    assert.equal(stored.income_rate,result.income);
+    assert.equal(stored.sale_price,result.sale_price.replace(/\s/g,''));
+    spent+=Number(item.cost);
+    assert.equal((await api('api/library')).balance,initial.balance-spent);
+  }
+  assert.equal((await inventory()).pets.length,count+4);
+  await assert.rejects(api('api/cases/open',{case:'cheap',expected_price:'0',request_id:'x'}),{status:409});
+  assert.equal((await api('api/library')).balance,initial.balance-spent);
+});
+
+test('a secret drop unlocks the illustration only after the win',async()=>{
+  const {api,math}=createLocalPreview();
+  const catalog=await api('api/cases');
+  assert.equal(catalog.secret_unlocked,false);
+  assert.equal(catalog.secret_sprite,null);
+  math.random=()=>0;
+  const result=await api('api/cases/open',{case:'secret',expected_price:catalog.cases[3].cost,request_id:'drop'});
+  assert.equal(result.pet.key,'stellochka');
+  assert.equal(result.sprite,'private');
+  assert.equal((await api('api/cases')).secret_unlocked,true);
+});
+
+test('online table preview never uses a solo hand or allows a real stake',async()=>{
+  const {api}=createLocalPreview();
+  for(const k of ['poker','blackjack']){
+    const mode={mode:'online'};
+    assert.equal((await api('api/games/'+k+'/state',mode)).table,null);
+    await assert.rejects(api('api/games/'+k+'/join',mode),/Discord/);
+  }
+});

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Malfoid · Карточный зал</title>
+<style>
+/*STYLE*/
+html,body{overflow-anchor:none}
+body{font-family:'Segoe UI',Arial,sans-serif;background:radial-gradient(ellipse at 50% 20%,#172b2c,#0b1115 72%);height:auto;min-height:100dvh;color:#f5eee4;overflow:auto}
+.wrap{max-width:1280px;width:96%;margin:auto;padding:12px 0 24px}
+.demo-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:0 3px 14px}
+.brand{font:600 23px Georgia,serif;letter-spacing:-.4px}
+.brand i{font-style:normal;color:#e4bf79;margin-right:6px}
+.preview{display:flex;gap:10px;justify-content:end;align-items:center}
+.preview small{color:#c3b699;font-size:12px}
+#bank{font-size:14px;font-weight:600;white-space:nowrap}
+.demo-top nav{display:flex;padding:4px;gap:4px;background:#090e13aa;border:1px solid #41504f;border-radius:30px}
+.demo-top button{color:#c3cdd0;background:none;border:none;padding:10px 24px;font:600 15px "Segoe UI",sans-serif;border-radius:20px;cursor:pointer}
+.demo-top button[aria-pressed=true]{color:#102a25;background:#a5e3cd}
+.wrap .casino{width:100%;position:relative}
+.wrap .casino-timer,.wrap .casino-header{display:none}
+.wrap .casino-modes{position:absolute;z-index:5;right:10px;top:10px;margin:0;padding:0;border-color:#ffe8b23b;background:#081015b8}
+.wrap .casino-modes button:last-child{min-height:42px;font-size:13px}
+.wrap .dealer-room{margin-top:0}
+.wrap .dealer-view{height:clamp(380px,calc(100dvh - 296px),860px);max-height:121vw}
+.wrap .casino-dock{background:#121d21;border-color:#273539;border-radius:16px;padding:12px}
+.wrap .casino-dock button{background:#233237;border-radius:11px;border:1px solid #405253;color:#f0f5f4;cursor:pointer}
+.wrap .casino-dock button.casino-button{background:#abe4cd;border-color:#a6e6c9;color:#142d27}
+.wrap .casino-dock button:not(:disabled):hover{filter:brightness(1.13)}
+.wrap .casino-dock button:disabled{opacity:.42;cursor:default}
+.wrap details{background:none;border:none;font-size:14px;color:#a8b8b9;margin:6px 0;padding:8px;cursor:pointer}
+.wrap .dealer-info{background:#122020}
+.wrap .casino-panel:not(.casino-dock):not(details){background:#15201f}
+.wrap .casino:not(.casino-3d){padding-top:48px}
+@media(min-width:740px){.wrap .casino-dock button{min-width:113px}}
+@media(max-width:740px){
+ .demo-top{grid-template-columns:auto 1fr;gap:8px;margin-bottom:8px}
+ .brand{font-size:19px}
+ .preview{gap:7px}.preview small{font-size:11px}
+ .demo-top nav{grid-row:2;grid-column:1/-1}
+ .demo-top button{flex:1;padding:9px 10px;font-size:14px}
+ .wrap .dealer-badge{top:16%;right:2%}
+ .wrap .dealer-hands{bottom:1.7%}
+ .wrap .dealer-pot{left:2%;top:16%}
+ .wrap .dealer-view{height:clamp(350px,calc(100dvh - 346px),126vw);max-height:130vw}
+ .wrap .casino-dock{padding:7px}
+}
+.demo-playback{position:absolute;top:10px;left:10px;z-index:3;display:flex;gap:6px}
+.demo-playback[hidden]{display:none}
+.demo-playback button{min-width:48px;min-height:42px;padding:0 12px;border:1px solid #ffe8b23b;border-radius:12px;background:#081015d6;color:#eee9da;font:600 13px "Segoe UI",sans-serif;cursor:pointer}
+.demo-playback button:hover,.demo-playback button[aria-pressed=true]{color:#a5e3cd;background:#152729}
+@media(max-width:550px){.demo-playback .repeat span{display:none}.demo-playback{left:6px;top:6px;gap:4px}.demo-playback button{min-width:40px;font-size:12px;padding:0 7px}}
+</style></head>
+<body><div class="wrap">
+<header class="demo-top"><div class="brand"><i>♠</i> Malfoid</div>
+<nav><button data-mode="blackjack">Блэкджек</button><button data-mode="poker">Покер</button></nav>
+<div class="preview"><small>Тестовый стол</small><span id="bank"></span></div></header>
+<main id="blackjack" class="casino" hidden></main><main id="poker" class="casino" hidden></main>
+</div>
+<script id="glb" type="application/octet-stream">MODEL_DATA</script>
+<script>/*APP*/</script></body></html>

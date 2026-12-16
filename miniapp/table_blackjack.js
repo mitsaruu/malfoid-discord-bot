@@ -113,6 +113,7 @@
     element("p", "Стол сервера вмещает от 2 до 7 игроков. Если раздача не началась вовремя, ставки возвращаются. Когда время хода истекает, игрок останавливается на всех своих руках."),
   );
   root.replaceChildren(header, modes, felt, dock, feedback, rules);
+  const room = window.malfoidDealer?.({root, game: "blackjack", table: felt, controls: dock, modes, status, clock: remaining });
 
   felt.addEventListener("animationstart", (event) => {
     const card = event.target;
@@ -229,7 +230,7 @@
 
   function animateDeal(cards, turned, playerDraws, audible) {
     if ((!cards.length && !turned) || !visible || document.hidden) return 0;
-    if (motion.matches) {
+    if (motion.matches || globalThis.gameReduced) {
       if (!audible) return 0;
       if (!turned) return playInstantDeal(0);
       const flipDelay = playerDraws ? playInstantDeal(0) + 25 : 0;
@@ -296,6 +297,7 @@
       dealerCards.replaceChildren(emptyHand);
     }
 
+    if (room?.active) return 0;
     return animateDeal([...passes.flat(), ...playerDeals, ...dealerDeals], turned, playerDeals.length, audible);
   }
 
@@ -356,7 +358,8 @@
     moveBar.hidden = table?.phase !== "playing" || !ownSeat;
     dock.hidden = betForm.hidden && lobbyActions.hidden && moveBar.hidden;
     for (const { action, control } of moves) control.disabled = !editable || !actions.includes(action);
-    return renderHands(table, you, ownSeat, previous, action, audible);
+    const duration = renderHands(table, you, ownSeat, previous, action, audible);
+    return room?.update(snapshot, visible && mode === "solo", Boolean(previous || action)) || duration;
   }
 
   function confirmWagerAndGetResultSound(prior) {
@@ -394,7 +397,7 @@
     const priorTable = prior?.table;
     const reveal = audible && !previous && priorTable?.id === table?.id &&
       priorTable?.dealer?.cards[1] === null && Boolean(table?.dealer?.cards[1]);
-    if (reveal) window.GameAudio?.play("cards.flip");
+    if (reveal && !room?.active) window.GameAudio?.play("cards.flip");
     if (resultSound) window.GameAudio?.play(resultSound, dealDuration || reveal ? dealDuration + 40 : 0);
   }
 
@@ -474,6 +477,7 @@
       void refresh();
     },
     hide() {
+      room?.hide();
       visible = false;
       avatars?.clear();
       audioSnapshot = undefined;

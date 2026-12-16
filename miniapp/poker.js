@@ -93,7 +93,7 @@
   modeBar.setAttribute("role", "group");
   modeBar.setAttribute("aria-label", "Режим покера");
   const onlineTab = button("Игра на сервере", () => select("online"));
-  const soloTab = button("Тренировка с ботом", () => select("solo"));
+  const soloTab = button("Против Malfoid", () => select("solo"));
   modeBar.append(onlineTab, soloTab);
 
   const account = node("p", "", "casino-balance");
@@ -157,6 +157,7 @@
   const feedback = node("p", "", "casino-feedback");
   feedback.setAttribute("role", "status");
   root.replaceChildren(header, modeBar, tablePanel, controls, feedback, results, previous, makeRankGuide());
+  const room = window.malfoidDealer?.({root, game: "poker", table: tablePanel, controls, modes: modeBar, status, clock });
 
   let visible = false;
   let mode = "online";
@@ -198,7 +199,7 @@
   function animateDeal(cards, audible) {
     if (!visible || document.hidden) return 0;
     if (!cards.length) return 0;
-    if (motion.matches) {
+    if (motion.matches || globalThis.gameReduced) {
       if (audible) {
         window.GameAudio?.play("cards.deal");
         window.GameAudio?.play("cards.place", 25);
@@ -322,6 +323,7 @@
         results.append(node("p", `${i === 0 ? "Основной банк" : `Побочный банк ${i}`} · ${amount(pot.amount)} · ${winners}`));
       }
     }
+    if (room?.active) return 0;
     return animateDeal([...holeDeals.filter(Boolean), ...boardDeals], audible);
   }
 
@@ -396,7 +398,7 @@
       const prior = state.previous;
       setText(previous, `Предыдущая раздача · В кошелёк начислено ${amount(prior.seats[prior.you].stack)} монет`);
     }
-    return dealDuration;
+    return room?.update(state, visible && !online, Boolean(previousState || action)) || dealDuration;
   }
 
   function confirmWagerAndGetResultSound(prior, next) {
@@ -436,7 +438,7 @@
       priorTable.seats.some((seat, index) => index !== priorTable.you && !seat.cards &&
         !seat.folded && table.seats[index]?.cards);
     const dealDuration = render(previousState, action, audible);
-    if (reveal) window.GameAudio?.play("cards.flip");
+    if (reveal && !room?.active) window.GameAudio?.play("cards.flip");
     if (resultSound) window.GameAudio?.play(resultSound, dealDuration || reveal ? dealDuration + 40 : 0);
   }
 
@@ -526,10 +528,12 @@
       poll();
       timer = setInterval(() => {
         renderClock();
+        room?.tick();
         poll();
       }, 1000);
     },
     hide() {
+      room?.hide();
       visible = false;
       clearInterval(timer);
       avatars?.clear();

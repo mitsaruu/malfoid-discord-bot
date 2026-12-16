@@ -12,6 +12,7 @@
   const lastCue = new Map();
   let context;
   let mix;
+  let musicBus, effectsBus, musicVolume=1, effectsVolume=1;
   let master;
   let ambience;
   let ambientLoading;
@@ -105,6 +106,9 @@
         mix.release.value = .16;
         mix.connect(master);
       }
+      musicBus=context.createGain(); effectsBus=context.createGain();
+      musicBus.gain.value=musicVolume; effectsBus.gain.value=effectsVolume;
+      musicBus.connect(mix); effectsBus.connect(mix);
       master.connect(context.destination);
       context.addEventListener?.("statechange", refreshAudio);
       renderSettings();
@@ -293,7 +297,7 @@
       source.connect(filter);
       filter.connect(gain);
     } else source.connect(gain);
-    gain.connect(mix);
+    gain.connect(name==='menu.ambient'?musicBus:effectsBus);
     source.onended = () => disconnect(voice);
     active.add(voice);
     source.start(start, offset);
@@ -379,6 +383,11 @@
   }
 
   window.GameAudio = {
+    channels(music,effects){
+      musicVolume=music/100; effectsVolume=effects/100;
+      musicBus?.gain.setTargetAtTime(musicVolume,context.currentTime,.025);
+      effectsBus?.gain.setTargetAtTime(effectsVolume,context.currentTime,.025);
+    },
     play, startLoop, prepareCaseSounds, playCaseSound,
     async inventorySold(signal) {
       if (!enabled || !volume || document.hidden) return;

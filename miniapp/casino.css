@@ -687,3 +687,48 @@
   .blackjack-felt { border-width: 3px; }
   .blackjack-seat { flex-basis: 114px; }
 }
+
+/* Solo table. Keep the text table in the accessibility tree. */
+.casino-3d :is(.blackjack-felt,.poker-table){
+  position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;
+  overflow:hidden;clip-path:inset(50%);pointer-events:none;
+}
+.dealer-room{--brass:#e9cb91;border-radius:20px;overflow:hidden;border:1px solid #bec6ac33;background:#121b1b}
+.dealer-view{position:relative;isolation:isolate;height:clamp(370px,calc(100dvh - 320px),740px);max-height:125vw}
+.dealer-view canvas{width:100%;height:100%;display:block}
+.dealer-view::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 85px #05071952;pointer-events:none}
+.dealer-badge,.dealer-pot,.dealer-hands span{
+  position:absolute;display:flex;gap:8px;align-items:center;font-size:clamp(12px,1.3vw,15px);font-weight:600;
+  color:#fff9eb;background:#091918e3;border:1px solid #dbc39359;box-shadow:0 3px 12px #010f1629;
+  padding:6px 12px;border-radius:20px;white-space:nowrap;z-index:1;
+}
+.dealer-badge{top:26%;left:calc(50% + min(16%, 132px))}
+.dealer-badge strong{color:var(--brass)}
+.dealer-pot{left:4%;top:58%;color:var(--brass)}
+.dealer-pot:empty,.dealer-badge strong:empty{display:none}
+.dealer-hands{position:absolute;display:flex;justify-content:center;bottom:2.5%;left:0;right:0;gap:6px;z-index:1}
+.dealer-hands span{position:static;padding:4px 12px}
+.dealer-hands .current{color:#c1fae0;border-color:#72dfb8}
+.dealer-info{font-size:.92rem;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:11px 18px;font-weight:600;min-height:44px;background:#141e1ee6;color:#d9f6e8}
+.dealer-info .dealer-caption,.dealer-info .dealer-time{font-size:.85em;font-weight:500;color:#b1bfbd}
+.dealer-time{margin-left:auto}
+.dealer-info span:empty{display:none}
+.casino-3d .casino-dock{margin-top:10px;display:flex;justify-content:center;flex-wrap:wrap}
+.casino-3d .casino-dock[inert]{opacity:.56}
+.casino-3d .casino-dock .casino-toolbar{justify-content:center;align-items:end}
+.casino-3d .casino-dock button{min-width:94px;min-height:44px}
+.casino-3d .casino-dock input{width:110px}
+.casino-3d .casino-modes button:last-child{flex:none}
+@media(max-width:700px){
+ .dealer-badge{left:auto;right:2%;top:4%;font-size:12px;padding:5px 9px}
+ .dealer-pot{left:2%;top:4%;font-size:12px;padding:5px 9px}
+ .dealer-view{height:clamp(348px,calc(100dvh - 344px),125vw)}
+ .dealer-info{padding:9px 10px;font-size:.81rem;gap:5px}
+ .casino-3d .casino-dock{padding:8px}
+ .casino-3d .casino-dock>.casino-toolbar{width:100%;gap:6px}
+ .casino-3d .casino-dock button{min-width:0;flex:auto;padding:6px 8px;font-size:.8rem}
+ .casino-3d .casino-dock input{width:88px}
+ .casino-3d .casino-dock form.casino-toolbar{flex:1 1 100%}
+ .casino-3d .casino-dock form label{font-size:.74rem}
+ .casino-3d .casino-dock form button{min-height:42px}
+}

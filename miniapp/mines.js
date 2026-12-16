@@ -16,7 +16,7 @@
 
   const number = new Intl.NumberFormat("ru-RU");
   const multiplier = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const title = element("h1", "", "Мины");
+  const title = element("h1", "", "Минное поле");
   title.id = "mines-title";
   root.setAttribute("aria-labelledby", title.id);
   const wallet = element("p", "casino-balance");
@@ -69,7 +69,28 @@
   const field = element("section", "mines-field");
   field.append(grid);
   const rules = element("p", "mines-rules");
-  panel.append(form, controls, feedback, errorMessage, retry);
+  const outlook=element("section","mines-outlook");
+  panel.append(form, controls, outlook, feedback, errorMessage, retry);
+  function forecast(){
+    const s=snapshot;
+    const r=s?.round?.status==="active"?s.round:null;
+    const mines=r?r.mine_count:Number(mineCount.value),opened=r?r.safe_count:0;
+    const stake=r?r.stake:Number(bet.value);
+    const valid=s&&Number.isSafeInteger(stake)&&stake>=s.min_bet&&stake<=s.max_bet;
+    if(!valid||opened>=25-mines){outlook.replaceChildren();return}
+    const safe=25-mines-opened;
+    const combinations=(n,k)=>{
+      let v=1n;
+      for(let j=1;j<=k;j++)v=v*BigInt(n-j+1)/BigInt(j);
+      return v;
+    };
+    const factor=BigInt(10000-s.house_edge_bps)*combinations(25,opened+1)/(100n*combinations(25-mines,opened+1));
+    outlook.replaceChildren(element("small","","Шанс безопасного хода"),
+      element("strong","",multiplier.format(100*safe/(25-opened))+"%"),
+      element("small","","После следующего кристалла"),
+      element("strong","",number.format(BigInt(stake)*factor/100n)+" мон."));
+  }
+  for(const field of [bet,mineCount])field.addEventListener("input",forecast);
   layout.append(panel, field);
   root.replaceChildren(header, layout, rules);
 
@@ -144,6 +165,7 @@
       message = `Таймер истёк. Ставка ${number.format(round.payout)} 🪙 возвращена.`;
     }
     setText(feedback, message);
+    forecast();
     updateClock();
     for (const [index, tile] of tiles.entries()) {
       const state = round?.cells[index] ?? "hidden";
@@ -152,6 +174,7 @@
       if (tile.dataset.state !== state) {
         const newlyOpened = tile.dataset.state === "hidden";
         tile.classList.toggle("mines-tile--exploded", index === confirmedCell && state === "hit");
+        tile.style.setProperty("--wait",newlyOpened&&!active&&index!==confirmedCell?(index%5+Math.floor(index/5))*38+"ms":"0ms");
         tile.dataset.state = state;
         tile.setAttribute("aria-label", `Ряд ${Math.floor(index / 5) + 1}, клетка ${index % 5 + 1}, ${description}`);
         setText(tile, icon);
@@ -233,6 +256,7 @@
   });
   maximum.addEventListener("click", () => {
     bet.value = String(Math.max(0, Math.min(snapshot.balance, snapshot.max_bet)));
+    forecast();
   });
   cashout.addEventListener("click", () => {
     if (snapshot?.round?.cashout != null) mutate("cashout", { round_id: snapshot.round.id });

@@ -237,7 +237,7 @@ const DurakTable = (() => {
     });
 
     function update(state, { animate = false, deal = false, swap } = {}) {
-      const canAnimate = animate && !reduced?.matches && !document.hidden && typeof motionLayer.animate === "function";
+      const canAnimate = animate && !globalThis.gameReduced && !reduced?.matches && !document.hidden && typeof motionLayer.animate === "function";
       const old = canAnimate && !deal && layout ? measure(layout) : null;
       cancelMotion();
       const focused = document.activeElement;
@@ -298,6 +298,36 @@ const DurakTable = (() => {
         });
         if (legal.length) {
           face.dataset.playable = "true";
+          // Drag only a legal card. Keep taps, keyboard play and ambiguous action selection.
+          face.addEventListener("pointerdown",event=>{
+            if(blocked||event.button!==0||!event.isPrimary)return;
+            const x=event.clientX,y=event.clientY;
+            let drag=false;
+            face.setPointerCapture(event.pointerId);
+            function track(e){
+              const dx=e.clientX-x,dy=e.clientY-y;
+              if(!drag&&Math.hypot(dx,dy)<9)return;
+              drag=true;
+              position.style.zIndex=50;
+              face.style.translate=dx+"px "+dy+"px";
+            }
+            function drop(e){
+              face.removeEventListener("pointermove",track);
+              for(const type of ["pointerup","pointercancel","lostpointercapture"])face.removeEventListener(type,drop);
+              position.style.zIndex=face.style.translate="";
+              if(!drag)return;
+              if(e.type==="pointerup"){
+                const bounds=felt.getBoundingClientRect();
+                const inside=e.clientX>=bounds.left&&e.clientX<=bounds.right&&e.clientY>=bounds.top&&e.clientY<=bounds.bottom;
+                if(inside&&!blocked)face.click();
+                const stop=click=>click.stopImmediatePropagation();
+                face.addEventListener("click",stop,{capture:true,once:true});
+                setTimeout(()=>face.removeEventListener("click",stop,true),350);
+              }
+            }
+            face.addEventListener("pointermove",track);
+            for(const type of ["pointerup","pointercancel","lostpointercapture"])face.addEventListener(type,drop);
+          });
           const description = face.getAttribute("aria-label");
           const label = legal.length > 1 || ["transfer", "cheat"].includes(legal[0])
             ? "Выбрать" : legal[0] === "attack" && !game.table.length ? "Сходить" : actionLabels[legal[0]];

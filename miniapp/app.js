@@ -346,6 +346,7 @@ async function api(path, body, { onProgress, signal = AbortSignal.timeout(path =
     error.status = response.status;
     throw error;
   }
+  try { gameLobby.library?.observe(path, data, body); } catch { /* Local history must never turn a confirmed move into a network failure. */ }
   return data;
 }
 
@@ -633,7 +634,7 @@ async function press(key) {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (activeGame !== "words" || event.target?.closest?.("#activity-sidebar, #game-menu-toggle, #words-retry")) return;
+  if (activeGame !== "words" || event.target?.closest?.("#activity-sidebar, #game-menu-toggle, #words-retry, .word-tools, dialog")) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (!helpEl.hidden) return;
   let key = event.key.toLowerCase();
@@ -712,6 +713,7 @@ function openGame(game) {
   casinoViews.get(activeGame)?.hide();
   activeGame = game;
   document.body.dataset.game = game;
+  gameLobby.library?.enter(game);
   window.GameAudio?.setLobby(game === "lobby");
   const words = game === "words";
   const aiRoot = document.getElementById("ai-chat");
@@ -914,6 +916,10 @@ async function start() {
       rocket = createRocketView((path, body) => api(path, body, {
         signal: AbortSignal.timeout(path === "api/rocket/start" ? 12000 : 5000),
       }), (user) => loadActivityImage(`api/rocket/avatar/${encodeURIComponent(user)}.png`), gameAvatar);
+    }
+    if (typeof createGameLibrary === "function" && gameLobby?.querySelector(".game-catalog")) {
+      gameLobby.library = createGameLibrary({root:gameLobby,profile:activityProfile,api,
+        guild:params.get("guild_id"),navLinks});
     }
     gameSwitch.hidden = false;
     document.getElementById("game-audio").hidden = false;

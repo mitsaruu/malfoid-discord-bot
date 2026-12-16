@@ -7,7 +7,7 @@ function createCaseReel(track, pets, renderCard) {
     weight,
   })).filter((group) => group.pets.length);
   const total = groups.reduce((sum, group) => sum + group.weight, 0);
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = globalThis.gameReduced || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const duration = 6300;
   const hold = 140;
   const speed = 0.008;

@@ -94,7 +94,9 @@
   repeatMenu.append(...repeatChoices);
   repeatPicker.append(repeats, repeatMenu);
   settings.append(boardSwitch, repeatPicker);
-  header.append(identity, settings);
+  const skip=button("Пропустить","slots-skip");
+  skip.addEventListener("click",()=>stopAnimation());
+  header.append(identity, settings, skip);
   const panel = element("section", "slots-cabinet");
   const dock = element("div", "casino-dock slots-dock");
   const form = element("form", "casino-toolbar");
@@ -350,6 +352,7 @@
     setText(lastPayout, `Выиграно за запуск ${result ? `${number.format(result.payout)} 🪙` : "—"}`);
     seriesTotal.hidden = seriesPayout === null;
     setText(seriesTotal, seriesPayout === null ? "" : `За серию ${number.format(seriesPayout)} 🪙`);
+    skip.hidden=!busy;
     reelBoards.setAttribute("aria-busy", String(busy));
     const locked = !ready || busy || series !== null;
     bet.disabled = maximum.disabled = repeats.disabled = spin.disabled = lever.disabled = locked;
@@ -422,7 +425,7 @@
   }
 
   function canAnimate() {
-    return visible && !pageSuspended && !document.hidden && !reducedMotion.matches;
+    return visible && !pageSuspended && !document.hidden && !globalThis.gameReduced && !reducedMotion.matches;
   }
 
   function startAnimation() {

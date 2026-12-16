@@ -363,9 +363,11 @@ function createRocketChart(canvas) {
     const y = yFor(factor);
     const color = colors[status] || "#bcabff";
 
+    if(canvas.style?.setProperty)canvas.style.setProperty("--nebula",Math.min(.9,.15+factor/1200));
     stars.forEach(([sx, sy], i) => {
       ctx.fillStyle = i % 5 ? "#b5a8ee34" : "#d5c9ff75";
-      ctx.fillRect(sx * width, sy * (height - 12), i % 5 ? 1 : 1.6, i % 5 ? 1 : 1.6);
+      const drift=reducedMotion?0:time*(.003+(i%4)*.003);
+      ctx.fillRect((sx*width+width-drift%width)%width,(sy*(height-12)+drift*.36)%height,i%5?1:1.9,i%5?1:1.9);
     });
 
     ctx.font = `${width < 365 ? 10 : 11}px ui-monospace, Consolas, monospace`;
@@ -768,7 +770,7 @@ function createRocketView(request, requestAvatar, avatar) {
     if (!shown || document.hidden) return;
     const flight = current.snapshot?.flight;
     const status = flight?.status || "idle";
-    const running = !motion.matches && !connectionError && !current.needsSync;
+    const running = !globalThis.gameReduced && !motion.matches && !connectionError && !current.needsSync;
     const confirmed = rocketPoint(flight);
     const approaching = running && crashApproach && timestamp < transition;
     let visual = confirmed;

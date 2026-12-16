@@ -401,7 +401,7 @@
       const elapsed = Math.max(0, now - idle.startedAt);
       const position = elapsed / pocketInterval;
       const pocket = Math.floor(position);
-      const angle = idle.from + (reduceMotion.matches ? pocket : position) * pocketAngle;
+      const angle = idle.from + (globalThis.gameReduced || reduceMotion.matches ? pocket : position) * pocketAngle;
       rotateWheel(angle, now);
     }
     animationFrame = requestAnimationFrame(animateWheel);
@@ -410,7 +410,7 @@
   function syncMotion(previous) {
     if (!canAnimate()) return;
     const round = state?.round;
-    if (round?.phase === "spinning" && !reduceMotion.matches) {
+    if (round?.phase === "spinning" && !globalThis.gameReduced && !reduceMotion.matches) {
       if (spin?.id !== round.id) {
         pauseWheel();
         const from = rotation;
@@ -495,6 +495,8 @@
       const total = totals.get(key);
       control.setAttribute("aria-pressed", String(key === selected));
       control.classList.toggle("roulette-cell--wagered", total !== undefined);
+      if(total)control.dataset.wager=Intl.NumberFormat("ru",{notation:"compact"}).format(total);
+      else delete control.dataset.wager;
       control.setAttribute("aria-label", labels.get(key) + (total ? " · поставлено " + format.format(total) : ""));
       control.disabled = locked || Boolean(pending);
     }
