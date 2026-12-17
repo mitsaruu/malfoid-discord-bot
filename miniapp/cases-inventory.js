@@ -140,7 +140,9 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   const shelf=document.createElement("div");shelf.className="pet-tools";
   shelf.append(album,sort);groups[0].element.before(shelf);
   sort.onchange=renderPets;
-  const liked=id=>library?.prefs.pets.includes(id);
+  // The lobby is initialized after the inventory controller, before its first render.
+  let library;
+  const liked=id=>library?.prefs.pets.includes(id) ?? false;
   const numberOf=v=>Number(String(v).replace(/[^0-9]/g,""));
   const rarity=["common","rare","epic","legendary","mythic","secret"];
   function metric(entry){
@@ -169,6 +171,8 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
     select.onchange();
   }
   function renderPets() {
+    library=document.getElementById("game-lobby")?.library;
+    album.hidden=!library;
     const species=new Set(pets.map(p=>p.pet.key||p.pet.name));
     const all=library?.species||new Map();
     album.textContent="Альбом · "+species.size+(all.size?" / "+all.size+" · "+Math.round(species.size/all.size*100)+"%":"");
@@ -195,7 +199,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
         library.prefs.pets=liked(entry.id)?library.prefs.pets.filter(id=>id!==entry.id):[...library.prefs.pets,entry.id];
         library.save();paintStar();syncControls();
       };
-      paintStar();buttons.append(info,star);card.append(buttons);
+      if(library){paintStar();buttons.append(info,star);card.append(buttons);}
       card.dataset.rarity = entry.pet.rarity;
       card.dataset.active = String(entry.active);
       card.querySelector(".case-pet-name").textContent = entry.pet.name;

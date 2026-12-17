@@ -230,8 +230,8 @@ export function room(scene) {
     batch(cyl(.008,.004,.008,4),chipWhite,x,y,z);
   }
   for(const s of [-1,1]){
-    chips(.665*s,.61,6,'#ac4451');chips(.77*s,.63,9,'#292438');chips(.71*s,.72,4,'#236c65');
-    chips(.525*s,1.064,4,'#b77334');chips(.45*s,1.127,6,'#883952');
+    chips(.875*s,.71,6,'#ac4451');chips(.98*s,.73,9,'#292438');chips(.92*s,.82,4,'#236c65');
+    chips(.808*s,.989,4,'#b77334');chips(.73*s,1.052,6,'#883952');
   }
   for(const [mat,list] of geo){
     const shapes=list.map(m=>{m.updateMatrix();return m.geometry.applyMatrix4(m.matrix)});

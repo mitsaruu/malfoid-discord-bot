@@ -359,7 +359,8 @@
     dock.hidden = betForm.hidden && lobbyActions.hidden && moveBar.hidden;
     for (const { action, control } of moves) control.disabled = !editable || !actions.includes(action);
     const duration = renderHands(table, you, ownSeat, previous, action, audible);
-    return room?.update(snapshot, visible && mode === "solo", Boolean(previous || action)) || duration;
+    if (!visible) return 0;
+    return room?.update(snapshot, mode === "solo", Boolean(previous || action)) || duration;
   }
 
   function confirmWagerAndGetResultSound(prior) {

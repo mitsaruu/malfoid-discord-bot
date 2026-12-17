@@ -398,7 +398,8 @@
       const prior = state.previous;
       setText(previous, `Предыдущая раздача · В кошелёк начислено ${amount(prior.seats[prior.you].stack)} монет`);
     }
-    return room?.update(state, visible && !online, Boolean(previousState || action)) || dealDuration;
+    if (!visible) return 0;
+    return room?.update(state, !online, Boolean(previousState || action)) || dealDuration;
   }
 
   function confirmWagerAndGetResultSound(prior, next) {

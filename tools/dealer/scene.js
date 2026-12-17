@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {room,paint} from './room.js';
 
+import {places,onlineCards} from './online.mjs';
 import {makeGesture} from './gesture.js';
 import {deck,contact,release,smooth,timing,travel,pitch} from './motion.mjs';
 
@@ -33,7 +34,8 @@ function cardTexture(label){
   });
 }
 
-export function layout(game,state,narrow=false){
+export function layout(game,state,narrow=false,online=false){
+  if(online)return onlineCards(game,state,narrow);
   const t=state?.table,rows=[];
   if(!t)return rows;
   const poker=game==='poker';
@@ -106,7 +108,7 @@ export async function createScene(canvas,game,bytes,failed){
   const matShadow=new T.MeshBasicMaterial({map:cardShade,transparent:true,opacity:.52,depthWrite:false});
   const live=new Map();
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let lastState,round,raf,prev=-100,lastKey,disposed=false;
+  let online=false,lastState,round,raf,prev=-100,lastKey,disposed=false;
   let pan=0,aim=0;
   function pointer(e){
     if(e.pointerType==='mouse')aim=(e.clientX-canvas.getBoundingClientRect().left)/canvas.clientWidth-.5;
@@ -120,7 +122,7 @@ export async function createScene(canvas,game,bytes,failed){
     renderer.setSize(w,h,false);camera.aspect=w/h;
     camera.fov=Math.max(44,2*Math.atan(.275/camera.aspect)*180/Math.PI);
     camera.updateProjectionMatrix();
-    if(lastState)for(const d of layout(game,lastState,narrow()))Object.assign(live.get(d.key)??{},d);
+    if(lastState)for(const d of layout(game,lastState,narrow(),online))Object.assign(live.get(d.key)??{},d);
     prev=-Infinity;
     render(performance.now());
   }
@@ -132,12 +134,15 @@ export async function createScene(canvas,game,bytes,failed){
     for(const c of live.values())remove(c);
     live.clear();
   }
-  function sync(state,animate,slow=false){
+  function sync(state,animate,slow=false,multiplayer=false){
+    if(online!==multiplayer){clear();lastKey=undefined;online=multiplayer}
     const t=state?.table;
-    const items=layout(game,state,narrow());
+    const items=layout(game,state,narrow(),online);
     const key=JSON.stringify([t?.id,items.map(x=>[x.key,x.value])]);
+    // The lobby can gain new seats without changing any cards.
+    lastState=state;
     if(key===lastKey)return 0;
-    lastState=state;lastKey=key;
+    lastKey=key;
     if(t?.id!==round){clear();round=t?.id}
     const moving=animate&&!window.gameReduced&&!motion.matches&&!document.hidden;
     let delay=0,end=0;
@@ -147,10 +152,11 @@ export async function createScene(canvas,game,bytes,failed){
     const keep=new Set(live.values());
     const split=game==='blackjack'&&live.size&&items.some(d=>d.key.startsWith('p')&&!live.has(d.key)&&d.i===0);
     const next=new Map();
+    const inFlight=new Set();
     for(const d of items){
       let c=live.get(d.key);
       if(split&&d.key[0]==='p'){
-        c=[...keep].find(k=>k.value===d.value&&k.key[0]==='p');
+        c=[...keep].find(k=>k.seat===d.seat&&k.value===d.value&&k.key[0]==='p');
       }
       if(!c){
         const group=new T.Group(),front=face(d.value),back=face(null,true);
@@ -166,7 +172,10 @@ export async function createScene(canvas,game,bytes,failed){
       }else{
         keep.delete(c);
         c.delay=undefined;
-        if(c.value!==d.value){
+        if(online&&moving&&c.action==='deal'&&c.value===d.value&&c.start+c.scale*c.end>performance.now()){
+          // Another player can act before the last opening card lands.
+          inFlight.add(c);
+        }else if(c.value!==d.value){
           c.front.material=paper(d.value);
           c.action='reveal';
           delay=Math.max(delay,end);
@@ -185,14 +194,18 @@ export async function createScene(canvas,game,bytes,failed){
     }
     for(const c of keep)remove(c);
     live.clear();
-    const now=performance.now(),scale=slow?2:1;
+    // Keep even a ten-seat opening short compared with the server turn clock.
+    const now=performance.now(),scale=(slow?2:1)*(online?Math.min(.86,3600/Math.max(1,end)):1);
+    let resume=now;
+    for(const c of inFlight)resume=Math.max(resume,c.start+c.scale*c.beat);
     for(const [k,c] of next){
-      c.scale=scale;
-      c.start=moving&&c.delay!=null?now+c.delay*scale:-Infinity;
-      c.heard=c.landed=false;
       live.set(k,c);
+      if(inFlight.has(c))continue;
+      c.scale=scale;
+      c.start=moving&&c.delay!=null?resume+c.delay*scale:-Infinity;
+      c.heard=c.landed=false;
     }
-    return moving?Math.ceil(end*scale):0;
+    return moving&&end?Math.ceil(resume-now+end*scale):0;
   }
   function draw(now){
     if(disposed)return;
@@ -278,7 +291,15 @@ export async function createScene(canvas,game,bytes,failed){
   canvas.addEventListener('pointerleave',leave);
   canvas.addEventListener('webglcontextlost',failed);
   draw(performance.now());
-  return {sync,restart(){clear();lastKey=undefined},settle(){
+  function anchors(){
+    camera.updateMatrixWorld();
+    return places(game,lastState,narrow()).map(({x,z,front,width})=>{
+      const v=new T.Vector3(x,1.01,z).project(camera);
+      const edge=new T.Vector3(x+width,1.01,z).project(camera);
+      return {x:(1+v.x)*50,y:(1-v.y)*50+(front?9:game==='poker'?-14:-7.1),width:Math.abs(edge.x-v.x)*49};
+    });
+  }
+  return {sync,anchors,restart(){clear();lastKey=undefined},settle(){
     for(const c of live.values())c.start=-Infinity;
     prev=-Infinity;
     render(performance.now());

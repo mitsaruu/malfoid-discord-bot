@@ -688,7 +688,27 @@
   .blackjack-seat { flex-basis: 114px; }
 }
 
-/* Solo table. Keep the text table in the accessibility tree. */
+/* Multiplayer labels follow the projection of each hand on the felt. */
+.casino-3d .dealer-online .dealer-view{height:clamp(345px,calc(100dvh - 405px),710px)}
+.dealer-online .dealer-pot{left:2%;top:4%}
+.dealer-players span{
+  position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;
+  display:flex;align-items:center;gap:5px;padding:3px 7px;box-sizing:border-box;
+  background:#0b1c20ee;color:#f2d394;border:1px solid #68644f;border-radius:12px;
+  font:600 clamp(11px,1vw,14px)/1.15 system-ui;white-space:nowrap;overflow:hidden;
+}
+.dealer-players b{font-weight:600;overflow:hidden;text-overflow:ellipsis;color:#f6faf8}
+.dealer-players .mine{border-color:#9cdbc0}
+.dealer-players .current{background:#a8e7c7;border-color:#c5ffde;color:#142a24;box-shadow:0 0 12px #90e9bb55}
+.dealer-players .current b{color:inherit}
+.dealer-roster{border-block:1px solid #ffffff14;font-size:.83rem;color:#c4d6ce}
+.dealer-roster summary{cursor:pointer;padding:9px 14px}
+.dealer-roster div div{padding:6px 14px;overflow-wrap:anywhere;border-top:1px solid #ffffff0f}
+@media(max-width:850px){
+ .dealer-players span{flex-direction:column;gap:0;line-height:1.04;padding:2px 4px;border-radius:7px}
+ .dealer-players b{max-width:100%}
+}
+/* Both modes. Keep the text table in the accessibility tree. */
 .casino-3d :is(.blackjack-felt,.poker-table){
   position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;
   overflow:hidden;clip-path:inset(50%);pointer-events:none;

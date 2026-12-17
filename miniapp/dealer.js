@@ -8,7 +8,9 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
       <div class="dealer-badge"><span>Malfoid</span><strong></strong></div>
       <div class="dealer-pot"></div>
       <div class="dealer-hands"></div>
+      <div class="dealer-players"></div>
     </div>
+    <details class="dealer-roster" hidden><summary>Игроки и ставки</summary><div></div></details>
     <div class="dealer-info"><span role="status"></span><span class="dealer-caption"></span><span class="dealer-time"></span></div>`;
   table.before(section);
   const view = section.querySelector('.dealer-view');
@@ -18,6 +20,17 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
   const dealer = section.querySelector('strong');
   const pot = section.querySelector('.dealer-pot');
   const hands = section.querySelector('.dealer-hands');
+  const pins = section.querySelector('.dealer-players');
+  const roster = section.querySelector('.dealer-roster');
+  const list = roster.querySelector('div');
+  function positionSeats(){
+    if(!scene || solo || !pins.children.length) return;
+    scene.anchors().forEach(({x,y,width},i)=>{
+      const pin=pins.children[i];
+      if(pin) Object.assign(pin.style,{left:x+'%',top:y+'%',maxWidth:width+'%'});
+    });
+  }
+  new ResizeObserver(()=>requestAnimationFrame(positionSeats)).observe(view);
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.textContent = '3D';
@@ -40,7 +53,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
       clearTimeout(delayTimer);
       scene.restart();
       messageKey=undefined;
-      update(snapshot,true,true);
+      update(snapshot,solo,true);
     }
     repeat.onclick=replay;
     speed.onclick=()=>{
@@ -77,7 +90,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
     canvas.setAttribute('aria-hidden','true');
     view.prepend(canvas);
     try {
-      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=2'));
+      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=3'));
       if (gen !== generation) return;
       const result = await module.createScene(canvas,game,window.dealerPreview?.model,()=>{
         if (gen === generation) failed();
@@ -90,7 +103,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
       toggle.setAttribute('aria-pressed','true');
       section.hidden = false;
       root.classList.add('casino-3d');
-      update(snapshot, true, firstPreview);
+      update(snapshot, solo, firstPreview);
       firstPreview = false;
     } catch (e) {
       if (gen === generation) { console.warn('Malfoid 3D',e); failed(); }
@@ -102,8 +115,9 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
   function update(data, isSolo, animate) {
     snapshot = data;
     solo = isSolo;
-    toggle.hidden = !solo;
-    if (!solo || !enabled) {
+    toggle.hidden = false;
+    section.classList.toggle('dealer-online',!solo);
+    if (!enabled) {
       if (scene || loading) { reset(); toggle.textContent = '3D'; }
       return 0;
     }
@@ -113,12 +127,12 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
     }
     let duration;
     try {
-      duration = scene.sync(data, animate, slow);
+      duration = scene.sync(data, animate, slow, !solo);
       if (playback) playback.hidden = !data?.table;
     } catch (error) { console.warn('Malfoid 3D', error); failed(); return 0; }
     const t = data?.table;
     tick();
-    const key = JSON.stringify([t?.id, t?.turn, t?.phase, t?.status, t?.dealer, t?.players, t?.board, t?.seats, status.textContent]);
+    const key = JSON.stringify([solo,data?.user_id,t?.you,t?.id, t?.turn, t?.phase, t?.status, t?.dealer, t?.players, t?.board, t?.seats, status.textContent]);
     if (key === messageKey) return 0;
     messageKey = key;
     clearTimeout(delayTimer);
@@ -127,6 +141,12 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
       hands.replaceChildren();
       label.textContent = status.textContent;
       dealer.textContent = pot.textContent = extra.textContent = '';
+      pins.replaceChildren();
+      list.replaceChildren();
+      roster.hidden = solo || !t;
+      if(roster.hidden) roster.open=false;
+      pot.removeAttribute('aria-label');
+      dealer.parentElement.removeAttribute('aria-label');
       if (!t) return;
       const fmt = n => Number(n).toLocaleString('ru-RU');
       const net = n => (n>0?'+':'') + fmt(n);
@@ -137,6 +157,58 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
         tag.setAttribute('aria-label', text + ' · ' + (cards??[]).join(' '));
         hands.append(tag);
       };
+      if (!solo) {
+        const poker=game==='poker';
+        const players=poker?t.seats:t.players;
+        const lobby=t.phase==='lobby'||t.status==='lobby';
+        roster.querySelector('summary').textContent='Игроки и ставки · '+players.length;
+        players.forEach((p,i)=>{
+          const mine=poker?i===t.you:p.id===data.user_id;
+          const name=mine?'Вы':p.name;
+          const active=poker?t.actor===i:p.hands.some(h=>h.active);
+          const chip=document.createElement('span');
+          const line=document.createElement('div');
+          chip.classList.toggle('current',active);
+          chip.classList.toggle('mine',mine);
+          let brief,full;
+          if(poker){
+            const role=[t.dealer===i?'D':'',t.small_blind_seat===i?'SB':'',t.big_blind_seat===i?'BB':''].filter(Boolean).join(' ');
+            brief=p.folded?'Пас':p.won?'+'+fmt(p.won):p.all_in?'Олл-ин':fmt(p.stack);
+            const cards=p.cards?.join(' ')??(lobby||p.folded?'':'Карты закрыты');
+            full=[role,cards,'Стек '+fmt(p.stack),p.street_bet?'Ставка '+fmt(p.street_bet):'',
+              p.folded?'Пас':'',p.all_in?'Олл-ин':'',p.won?'Выигрыш '+fmt(p.won):'',p.returned?'Возврат '+fmt(p.returned):''].filter(Boolean).join(' · ');
+          }else{
+            brief=p.hands.map(h=>(h.active&&p.hands.length>1?'›':'')+h.total).join('/')||fmt(p.bet);
+            full=p.hands.map(h=>[h.active?'Ходит':'',h.cards.join(' ')+' = '+h.total,
+              'Ставка '+fmt(h.bet),h.payout!=null?'Итог '+net(h.payout-h.bet):''].filter(Boolean).join(' · ')).join(' / ')||'Ставка '+fmt(p.bet);
+          }
+          const who=document.createElement('b');
+          who.textContent=name;
+          chip.append(who,document.createTextNode(brief));
+          line.textContent=(i+1)+'. '+name+' · '+full;
+          chip.title=line.textContent;
+          pins.append(chip);
+          list.append(line);
+        });
+        if(poker){
+          pot.textContent='Банк · '+fmt(t.pot);
+          const me=t.seats[t.you];
+          extra.textContent=me?.cards?'Карты · '+me.cards.join(' '):'';
+          const last=table.querySelector('.poker-last:not([hidden])');
+          if(last)extra.textContent+=(extra.textContent?'   ·   ':'')+last.textContent;
+        }else{
+          dealer.textContent=t.dealer?.total??'';
+          const mine=players.find(p=>p.id===data.user_id);
+          if(mine){
+            const stake=mine.hands.reduce((sum,h)=>sum+h.bet,0)||mine.bet;
+            pot.textContent='Ставка · '+fmt(stake);
+            if(t.phase==='result'&&!t.refunded)extra.textContent='Итог · '+net(mine.hands.reduce((s,h)=>s+h.payout-h.bet,0));
+            else extra.textContent=mine.hands.map(h=>(h.active?'› ':'')+h.cards.join(' ')+' = '+h.total).join('  /  ');
+          }
+        }
+        positionSeats();
+        return;
+      }
       if (game === 'blackjack') {
         const mine = t.players.find(p=>p.id === data.user_id)?.hands ?? [];
         dealer.textContent = t.dealer?.total ?? '';
@@ -166,6 +238,9 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
         }
       }
     }
+    // A poll or somebody else's move must never block online controls or
+    // cut off a running deal just because the turn/clock changed.
+    if (!solo) { summary(); return duration; }
     if (duration) {
       controls.inert = true;
       label.textContent = 'Malfoid раздаёт карты…';
