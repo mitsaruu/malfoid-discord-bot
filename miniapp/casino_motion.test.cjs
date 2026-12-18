@@ -897,3 +897,24 @@ test("mines only sounds the requested tile, including a confirmed reveal recover
   await f.respond("state", { ...state, round: { ...round, status: "lost" } });
   assert.deepEqual(f.sounds, ["mines.safe", "mines.blast"]);
 });
+
+test("first mines tile starts once and reveals exactly the selected cell", async () => {
+  const f = fixture("mines");
+  const state = { balance:500, revision:4, min_bet:1, max_bet:500, idle_seconds:900, house_edge_bps:100 };
+  f.view.show();
+  await f.respond("state",state);
+  f.nodes("mines-form")[0].reportValidity = () => true;
+  const tile = f.nodes("mines-tile")[7];
+  tile.dispatchEvent(new Event("click"));
+  tile.dispatchEvent(new Event("click"));
+  assert.equal(f.calls.filter(c => c.action === "start").length,1);
+  assert.equal(f.calls.at(-1).fields.expected_round,4);
+  const round = {id:"new",status:"active",cells:Array(25).fill("hidden"),mine_count:3,
+    safe_count:0,stake:1,multiplier:100,remaining_ms:1000};
+  await f.respond("start",{...state,round});
+  assert.equal(f.calls.at(-1).fields.cell,7);
+  assert.equal(f.calls.at(-1).fields.round_id,"new");
+  round.cells[7]="safe";
+  await f.respond("reveal",{...state,round:{...round,safe_count:1}});
+  assert.deepEqual(f.sounds,["mines.safe"]);
+});

@@ -353,7 +353,8 @@ function createRocketChart(canvas) {
     const left = width < 365 ? 51 : 57;
     const right = width - (width < 365 ? 22 : 30);
     const bottom = height - 34;
-    const top = 25;
+    // Keep labels and flight path below the readout, extend the grid behind it.
+    const top = (canvas.previousElementSibling?.offsetHeight || 0) + 25;
     const time = Math.max(0, elapsed);
     const timeLimit = Math.max(10500, time + 4000);
     const factorLimit = Math.max(250, factor * 1.12 + 70);
@@ -384,11 +385,18 @@ function createRocketChart(canvas) {
       ctx.lineTo(right, lineY);
       ctx.fillText(tickFactor.format(value / 100) + "×", left - 8, lineY + 4);
     }
+    const spacing = bottom - yFor(100 + factorStep);
+    if (spacing > 0) {
+      for (let y = yFor(Math.floor(factorLimit / factorStep) * factorStep) - spacing; y >= 18; y -= spacing) {
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+      }
+    }
     ctx.textAlign = "center";
     const timeStep = timeLimit > 15500 ? 4000 : width < 365 ? 2500 : 2000;
     for (let value = 0; value <= timeLimit; value += timeStep) {
       const lineX = xFor(value);
-      ctx.moveTo(lineX, top);
+      ctx.moveTo(lineX, 18);
       ctx.lineTo(lineX, bottom);
       ctx.fillText(tickTime.format(value / 1000) + " с", lineX, bottom + 21);
     }

@@ -359,8 +359,8 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     try {
       const state = await inventoryRequest(null, undefined, pending.signal);
       if (!box.open) return;
-      const album = petAlbum35(state.pets, library.species, showPetArt, state.secret_sprite);
-      loading.textContent = "Виды на складе · "+album.count;
+      const album = petAlbum35(state.pets, library.species, showPetArt, state.secret_sprite, state.album);
+      loading.textContent = "Открыто видов · "+album.count;
       album.render(box);
     } catch (error) {
       loading.textContent = error.message;
@@ -381,10 +381,10 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
       for (const item of casesById.values()) {
         for (const pet of item.pets || []) all.set(pet.key || pet.name, pet);
       }
-      const album = petAlbum35(state.pets, all, showPetArt, state.secret_sprite);
+      const album = petAlbum35(state.pets, all, showPetArt, state.secret_sprite, state.album);
       collection.innerHTML = '<div><h2>Моя коллекция</h2><button type="button">Профиль →</button></div><div class="metrics35"></div><progress></progress><div><button type="button">Открыть альбом</button><button type="button">На склад →</button></div>';
       const metrics = collection.querySelector(".metrics35");
-      for (const [label, value] of [["Виды на складе", album.count], ["Активные", state.pets.filter(p=>p.active).length+" / "+state.active_limit], ["Доход в час", "+"+Number(state.hourly_income).toLocaleString("ru-RU")]]) {
+      for (const [label, value] of [["Открыто видов", album.count], ["Активные", state.pets.filter(p=>p.active).length+" / "+state.active_limit], ["Доход в час", "+"+Number(state.hourly_income).toLocaleString("ru-RU")]]) {
         const cell = document.createElement("span");
         const amount = document.createElement("strong");
         amount.textContent = value;

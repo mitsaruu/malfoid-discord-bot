@@ -91,9 +91,19 @@
   background: radial-gradient(ellipse at 75% 4%, #26332c, transparent 65%), var(--inset);
 }
 
-.rocket-scene { transition: border-color .24s ease; }
+.rocket-scene { position:relative; isolation:isolate; transition: border-color .24s ease; }
 .rocket[data-phase="crashed"] .rocket-scene { border-color: #7f514d; }
-.rocket-hud { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 17px 19px 0; }
+.rocket-hud::before {
+  content:"";
+  position:absolute;
+  inset:0 0 -18px;
+  z-index:-1;
+  background:linear-gradient(#12122155,transparent);
+  backdrop-filter:blur(1.6px);
+  mask-image:linear-gradient(black 80%,transparent);
+  pointer-events:none;
+}
+.rocket-hud { position: relative; z-index:1; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 17px 19px 0; }
 .rocket-phase { display: flex; gap: 7px; align-items: center; align-self: start; color: var(--rocket-muted); font-size: 12px; }
 .rocket-phase i { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--rocket-accent); box-shadow: 0 0 10px var(--rocket-accent); }
 .rocket[data-phase="flying"] .rocket-phase i { animation: rocket-signal 1.45s ease-in-out infinite; }
@@ -101,7 +111,8 @@
 .rocket-clock strong { display: block; margin-top: 3px; font: 13px ui-monospace, Consolas, monospace; }
 .rocket-readout { grid-column: 1 / -1; text-align: center; min-width: 0; }
 .rocket-readout strong { display: block; margin: 3px 0 0; font-size: clamp(44px, 8vw, 83px); letter-spacing: -.062em; line-height: 1; color: var(--rocket-accent); }
-.rocket-chart { display: block; width: 100%; height: clamp(235px, 45vh, 460px); }
+.rocket-scene::after { content:""; display:block; height:clamp(235px,45vh,460px); }
+.rocket-chart { position:absolute; inset:0; display:block; width:100%; height:100%; }
 
 .rocket-history h2 { margin: 10px 12px 3px; color: var(--text); font-size: 13px; text-align: center; }
 .rocket-history p { margin: 8px 12px 12px; color: var(--rocket-muted); font-size: 12px; }
@@ -279,7 +290,7 @@
   .rocket-layout { gap: 10px; }
   .rocket[data-phase="flying"] .rocket-scene { position: sticky; top: 0; z-index: 2; }
   .rocket-header { margin-bottom: 13px; }
-  .rocket-chart { height: clamp(185px, 34vh, 310px); }
+  .rocket-scene::after { height: clamp(185px, 34vh, 310px); }
   .rocket:is([data-phase="countdown"], [data-phase="flying"]) { padding-bottom: 79px; }
   .rocket:is([data-phase="countdown"], [data-phase="flying"]) .rocket-primary {
     position: fixed;

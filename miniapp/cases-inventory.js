@@ -20,6 +20,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   let view = null;
   let pets = [];
   let secretSprite = null;
+  let discoveries = [];
   let selling = false;
   let ready = false;
   let mutating = false;
@@ -188,7 +189,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   function renderPets() {
     library=document.getElementById("game-lobby")?.library;
     album.hidden=!library;
-    const albumView = petAlbum35(pets, library?.species || new Map(), showPetArt, secretSprite);
+    const albumView = petAlbum35(pets, library?.species || new Map(), showPetArt, secretSprite, discoveries);
     album.textContent = "Альбом · "+albumView.count;
     album.onclick = () => albumView.render(library.dialog(album.textContent));
     const cards = [...pets].sort((a,b)=>metric(b)-metric(a)).map((entry) => {
@@ -309,6 +310,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
       capacity = state.capacity;
       activeLimit = state.active_limit;
       secretSprite = state.secret_sprite;
+      discoveries = state.album || [];
       const ids = new Set(pets.map((entry) => entry.id));
       for (const id of selected) if (!ids.has(id)) selected.delete(id);
       if (!ids.has(moving)) moving = null;
@@ -409,9 +411,10 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   };
 }
 
-function petAlbum35(entries, catalogue, showArt, sprite) {
+function petAlbum35(entries, catalogue, showArt, sprite, discoveries = []) {
   const identity = pet => pet.rarity === "secret" ? "secret" : pet.key || pet.name;
   const owned = new Map(entries.map(entry => [identity(entry.pet), entry.pet]));
+  for (const pet of discoveries) owned.set(identity(pet), pet);
   const species = new Map([...catalogue.values()].map(pet => [identity(pet), pet]));
   for (const [key, pet] of owned) species.set(key, pet);
   return {
@@ -432,7 +435,7 @@ function petAlbum35(entries, catalogue, showArt, sprite) {
         grid.append(tile);
       }
       const caption = document.createElement("p");
-      caption.textContent = profile ? "Виды на складе" : "Силуэты показывают, каких питомцев сейчас нет на складе.";
+      caption.textContent = profile ? "Открытые виды" : "Силуэты показывают, каких питомцев вы ещё не получали.";
       box.append(caption, grid);
     }
   };

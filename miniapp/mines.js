@@ -60,7 +60,12 @@
   const tiles = Array.from({ length: 25 }, (_, index) => {
     const tile = button("·", "mines-tile");
     tile.addEventListener("click", () => {
-      if (snapshot?.round?.status !== "active" || snapshot.round.cells[index] !== "hidden") return;
+      if (pending || !visible || !ready || !snapshot) return;
+      if (snapshot.round?.status !== "active") {
+        if (performance.now() < unlock || !form.reportValidity()) return;
+        return mutate("start", { expected_round: snapshot.revision, bet: bet.value, mine_count: Number(mineCount.value) }, index);
+      }
+      if (snapshot.round.cells[index] !== "hidden") return;
       mutate("reveal", { round_id: snapshot.round.id, cell: index });
     });
     grid.append(tile);
@@ -93,6 +98,8 @@
   for(const field of [bet,mineCount])field.addEventListener("input",forecast);
   layout.append(panel, field);
   root.replaceChildren(header, layout, rules);
+  const journal = window.roundJournal?.(root);
+  let unlock = 0;
 
   let visible = false;
   let view = 0;
@@ -117,12 +124,17 @@
   }
 
   function accept(result) {
+    const r = result.round;
+    if (r && r.status !== "active" && snapshot?.round?.status === "active") {
+      unlock = performance.now() + 900;
+      journal?.(r, r.status === "lost" ? "✹ Мина" : r.status === "paid" ? "◆ Выплата" : "↩ Возврат");
+    }
     snapshot = result;
     expiresAt = performance.now() + (result.round?.remaining_ms ?? 0);
     ready = true;
     failure = "";
     if (!bet.value) bet.value = String(result.min_bet);
-    setText(rules, `Открывай клетки и забирай монеты после любого удачного хода. ` +
+    setText(rules, `Нажатие на клетку вне раунда запускает новую ставку. Открывай клетки и забирай монеты после любого удачного хода. ` +
       `Через ${result.idle_seconds / 60} мин бездействия сервер выплатит выигрыш. Если ни одной клетки не открыто, ставка вернётся. ` +
       `Теоретическое преимущество игры — ${number.format(result.house_edge_bps / 100)}%. ` +
       `Коэффициент округляется вниз до сотых, выплата — до целой монеты.`);
@@ -170,7 +182,7 @@
     for (const [index, tile] of tiles.entries()) {
       const state = round?.cells[index] ?? "hidden";
       const [icon, description] = tileViews[state];
-      tile.disabled = blocked || !active || state !== "hidden";
+      tile.disabled = blocked || (active && state !== "hidden");
       if (tile.dataset.state !== state) {
         const newlyOpened = tile.dataset.state === "hidden";
         tile.classList.toggle("mines-tile--exploded", index === confirmedCell && state === "hit");
@@ -213,7 +225,7 @@
     }
   }
 
-  async function mutate(action, fields) {
+  async function mutate(action, fields, firstCell = null) {
     if (!visible || pending || !ready) return;
     const current = view;
     clearTimeout(poll);
@@ -223,6 +235,11 @@
     render();
     try {
       accept(await request(action, fields));
+      if (firstCell !== null && visible && view === current && snapshot.round?.status === "active") {
+        action = "reveal";
+        fields = {round_id: snapshot.round.id, cell: firstCell};
+        accept(await request(action, fields));
+      }
     } catch (error) {
       actionError = error.message || "Не удалось подтвердить ход.";
       ready = false;
@@ -284,5 +301,37 @@
       clearTimeout(poll);
       clearInterval(clock);
     },
+  };
+};
+
+window.roundJournal = function(root) {
+  const panel = document.createElement("section");
+  panel.className = "journal36";
+  panel.hidden = true;
+  const title = document.createElement("strong");
+  const list = document.createElement("div");
+  panel.append(title,list);
+  root.append(panel);
+  const number = n => n.toLocaleString("ru-RU");
+  const signed = n => (n>0?"+":"")+number(n);
+  let total=0, last;
+  return (round,label) => {
+    if(last===round.id) return;
+    last=round.id;
+    const net=(round.payout||0)-round.stake;
+    total+=net;
+    title.textContent="История раундов · за сессию "+signed(total)+" мон.";
+    const row=document.createElement("div");
+    row.className="round36";
+    const time=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+    for(const text of [time,label,number(round.stake)+" → "+number(round.payout||0),signed(net)]) {
+      const col=document.createElement("span");
+      col.textContent=text;
+      row.append(col);
+    }
+    row.lastChild.style.color=net<0?"#ff969e":"#a8e9c8";
+    list.prepend(row);
+    if(list.childElementCount>30) list.lastChild.remove();
+    panel.hidden=false;
   };
 };
