@@ -170,6 +170,11 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
     };
     select.onchange();
   }
+  document.addEventListener("malfoid:stars",()=>{
+    if(!library || !root.isConnected)return;
+    for(const star of root.querySelectorAll(".pet-more button[aria-pressed]"))star.refreshStar?.();
+    syncControls();
+  });
   function renderPets() {
     library=document.getElementById("game-lobby")?.library;
     album.hidden=!library;
@@ -195,9 +200,11 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
         star.title=liked(entry.id)?"Снять защиту от продажи":"В избранное и защитить от продажи";
         star.setAttribute("aria-label",star.title);
       }
+      star.refreshStar=paintStar;
       star.onclick=()=>{
         library.prefs.pets=liked(entry.id)?library.prefs.pets.filter(id=>id!==entry.id):[...library.prefs.pets,entry.id];
         library.save();paintStar();syncControls();
+        void library.player?.sync({kind:"pets",item:String(entry.id),on:liked(entry.id)});
       };
       if(library){paintStar();buttons.append(info,star);card.append(buttons);}
       card.dataset.rarity = entry.pet.rarity;

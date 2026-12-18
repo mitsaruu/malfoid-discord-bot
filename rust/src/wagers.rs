@@ -32,7 +32,11 @@ pub fn place(
     Ok(result)
 }
 
-pub(crate) fn place_on(
+pub(crate) fn place_on(tx: &Transaction<'_>, round: u64, ticket: u64, guild: u64, user: u64, bet: &str, minimum: i64) -> rusqlite::Result<Result<i64, String>> {
+    place_game(tx, round, ticket, guild, user, bet, minimum, "casino", None)
+}
+
+pub(crate) fn place_game(
     tx: &Transaction<'_>,
     round: u64,
     ticket: u64,
@@ -40,6 +44,8 @@ pub(crate) fn place_on(
     user: u64,
     bet: &str,
     minimum: i64,
+    game: &str,
+    confirmed: Option<i64>,
 ) -> rusqlite::Result<Result<i64, String>> {
     let balance: i64 = tx.query_row(
         "SELECT COALESCE(balance, 0) FROM economy WHERE guild_id = ?1 AND user_id = ?2",
@@ -57,6 +63,10 @@ pub(crate) fn place_on(
             money_text(balance)
         )));
     }
+    if let Some(reason) = crate::profile::check(tx, guild, user, amount, confirmed)? {
+        return Ok(Err(reason));
+    }
+    crate::profile::open(tx, guild, user, game, round, ticket, amount)?;
     tx.execute(
         "INSERT INTO game_wagers (ticket, round_id, guild_id, user_id, amount) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![ticket as i64, round as i64, guild as i64, user as i64, amount],
@@ -71,6 +81,10 @@ pub fn settle(db: &Database, round: u64, payouts: &[(u64, i64)]) -> rusqlite::Re
 }
 
 pub(crate) fn settle_on(tx: &Transaction<'_>, round: u64, payouts: &[(u64, i64)]) -> rusqlite::Result<()> {
+    payout_on(tx, round, payouts, false)
+}
+
+pub(crate) fn payout_on(tx: &Transaction<'_>, round: u64, payouts: &[(u64, i64)], refund: bool) -> rusqlite::Result<()> {
     let total: i64 = tx.query_row(
         "SELECT COUNT(*) FROM game_wagers WHERE round_id = ?1",
         [round as i64],
@@ -89,6 +103,7 @@ pub(crate) fn settle_on(tx: &Transaction<'_>, round: u64, payouts: &[(u64, i64)]
             params![round as i64, ticket as i64],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
+        crate::profile::close(tx, ticket, payout, refund)?;
         if payout > 0 {
             change_balance(tx, guild as u64, user as u64, payout)?;
         }
@@ -126,6 +141,7 @@ pub fn refund(db: &Database, round: Option<u64>) -> rusqlite::Result<usize> {
         for (guild, user, amount) in rows {
             change_balance(tx, guild as u64, user as u64, amount)?;
         }
+        tx.execute("UPDATE game_journal SET paid=stake, kind=1, closed=unixepoch() WHERE closed IS NULL AND ticket IN (SELECT ticket FROM game_wagers WHERE round_id=?)", [round as i64])?;
         tx.execute("DELETE FROM game_wagers WHERE round_id = ?1", [round as i64])
     })
 }

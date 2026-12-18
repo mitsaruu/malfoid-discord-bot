@@ -683,6 +683,9 @@ pub(crate) fn sell_inventory_pets(
         }
         let mut animals = Vec::with_capacity(ids.len());
         for id in ids {
+            if crate::profile::protected(tx, wallet.guild, wallet.user, *id)? {
+                return Ok(Err("Питомец защищён от продажи. Сними звезду на складе."));
+            }
             let animal = Database::own_pet_on(tx, *id, wallet.guild, wallet.user)?
                 .and_then(|pet| find_species(&pet.species).map(|species| (pet, species)));
             let Some(animal) = animal else {

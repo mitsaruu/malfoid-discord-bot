@@ -434,7 +434,7 @@ impl State {
                             return Ok(Err("Укажите ставку в монетах.".into()));
                         };
                         let ticket = if next.players.is_empty() { next.id } else { rand::random() };
-                        let amount = match wagers::place_on(tx, next.id, ticket, wallet.guild, wallet.user, bet, minimum)? {
+                        let amount = match wagers::place_game(tx, next.id, ticket, wallet.guild, wallet.user, bet, minimum, "blackjack", body["confirmed"].as_i64())? {
                             Ok(amount) => amount,
                             Err(error) => return Ok(Err(error)),
                         };
@@ -458,6 +458,7 @@ impl State {
                         if removed != 1 {
                             return Err(rusqlite::Error::InvalidQuery);
                         }
+                        crate::profile::close(tx, player.hands[0].ticket, player.bet, true)?;
                         change_balance(tx, wallet.guild, wallet.user, player.bet)?;
                     }
                     "start" => next.start(now),
@@ -466,7 +467,7 @@ impl State {
                         let ticket = rand::random();
                         let (seat, _) = next.current.unwrap();
                         let bet = next.players[seat].bet.to_string();
-                        if let Err(error) = wagers::place_on(tx, next.id, ticket, wallet.guild, wallet.user, &bet, 1)? {
+                        if let Err(error) = wagers::place_game(tx, next.id, ticket, wallet.guild, wallet.user, &bet, 1, "blackjack", body["confirmed"].as_i64())? {
                             return Ok(Err(error));
                         }
                         next.play(action, Some(ticket), now);

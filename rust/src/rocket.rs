@@ -656,7 +656,12 @@ pub fn read(data: &Data, player: Player) -> rusqlite::Result<Value> {
     game.response(data, player, now, None)
 }
 
-pub fn start(
+#[cfg(test)]
+fn start(data: &Shared, player: Player, name: &str, face: &str, bet: &str, auto: Option<&str>, expected: Option<u64>) -> rusqlite::Result<Result<Value, String>> {
+    start_confirmed(data,player,name,face,bet,auto,expected,None)
+}
+
+pub fn start_confirmed(
     data: &Shared,
     player: Player,
     name: &str,
@@ -664,6 +669,7 @@ pub fn start(
     bet: &str,
     auto: Option<&str>,
     expected: Option<u64>,
+    confirmed: Option<i64>,
 ) -> rusqlite::Result<Result<Value, String>> {
     let auto = match auto {
         Some(raw) => match parse_auto(raw) {
@@ -702,7 +708,7 @@ pub fn start(
         if accepted_at >= launch {
             return Ok(Err(closed.into()));
         }
-        let stake = wagers::place_on(
+        let stake = wagers::place_game(
             tx,
             ticket,
             ticket,
@@ -710,6 +716,7 @@ pub fn start(
             player.1,
             bet,
             data.economy.min_bet,
+            "rocket", confirmed,
         )?;
         Ok(stake.map(|stake| (stake, accepted_at)))
     })? {

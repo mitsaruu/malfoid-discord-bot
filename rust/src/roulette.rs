@@ -358,6 +358,7 @@ impl Table {
 }
 
 struct Wager<'a> {
+    confirmed: Option<i64>,
     round_id: u64,
     request_id: &'a str,
     bet: &'a str,
@@ -390,6 +391,7 @@ impl<'a> Wager<'a> {
             .and_then(Space::parse)
             .ok_or("Выберите клетку на столе.")?;
         Ok(Self {
+            confirmed: body["confirmed"].as_i64(),
             round_id,
             request_id,
             bet,
@@ -461,7 +463,7 @@ impl State {
                     } else {
                         new_id()
                     };
-                    Ok(wagers::place_on(tx, round.id, ticket, wallet.guild, wallet.user, wager.bet, MIN_BET)?
+                    Ok(wagers::place_game(tx, round.id, ticket, wallet.guild, wallet.user, wager.bet, MIN_BET, "roulette", wager.confirmed)?
                         .map(|amount| Bet {
                             ticket,
                             user: wallet.user,

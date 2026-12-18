@@ -158,7 +158,7 @@ impl MinesRound {
             MinesResult::Paid { payout, .. } => payout,
             MinesResult::Refunded => self.stake,
         };
-        wagers::settle(db, self.id, &[(self.id, payout)])?;
+        db.transaction(|tx| wagers::payout_on(tx, self.id, &[(self.id, payout)], matches!(result, MinesResult::Refunded)))?;
         self.result = Some(result);
         Ok(())
     }
@@ -263,7 +263,7 @@ fn handle_mines(
                 wallet.open(tx)?;
                 let id = available_wager_id(tx, Some(revision))?;
                 Ok(
-                    wagers::place_on(tx, id, id, wallet.guild, wallet.user, bet, minimum)?
+                    wagers::place_game(tx, id, id, wallet.guild, wallet.user, bet, minimum, "mines", body["confirmed"].as_i64())?
                         .map(|stake| (id, stake)),
                 )
             })?;
@@ -464,6 +464,12 @@ fn handle_coinflip(
             let Some(bet) = body["bet"].as_str() else {
                 return Ok(Err("Укажи ставку в монетах.".into()));
             };
+            let available = wallet.open(tx)?.0;
+            if let Ok(amount) = parse_bet(bet, available, minimum) {
+                if let Some(reason) = crate::profile::check(tx,wallet.guild,wallet.user,amount,body["confirmed"].as_i64())? {
+                    return Ok(Err(reason));
+                }
+            }
             let result = CoinSide::roll();
             let multiplier = side.payout_multiplier(result);
             let (stake, new_balance) = match settle_bet_on(tx, wallet, bet, minimum, multiplier)? {
@@ -471,6 +477,8 @@ fn handle_coinflip(
                 Err(error) => return Ok(Err(error)),
             };
             let id = available_wager_id(tx, previous)?;
+            crate::profile::open(tx,wallet.guild,wallet.user,"coinflip",id,id,stake)?;
+            crate::profile::close(tx,id,stake*multiplier,false)?;
             let receipt = json!({
                 "id": id.to_string(), "side": side.key(), "result": result.key(),
                 "stake": stake, "payout": stake * multiplier,
@@ -534,6 +542,9 @@ fn handle_slots(
             }
 
             let id = available_wager_id(tx, previous)?;
+            if let Some(reason) = crate::profile::check(tx,wallet.guild,wallet.user,total_stake,body["confirmed"].as_i64())? {
+                return Ok(Err(reason));
+            }
             let bet = stake.to_string();
             let mut rng = rand::rng();
             let mut boards = Vec::with_capacity(count);
@@ -541,7 +552,7 @@ fn handle_slots(
             for index in 0..count {
                 let ticket = if index == 0 { id } else { available_wager_id(tx, previous)? };
                 // The full stake was checked before placing any tickets. A failed placement rolls back the round.
-                wagers::place_on(tx, id, ticket, wallet.guild, wallet.user, &bet, minimum)?
+                wagers::place_game(tx, id, ticket, wallet.guild, wallet.user, &bet, minimum, "slots", Some(stake))?
                     .map_err(|_| rusqlite::Error::InvalidQuery)?;
                 let grid: SlotGrid = std::array::from_fn(|_| {
                     std::array::from_fn(|_| rng.random_range(0..SLOT_SYMBOLS.len()))

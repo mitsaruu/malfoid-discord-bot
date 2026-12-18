@@ -343,6 +343,16 @@ async function api(path, body, { onProgress, signal = AbortSignal.timeout(path =
     if (signal?.aborted) throw signal.reason;
     return {};
   });
+  // Only retry a rejected wager, with its exact server-calculated cost and original revision.
+  const challenge = /^(?:Подтвердите ставку): (\d+)$/.exec(data.bet_error || data.error);
+  if (challenge && body && body.confirmed == null && (path.startsWith("api/games/") || path === "api/rocket/start")) {
+    const confirmed = Number(challenge[1]), game = activeGame;
+    if (await gameLobby.library?.player?.approve(confirmed) && activeGame === game && !signal.aborted) {
+      return api(path, { ...body, confirmed }, { signal });
+    }
+    if (data.bet_error) data.bet_error = "Ставка отменена.";
+    else data.error = "Ставка отменена.";
+  }
   if (!response.ok) {
     const error = new Error(data.error || "Сервер бота не ответил (" + response.status + ")");
     error.status = response.status;
@@ -926,6 +936,8 @@ async function start() {
           openGame(game, options);
           window.scrollTo(0, 0);
         }});
+      gameLobby.library.player = createPlayerProfile(gameLobby.library, activityProfile, api);
+      void gameLobby.library.player.sync();
     }
     gameSwitch.hidden = false;
     document.getElementById("game-audio").hidden = false;

@@ -203,6 +203,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     const star=stars[k]=button('arc-star','',()=>{
       prefs.stars=prefs.stars.includes(k)?prefs.stars.filter(v=>v!==k):[k,...prefs.stars];
       if(prefs.stars.includes(k))tab=0;
+      void root.library?.player?.sync({kind:'stars',item:k,on:prefs.stars.includes(k)});
       save();refresh();
       if(!window.gameReduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)star.querySelector('svg').animate([{transform:'scale(.7)'},{transform:'scale(1.33) rotate(-12deg)'},{transform:'none'}],{duration:320});
     });
@@ -581,7 +582,11 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     const game=document.hidden?'':now;
     try{
       const data=await api('api/library',{game});
-      if(game==='lobby'&&now===game){stats=data;refresh()}
+      if(game==='lobby'&&now===game){
+        stats=data;refresh();
+        root.library?.player?.updateCash();
+        void root.library?.player?.sync();
+      }else if(game==='cases'&&now===game)void root.library?.player?.sync()
     }catch{/* Keep the catalog usable without presence. */}
   }
   setInterval(()=>{if(!document.hidden&&(now==='lobby'||names[now]))void pulse()},22000);
@@ -609,5 +614,6 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }
     if(k==='lobby'||names[k])void pulse();
   }
-  return {enter,observe,prefs,save,dialog,species};
+  return {enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
+    get stats(){return stats},get incoming(){return incoming},get games(){return games}};
 }

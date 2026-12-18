@@ -12,6 +12,26 @@ use rusqlite::{Error, TransactionBehavior};
 const MIN_STAKE: i64 = 10;
 
 impl Bank for Data {
+    fn consent(&self,g:u64,u:u64,stake:i64,b:&serde_json::Value)->Result<(),String>{
+        if stake>0 {
+            if let Some(reason)=crate::profile::check(&self.db.lock(),g,u,stake,b["confirmed"].as_i64()).map_err(bank_error)? {
+                return Err(reason);
+            }
+        }
+        Ok(())
+    }
+
+    fn practice(&self,g:u64,round:u64,players:&[u64],loser:Option<u64>)->Result<(),String>{
+        self.db.transaction(|tx|{
+            for &u in players {
+                crate::profile::record(tx,g,u,crate::profile::ResultRow {
+                    game:"durak",key:&round.to_string(),stake:0,paid:0,
+                    score:match loser { None=>0,Some(id) if id==u=>-1,_=>1 }
+                })?;
+            }
+            Ok(())
+        }).map_err(bank_error)
+    }
     fn reserve(
         &self,
         round: u64,
@@ -71,7 +91,7 @@ fn reserve(
         }
         .open(&tx)?;
         if let Err(message) =
-            wagers::place_on(&tx, round, rand::random(), guild, user, &bet, MIN_STAKE)?
+            wagers::place_game(&tx, round, rand::random(), guild, user, &bet, MIN_STAKE, "durak", Some(stake))?
         {
             return Ok(Err(format!("{name}: {message}")));
         }

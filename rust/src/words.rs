@@ -491,6 +491,14 @@ pub async fn make_guess_for_day(data: &Data, guild: u64, user: u64, name: &str, 
             crate::economy::credit_regular_income(&tx, wallet, coins, db::now())?;
         }
     }
+    if game.finished() {
+        let won = game.won();
+        crate::profile::record(&tx, guild, user, crate::profile::ResultRow {
+            game: "words", key: &format!("{}/{}",game.day,lang.key()), stake: 0,
+            paid: if won { reward(&data.words.settings.get(lang).rewards, game.guesses.len()).max(0) } else { 0 },
+            score: if won {1} else {-1},
+        })?;
+    }
     tx.commit()?;
     Ok((game, None))
 }

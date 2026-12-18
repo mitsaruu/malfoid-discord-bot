@@ -147,10 +147,10 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
     match name.as_str() {
         "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "profile.js" | "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
-        "dealer-hall.webp" | "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
+        "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
@@ -246,6 +246,12 @@ fn check_game_channel(data: &crate::Data, session: &Session, command: &str) -> R
         return Ok(());
     }
     Err(json_error("Эта игра доступна только в игровом канале сервера.", StatusCode::FORBIDDEN))
+}
+
+async fn player_profile(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
+    let (_, s) = app.authorized(&headers, Some("games"), false).await?;
+    let profile = crate::profile::sync(&app.data.db, s.guild, s.user, &body).map_err(failed)?;
+    Ok(Json(profile).into_response())
 }
 
 // Only count recently visible game screens, once per member in the same guild.
@@ -720,7 +726,7 @@ async fn rocket_start(State(app): State<App>, headers: HeaderMap, Json(body): Js
         _ => return Err(bad()),
     };
     let (_, session) = app.authorized(&headers, Some("rocket"), true).await?;
-    let state = rocket::start(&app.data, (session.guild, session.user), &session.name, &session.face, bet, auto, expected)
+    let state = rocket::start_confirmed(&app.data, (session.guild, session.user), &session.name, &session.face, bet, auto, expected, body["confirmed"].as_i64())
         .map_err(failed)?.map_err(|error| json_error(&error, StatusCode::CONFLICT))?;
     Ok(Json(state).into_response())
 }
@@ -779,7 +785,19 @@ async fn casino_action(
         match game.as_str() {
             "exchange" => Ok(crate::exchange::handle(&data.db, &data.market, session.wallet(&data), &action, &body)?),
             "durak" if action.starts_with("online_") => Ok(data.durak_online.handle_with_bank(data.as_ref(), guild, user, name, &action, &body)),
-            "durak" => Ok(data.durak.handle(guild, user, &action, &body)),
+            "durak" => {
+                let state = data.durak.handle(guild, user, &action, &body);
+                if let Ok(value) = &state {
+                    let hand = &value["game"];
+                    if let Some(status @ ("won" | "lost" | "draw")) = hand["status"].as_str() {
+                        crate::profile::record(&data.db.lock(), guild, user, crate::profile::ResultRow {
+                            game: "durak", key: hand["revision"].as_str().unwrap_or_default(),
+                            stake: 0, paid: 0, score: match status { "won" => 1, "lost" => -1, _ => 0 }
+                        })?;
+                    }
+                }
+                Ok(state)
+            },
             "poker" => crate::poker::handle(&data, guild, user, name, &action, &body),
             "blackjack" => crate::table_blackjack::handle(&data, guild, user, name, &action, &body),
             "roulette" => Ok(crate::roulette::handle(&data, guild, user, name, &action, &body)?),
@@ -1380,6 +1398,7 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/config", get(config))
         .route("/api/token", post(token))
         .route("/api/library", post(library))
+        .route("/api/profile", post(player_profile))
         .route("/api/ai", get(ai_overview))
         .route("/api/ai/chats/{chat}", get(ai_chat))
         .route("/api/ai/memory", post(ai_memory))

@@ -642,13 +642,13 @@ impl Table {
     }
 }
 
-fn settle_seats(db: &Database, seats: &[Seat], payouts: &[i64]) -> rusqlite::Result<()> {
+fn settle_seats(db: &Database, seats: &[Seat], payouts: &[i64], refund: bool) -> rusqlite::Result<()> {
     // У каждого места свой билет: можно вернуть один взнос до старта.
     // Все выплаты за раздачу при этом фиксируются одной транзакцией.
     db.transaction(|tx| {
         for (seat, &payout) in seats.iter().zip(payouts) {
             let ticket = seat.ticket.ok_or(rusqlite::Error::InvalidQuery)?;
-            wagers::settle_on(tx, ticket, &[(ticket, payout)])?;
+            wagers::payout_on(tx, ticket, &[(ticket, payout)], refund)?;
         }
         Ok(())
     })
@@ -656,7 +656,7 @@ fn settle_seats(db: &Database, seats: &[Seat], payouts: &[i64]) -> rusqlite::Res
 
 fn save_hand(db: &Database, original: &mut Table, updated: Table) -> rusqlite::Result<()> {
     if original.outcome.is_none() && updated.outcome.is_some() {
-        settle_seats(db, &updated.seats, &updated.cashouts())?;
+        settle_seats(db, &updated.seats, &updated.cashouts(), false)?;
     }
     *original = updated;
     Ok(())
@@ -665,7 +665,7 @@ fn save_hand(db: &Database, original: &mut Table, updated: Table) -> rusqlite::R
 fn maintain_online(db: &Database, table: &mut Table, now: Instant) -> rusqlite::Result<bool> {
     if table.street.is_none() && now >= table.deadline {
         let refunds: Vec<_> = table.seats.iter().map(|seat| seat.stack).collect();
-        settle_seats(db, &table.seats, &refunds)?;
+        settle_seats(db, &table.seats, &refunds, true)?;
         return Ok(true);
     }
     if table.actor.is_some() && now >= table.deadline {
@@ -703,8 +703,9 @@ pub fn sweep(data: &Data) {
         }
         room.table.is_some() || room.last.is_some()
     });
-    tables.solo.retain(|_, table| {
+    tables.solo.retain(|&(g,u), table| {
         table.advance(now);
+        if save_training(&data.db,g,u,table).is_err() { return true; }
         !table.expires_at(now)
     });
 }
@@ -744,7 +745,19 @@ fn player_move(
     table.play(i, action, now)
 }
 
+fn save_training(db:&Database, g:u64, u:u64, table:&Table) -> rusqlite::Result<()> {
+    if let Some(outcome) = &table.outcome {
+        let stake = table.seats[0].committed;
+        let paid = outcome.awards[0] + outcome.returns[0];
+        crate::profile::record(&db.lock(), g, u, crate::profile::ResultRow {
+            game:"poker", key:&table.id.to_string(), stake, paid, score:(paid-stake).signum() as i32
+        })?;
+    }
+    Ok(())
+}
+
 fn training(
+    db: &Database,
     tables: &mut Tables,
     guild: u64,
     user: u64,
@@ -756,6 +769,7 @@ fn training(
     let key = (guild, user);
     if let Some(table) = tables.solo.get_mut(&key) {
         table.advance(now);
+        save_training(db,guild,user,table).map_err(|_| "Не удалось записать тренировку.")?;
     }
     if tables
         .solo
@@ -793,6 +807,7 @@ fn training(
             .get_mut(&key)
             .ok_or("Тренировочная раздача ещё не началась.")?;
         player_move(table, user, action, body, now)?;
+        save_training(db,guild,user,table).map_err(|_| "Не удалось записать тренировку.")?;
     }
     Ok(json!({
         "mode": "solo", "small_blind": SMALL_BLIND, "big_blind": BIG_BLIND,
@@ -850,14 +865,14 @@ impl Online<'_> {
         )?;
         let ticket = rand::random();
         let stack = match db.transaction(|tx| {
-            wagers::place_on(
+            wagers::place_game(
                 tx,
                 ticket,
                 ticket,
                 self.guild,
                 self.user,
                 bet,
-                self.minimum(),
+                self.minimum(), "poker", body["confirmed"].as_i64(),
             )
         })? {
             Ok(stack) => stack,
@@ -917,7 +932,7 @@ impl Online<'_> {
                     return Ok(Err("У вас нет места за этим столом.".into()));
                 };
                 let seat = &table.seats[i];
-                settle_seats(&self.data.db, std::slice::from_ref(seat), &[seat.stack])?;
+                settle_seats(&self.data.db, std::slice::from_ref(seat), &[seat.stack], true)?;
                 table.seats.remove(i);
                 if table.seats.is_empty() {
                     room.table = None;
@@ -966,7 +981,7 @@ pub fn handle(
     let mut tables = data.poker.lock();
     let now = Instant::now();
     match body["mode"].as_str() {
-        Some("solo") => Ok(training(&mut tables, guild, user, name, action, body, now)),
+        Some("solo") => Ok(training(&data.db, &mut tables, guild, user, name, action, body, now)),
         None | Some("online") => {
             let online = Online {
                 data,

@@ -358,6 +358,7 @@ impl Database {
         crate::shop::prepare(&database)?;
         crate::music_channels::prepare(&database)?;
         crate::wagers::prepare(&database)?;
+        crate::profile::prepare(&database.lock())?;
         crate::rocket::prepare_history(&database)?;
         #[cfg(feature = "voice")]
         crate::music_queue::prepare(&database)?;

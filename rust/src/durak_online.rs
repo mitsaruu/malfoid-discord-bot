@@ -21,6 +21,8 @@ const ILLEGAL: &str = "Этот ход сейчас недоступен.";
 
 /// Each callback commits atomically. An error leaves the round available for retry.
 pub(crate) trait Bank {
+    fn consent(&self, _guild:u64, _user:u64, _stake:i64, _body:&Value)->Result<(),String>{Ok(())}
+    fn practice(&self, _guild:u64, _round:u64, _players:&[u64], _loser:Option<u64>)->Result<(),String>{Ok(())}
     fn reserve(
         &self,
         round: u64,
@@ -89,6 +91,7 @@ impl State {
                 }
                 let mode = Mode::parse(&body["mode"])?;
                 let options = Options::parse(body)?;
+                bank.consent(guild,user,options.stake,body)?;
                 let max_players = if options.deck == 24 { 4 } else { 6 };
                 let capacity = body["capacity"]
                     .as_u64()
@@ -129,6 +132,7 @@ impl State {
                     if !room.joinable() {
                         return Err("В эту комнату уже нельзя войти.".into());
                     }
+                    bank.consent(guild,user,room.options.stake,body)?;
                     room.players.push(Player::new(user, name));
                     room.changed = now;
                     current = Some(index);
@@ -422,7 +426,7 @@ impl Room {
     }
 
     fn commit(&mut self, bank: &impl Bank, next: Self) -> Result<bool, String> {
-        if self.options.stake > 0 && self.is_playing() {
+        if self.is_playing() {
             if let Some(Phase::Finished { loser, .. }) = next.game.as_ref().map(|game| &game.phase)
             {
                 let loser = loser.map(|seat| next.players[seat].id);
@@ -440,7 +444,12 @@ impl Room {
 
     fn settle_pending(&mut self, bank: &impl Bank) -> Result<bool, String> {
         let pending = self.pending.as_ref().expect("pending settlement");
-        bank.settle(self.round, pending.loser)?;
+        if self.options.stake > 0 {
+            bank.settle(self.round, pending.loser)?;
+        } else {
+            let ids: Vec<_> = pending.next.players.iter().map(|p| p.id).collect();
+            bank.practice(self.guild, self.round, &ids, pending.loser)?;
+        }
         let pending = self.pending.take().expect("settled outcome");
         let mut next = pending.next;
         next.changed = Instant::now();
