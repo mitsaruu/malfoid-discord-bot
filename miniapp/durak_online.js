@@ -738,6 +738,7 @@ window.createDurakOnline = function ({ root, request, avatar }) {
   });
   let tableRoom = null;
 
+  let preferredRoom;
   function renderLobby(rooms) {
     const shown = rooms.filter(room => (filter.value === "all" || room.mode === filter.value) &&
       (sizeFilter.value === "all" || String(room.capacity) === sizeFilter.value));
@@ -745,6 +746,7 @@ window.createDurakOnline = function ({ root, request, avatar }) {
       list.replaceChildren(node("li", snapshot ? "Нет открытых столов. Создайте свой или смените фильтр." : "Загружаем столы…", "durak-empty"));
       return;
     }
+    if (preferredRoom != null) shown.sort((a,b) => Number(b.id === preferredRoom) - Number(a.id === preferredRoom));
     list.replaceChildren(...shown.map(room => {
       const row = node("li", "", "durak-room-row");
       const description = node("div");
@@ -752,6 +754,10 @@ window.createDurakOnline = function ({ root, request, avatar }) {
       const seats = node("span", `${room.players.length}/${room.capacity}`, "durak-seats");
       const join = button("Войти", () => act("online_join", { room_id: room.id }));
       join.disabled = pending || !ready;
+      if (room.id === preferredRoom) {
+        row.style.outline = "1px solid var(--mint)";
+        join.textContent = "Войти за выбранный стол";
+      }
       row.append(description, seats, join);
       return row;
     }));
@@ -1047,8 +1053,10 @@ window.createDurakOnline = function ({ root, request, avatar }) {
     });
   });
   return {
-    show() {
+    show(roomId) {
       if (visible) return;
+      preferredRoom = roomId;
+      if (roomId != null) filter.value = sizeFilter.value = "all";
       visible = true;
       ready = false;
       notice = "";

@@ -232,6 +232,8 @@ window.addEventListener("message", (event) => {
     }
     pending.clear();
     session = null;
+    gameLobby.library?.enter(null);
+    gameLobby.inert = true;
     aiChat?.disconnect(reason);
     weatherView?.hide();
     libertifyView?.disconnect();
@@ -701,7 +703,7 @@ async function loadWords() {
   }
 }
 
-function openGame(game) {
+function openGame(game, launch) {
   if (game === activeGame) return;
   window.GameAudio?.stopGame();
   if (activeGame === "ai") aiChat?.hide();
@@ -789,7 +791,7 @@ function openGame(game) {
         openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
         profile: game === "durak" ? activityProfile : null }));
     }
-    casinoViews.get(game).show();
+    casinoViews.get(game).show(launch);
   }
 }
 
@@ -919,7 +921,11 @@ async function start() {
     }
     if (typeof createGameLibrary === "function" && gameLobby?.querySelector(".game-catalog")) {
       gameLobby.library = createGameLibrary({root:gameLobby,profile:activityProfile,api,
-        guild:params.get("guild_id"),navLinks});
+        guild:params.get("guild_id"),navLinks,launch(game, options) {
+          activityMenu?.close(false);
+          openGame(game, options);
+          window.scrollTo(0, 0);
+        }});
     }
     gameSwitch.hidden = false;
     document.getElementById("game-audio").hidden = false;

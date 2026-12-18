@@ -1,6 +1,55 @@
 "use strict";
 
-function createGameLibrary({root,profile,api,guild,navLinks}) {
+// Keep only public lobby details and the viewer's own progress, never cards.
+function gameLobbySummary(snapshots,now=Date.now()){
+  const rooms=[],games=[];
+  const amount=n=>Number(n).toLocaleString('ru-RU');
+  function addRoom(game,t,players,max,price,until){
+    if(!players.length||players.length>=max)return;
+    rooms.push({game,id:t.id,price,max,n:players.length,until,mode:'online',
+      players:players.map(p=>p.name||'Игрок')});
+  }
+  for(const {game,mode,data,at} of snapshots){
+    const t=data.table;
+    if(game==='mines'){
+      if(data.round?.status==='active')games.push({game,details:'Открыто клеток · '+data.round.safe_count});
+    }else if(game==='words'){
+      const me=data.players?.find(player=>player.me);
+      if(me&&!me.finished&&me.marks.length)games.push({game,details:(data.lang==='de'?'Wortjagd':'5 букв')+' · '+me.marks.length+' из 6'});
+    }else if(game==='durak'){
+      const r=data.room;
+      if(mode==='solo'){
+        if(data.game?.status==='playing')games.push({game,mode,details:'Карт в руке · '+data.game.hand.length});
+      }else if(r){
+        if(['playing','waiting'].includes(r.status))games.push({game,mode,id:r.id,
+          turn:r.game?.turn===data.you&&!!data.you,details:r.status==='waiting'?'Ожидание игроков':'Онлайн · '+r.players.length+' за столом'});
+      }else for(const room of data.rooms||[]){
+        addRoom(game,room,room.players,room.capacity,(room.mode==='transfer'?'Переводной':'Подкидной')+
+          (room.stake?' · '+amount(room.stake)+' мон.':' · бесплатно'));
+      }
+    }else if(t){
+      const poker=game==='poker',waiting=(poker?t.status:t.phase)==='lobby';
+      if(!waiting&&(poker?t.status:t.phase)!=='playing')continue;
+      const until=t.remaining_ms==null?null:at+t.remaining_ms;
+      if(until!=null&&until<=now)continue;
+      const players=poker?t.seats:t.players;
+      const seated=poker?Number.isInteger(t.you)&&!!players[t.you]:players.some(p=>p.id===data.user_id);
+      if(seated){
+        const turn=!waiting&&(poker?t.you===t.actor:t.current_user===data.user_id);
+        games.push({game,mode,id:t.id,turn,until,details:waiting?'Ожидание игроков':
+          mode==='online'?'Онлайн · '+players.length+' за столом':poker?'Холдем · 1 на 1':'Против Малфоид'});
+      }else if(waiting&&mode==='online'){
+        addRoom(game,t,players,poker?data.max_seats:data.max_players,
+          poker?'Взнос от '+amount(data.min_buy_in):'Ставка от '+amount(data.min_bet),until);
+      }
+    }
+  }
+  games.sort((a,b)=>Number(!!b.turn)-Number(!!a.turn)||(a.until??Infinity)-(b.until??Infinity));
+  return {rooms,games};
+}
+
+
+function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
   const paths={
     lobby:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     cases:'M7 14q5-9 10 0c5 6-1 7-5 5-4 2-10 1-5-5Z M5 10a1.6 2 0 1 1-3 0 1.6 2 0 1 1 3 0 M10 6a1.6 2 0 1 1-3 0 1.6 2 0 1 1 3 0 M17 6a1.6 2 0 1 1-3 0 1.6 2 0 1 1 3 0 M22 10a1.6 2 0 1 1-3 0 1.6 2 0 1 1 3 0',
@@ -46,29 +95,40 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
   }
   const groups={cases:'Коллекция',words:'Головоломка',rocket:'Аркада',mines:'Аркада',poker:'Карты',blackjack:'Карты',durak:'Карты',roulette:'Казино',slots:'Казино',coinflip:'Аркада'};
   const order=['cases','rocket','words','mines','poker','durak','slots','blackjack','roulette','coinflip'];
+  prefs.stars=prefs.stars.filter(k=>order.includes(k));
+  prefs.recent=prefs.recent.filter(k=>order.includes(k));
+  paths.gear='M10 2h4l.6 2.4 2 .9 2.2-1.1 2.5 3.2-1.5 2 .4 2.1 2.1 1.4-1.2 4-2.7.1-1.5 1.5.1 2.3-3.8 1.2-1.6-2h-1.8l-1.7 1.1-3.2-2 .4-2.6-1-1.6-2.4-.7V10l2.4-.8 1-1.9-.4-2.3 3.2-2L10 4Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0';
+  paths.people='M15 20v-1a6 6 0 0 0-12 0v1M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M16 4a3 3 0 0 1 0 6M18 14q4 1 4 6';
+  paths.down='M6 9l6 6 6-6';
   root.innerHTML=`
     <header class="arc-top">
-      <div class="arc-intro"><small></small><h1 tabindex="-1">Все игры</h1></div>
-      <label class="arc-search">${icon('search')}<input type="search" aria-label="Поиск игр" placeholder="Найти игру"></label>
+      <div class="arc-intro"><h1 tabindex="-1"></h1></div>
+      <label class="arc-search">${icon('search')}<input type="search" autocomplete="off" aria-label="Найти игру" placeholder="Найти игру"><kbd>/</kbd></label>
       <div class="arc-account">
-        <button aria-label="Настройки" class="arc-options">${icon('tune')}</button>
-        <button aria-label="Уведомления" class="arc-alerts">${icon('bell')}</button>
-        <button class="arc-user" aria-label="Профиль игрока"><span><strong>—</strong><small></small></span><i></i></button>
+        <button aria-label="Настройки" title="Настройки игр" class="arc-options">${icon('gear')}</button>
+        <button aria-label="Уведомления" title="Уведомления" class="arc-alerts">${icon('bell')}</button>
+        <button class="arc-user" aria-label="Профиль игрока"><span><strong>—</strong><small>Профиль</small></span><i></i></button>
       </div>
     </header>
     <div class="arc-feature">
-      <div class="arc-story">
-        <small>КАРТОЧНЫЙ ЗАЛ</small><h2>Блэкджек</h2>
-        <p>Один на один с&nbsp;Малфоид за&nbsp;3D-столом.</p>
-        <button class="arc-start">За стол ${icon('next')}</button>
-      </div>
-      <aside class="arc-return"><h3></h3><div></div></aside>
+      <section class="arc-story">
+        <small></small><h2></h2><p></p><button class="arc-start"><span></span>${icon('next')}</button>
+      </section>
+      <aside class="v-rooms">
+        <button class="v-room-head" aria-expanded="false" aria-controls="v-list">${icon('poker')}Открытые столы <span>…</span>${icon('down')}</button>
+        <div id="v-list"><div class="v-items"></div></div>
+      </aside>
     </div>
-    <section class="arc-recent"><h3>Недавно играли</h3><div></div></section>
-    <div class="arc-tools"><nav aria-label="Фильтр игр"></nav><small></small></div>
-    <div class="arc-grid"></div><p class="arc-empty" hidden></p>`;
+    <section class="v-shortcuts">
+      <header><h2>Быстрый доступ</h2><nav aria-label="Быстрый доступ"><button>Избранное</button><button>Недавние</button></nav>
+      <div class="v-arrows"><button aria-label="Прокрутить влево">${icon('next')}</button><button aria-label="Прокрутить вправо">${icon('next')}</button></div></header>
+      <div class="v-strip"></div>
+    </section>
+    <div class="arc-tools"><h2>Все игры</h2><nav aria-label="Фильтр игр"></nav></div>
+    <div class="arc-grid"></div><section class="arc-empty" role="status"><h3>Ничего не найдено</h3><p>Попробуйте другое название или категорию.</p><button class="v-link">Сбросить поиск</button></section>
+`;
   const find=s=>root.querySelector(s);
-  find('.arc-intro small').textContent='Привет, '+who;
+  find('h1').textContent='Привет, '+who;
   const portrait=find('.arc-user i');
   portrait.textContent=who[0].toUpperCase();
   profile?.avatar?.().then(blob=>{
@@ -77,12 +137,57 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
     img.onload=()=>URL.revokeObjectURL(img.src);
     portrait.replaceChildren(img);
   }).catch(()=>{});
-  find('.arc-start').onclick=()=>go('blackjack');
-  let selected='Все',now,stats={},incoming=0;
-  const search=find('.arc-search input');
-  const filters=['Все','Избранное','Карты','Аркада','Казино'];
-  for(const title of filters){
-    const b=button('',title,()=>{selected=title;refresh()});
+  let selected='Все',now,stats={},incoming=0,tab=prefs.stars.length?0:1;
+  let quickKey='',heroKey='',tableKey='';
+  const search=find('.arc-search input'),strip=find('.v-strip'),head=find('.v-room-head');
+  const small=matchMedia('(max-width:980px)');
+  const toggleRooms=open=>{head.setAttribute('aria-expanded',String(open));head.disabled=!small.matches;find('#v-list').inert=!open};
+  head.onclick=()=>toggleRooms(head.getAttribute('aria-expanded')!=='true');
+  small.onchange=()=>toggleRooms(!small.matches);
+  toggleRooms(!small.matches);
+  const tabs=[...find('.v-shortcuts nav').children];
+  tabs.forEach((b,i)=>b.onclick=()=>{tab=i;refresh()});
+  const arrows=find('.v-arrows');
+  function arrowState(){
+    arrows.hidden=strip.scrollWidth<=strip.clientWidth+3;
+    arrows.firstElementChild.disabled=strip.scrollLeft<2;
+    arrows.lastElementChild.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-3;
+  }
+  new ResizeObserver(arrowState).observe(strip);
+  strip.onscroll=arrowState;
+  [...arrows.children].forEach((b,i)=>b.onclick=()=>strip.scrollBy({left:(i?1:-1)*strip.clientWidth*.76,behavior:window.gameReduced?'instant':'smooth'}));
+  function pop(node){
+    if(window.gameReduced||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    node.animate([{opacity:.18,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:270,easing:'ease-out'});
+  }
+  function roomDetail(room){
+    const modal=dialog(names[room.game]);
+    modal.classList.add('v-detail');
+    const banner=el('div','v-crop');
+    banner.append(picture(room.game));
+    modal.append(banner,el('div','arc-line',room.price+' · '+room.n+' из '+room.max+' мест занято'));
+    const players=el('div','v-players');
+    for(const person of room.players){
+      const badge=el('span','',person);
+      badge.prepend(el('b','',person[0]));players.append(badge);
+    }
+    modal.append(players,el('p','','Переход не списывает монеты. Подтвердите участие за столом.'));
+    modal.append(button('arc-start','Перейти к столу →',()=>{modal.close();openTable(room)}));
+  }
+  function picture(k){
+    const i=k==='cat'?10:order.indexOf(k);
+    const art=el('i','v-img');
+    art.style.setProperty('--xx',(i%3)*50+'%');
+    art.style.setProperty('--yy',Math.floor(i/3)*100/3+'%');
+    return art;
+  }
+  for(const title of ['Все','Избранное','Карты','Аркады','Казино']){
+    const b=button('',title,()=>{selected=title;refresh();pop(find('.arc-grid'))});
+    if(title==='Избранное'){
+      b.className='v-favorites';
+      b.setAttribute('aria-label',title);
+      b.innerHTML=icon('star')+'<span>Избранное</span>';
+    }
     find('.arc-tools nav').append(b);
   }
   for(const b of original){
@@ -90,57 +195,176 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
     names[k]=b.querySelector('strong').textContent;
     b.classList.remove('game-card-feature');
     const card=cards[k]=el('article','arc-tile');
-    card.dataset.id=k;
+    card.dataset.id=k;card.style.setProperty('--i',order.indexOf(k));
     b.title=b.querySelector('small').textContent;
     const label=b.querySelector('.game-card-info');
     label.replaceChildren(label.querySelector('strong'),counters[k]=el('small','arc-count',groups[k]));
+    b.querySelector('.game-cover').replaceChildren(picture(k));
     const star=stars[k]=button('arc-star','',()=>{
-      prefs.stars=prefs.stars.includes(k)?prefs.stars.filter(v=>v!==k):[...prefs.stars,k];
+      prefs.stars=prefs.stars.includes(k)?prefs.stars.filter(v=>v!==k):[k,...prefs.stars];
+      if(prefs.stars.includes(k))tab=0;
       save();refresh();
+      if(!window.gameReduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)star.querySelector('svg').animate([{transform:'scale(.7)'},{transform:'scale(1.33) rotate(-12deg)'},{transform:'none'}],{duration:320});
     });
     star.innerHTML=icon('star');
     card.append(b,star);
   }
   find('.arc-grid').append(...order.map(k=>cards[k]));
-  function quick(k,caption){
-    const b=button('arc-quick','',()=>go(k));
-    const text=el('span','');
-    text.append(el('strong','',names[k]),el('small','',caption));
-    const pic=el('span','arc-mini');pic.innerHTML=icon(k);
-    b.append(pic,text);b.dataset.id=k;
+  function quick(k){
+    const b=button('v-quick','',()=>go(k));
+    const crop=el('span','v-crop');crop.append(picture(k==='cases'?'cat':k));
+    const caption=el('span','v-caption',names[k]);caption.insertAdjacentHTML('beforeend',icon('next'));
+    b.append(crop,caption);b.dataset.id=k;
     return b;
   }
+  let rooms=[],games=[],loading=true,failed=false,revision=0,timer,controller;
+  function openTable(item){
+    if(now!=='lobby')return;
+    launch(item.game,{mode:item.mode,roomId:item.id});
+  }
+  async function checkTables(){
+    if(now!=='lobby'||document.hidden)return;
+    const token=++revision;
+    clearTimeout(timer);
+    controller?.abort();
+    controller=new AbortController();
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(7000)]);
+    // Recheck idle solo modes on entry, then poll only existing games and public rooms.
+    const requests=[['poker','online'],['blackjack','online'],['durak','online']];
+    for(const key of ['poker','blackjack','durak','mines']){
+      if(loading||failed||games.some(g=>g.game===key&&g.mode!=='online'))requests.push([key,'solo']);
+    }
+    // /state also updates a message in Discord. The read-only player list is enough here.
+    const checkWord=loading||Date.now()-wordChecked>60000;
+    if(checkWord)requests.push(['words']);
+    const results=await Promise.allSettled(requests.map(async([game,mode])=>{
+      const action=game==='durak'&&mode==='online'?'online_state':'state';
+      const path=game==='words'?'api/players':'api/games/'+game+'/'+action;
+      const body=game==='words'?undefined:game==='poker'||game==='blackjack'?{mode}:{};
+      const data=await api(path,body,{signal});
+      return {game,mode,data,at:Date.now()};
+    }));
+    if(token!==revision)return;
+    controller=null;loading=false;
+    failed=results.some((r,i)=>requests[i][0]!=='words'&&r.status==='rejected'&&r.reason?.status!==403);
+    const ok=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    const previousWord=games.find(g=>g.game==='words');
+    ({rooms,games}=gameLobbySummary(ok));
+    if(checkWord)wordChecked=Date.now();
+    else if(previousWord)games.push(previousWord);
+    refresh();
+    const deadlines=[...rooms,...games].filter(x=>x.until).map(x=>x.until-Date.now()+120);
+    timer=setTimeout(checkTables,Math.max(1200,Math.min(15000,...deadlines)));
+  }
+  function stopChecks(){
+    revision++;clearTimeout(timer);controller?.abort();controller=null;
+  }
+  function clock(){
+    if(now!=='lobby'||document.hidden)return;
+    const active=games[0];
+    if(active?.turn&&active.until){
+      const seconds=Math.ceil((active.until-Date.now())/1000);
+      find('.arc-story small').textContent=seconds>0?'Ваш ход · '+seconds+' с':'Обновляем стол';
+    }
+  }
+  setInterval(clock,1000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)stopChecks();
+    else if(now==='lobby')checkTables();
+  });
+  function renderSpotlight(){
+    const active=games[0],room=!active&&rooms[0];
+    const target=active?.game||room?.game||prefs.stars[0]||'blackjack';
+    const details=active?.details||room?.price||(['blackjack','poker'].includes(target)?'За 3D-столом с Малфоид':cards[target].querySelector('button').title);
+    const key=[target,details,active?.turn,active?.mode,active?.id,room?.id].join('/');
+    if(heroKey!==key){
+      heroKey=key;
+      const story=find('.arc-story');story.dataset.key=target;
+      story.querySelector('.v-crop')?.remove();
+      if(!['poker','blackjack'].includes(target)){
+        const art=el('div','v-crop');art.append(picture(target));story.prepend(art);
+      }
+      find('.arc-story small').textContent=active?(active.turn?'Ваш ход':'Продолжить игру'):room?'Есть места':'Попробуйте сегодня';
+      find('.arc-story h2').textContent=names[target];
+      find('.arc-story p').textContent=details;
+      const cta=find('.arc-start');
+      const table=active&&groups[target]==='Карты';
+      cta.querySelector('span').textContent=table?'Вернуться за стол':active?'Продолжить':room?'Посмотреть стол':'Играть';
+      cta.dataset.table=table?'yes':'no';
+      cta.setAttribute('aria-label',cta.querySelector('span').textContent);
+      cta.onclick=()=>active?openTable(active):room?roomDetail(rooms[0]):go(target);
+      pop(story);
+    }
+    clock();
+    const listKey=JSON.stringify([loading,failed,rooms.map(({until,...item})=>item)]);
+    if(tableKey!==listKey){
+      tableKey=listKey;
+      head.querySelector('span').textContent=loading?'…':failed&&!rooms.length?'—':rooms.length;
+      const list=find('.v-items');list.replaceChildren();
+      for(const r of rooms){
+        const row=button('v-room','',()=>roomDetail(r));
+        row.dataset.id=r.game;
+        const caption=el('span','');
+        caption.append(el('b','',names[r.game]),el('small','',r.price));
+        const count=el('span','v-cap',r.n+'/'+r.max);
+        count.insertAdjacentHTML('afterbegin',icon('people'));
+        row.append(el('i','',{poker:'♣',blackjack:'♠',durak:'♦'}[r.game]),caption,count);
+        row.insertAdjacentHTML('beforeend',icon('next'));
+        list.append(row);
+      }
+      if(loading)list.append(el('p','','Проверяем столы…'));
+      else if(!rooms.length){
+        list.append(el('p','',failed?'Не все столы доступны.':'Свободных столов пока нет.'));
+        const links=el('div','v-create');
+        for(const game of ['poker','blackjack','durak'])links.append(button('v-link',names[game],()=>openTable({game,mode:'online'})));
+        list.append(links);
+      }
+      if(failed)list.append(button('v-link','Обновить столы',()=>checkTables()));
+    }
+  }
+
   function refresh(){
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
-    const filtering=!!query||selected!=='Все';
-    find('.arc-feature').hidden=filtering;
-    find('.arc-recent').hidden=filtering||!prefs.recent.length;
-    find('.arc-recent div').replaceChildren(...prefs.recent.map(k=>quick(k,groups[k])));
-    const current=order.filter(k=>prefs.unfinished[k]);
-    const choices=current.length?current:prefs.stars.length?prefs.stars:['cases','rocket','words'];
-    find('.arc-return h3').textContent=current.length?'Продолжить игру':prefs.stars.length?'Избранное':'Быстрый доступ';
-    find('.arc-return div').replaceChildren(...choices.slice(0,3).map(k=>quick(k,prefs.unfinished[k]||groups[k])));
+    find('.arc-feature').hidden=!!query;
+    find('.v-shortcuts').hidden=!!query||(!prefs.stars.length&&!prefs.recent.length);
+    renderSpotlight();
+    const arr=tab?prefs.recent:prefs.stars;
+    const key=tab+':'+arr.join(',');
+    if(key!==quickKey){
+      quickKey=key;
+      tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
+      strip.replaceChildren(...arr.map(quick));strip.scrollLeft=0;
+      if(!arr.length)strip.append(el('p','',tab?'Здесь появятся последние четыре игры.':'Отметьте звёздочкой игру в каталоге.'));
+      pop(strip);requestAnimationFrame(arrowState);
+    }
     let total=0;
     for(const k of order){
       const on=prefs.stars.includes(k);
       stars[k].setAttribute('aria-pressed',String(on));
       stars[k].setAttribute('aria-label',(on?'Убрать из избранного · ':'В избранное · ')+names[k]);
-      const n=stats.counts?.[k];
-      counters[k].textContent=stats.counts?money(n||0)+' в игре':groups[k];
+      const n=stats.counts?(stats.counts[k]||0):null;
+      counters[k].textContent=n!=null?money(n)+' в игре':groups[k];
       counters[k].classList.toggle('online',n>0);
-      const show=(selected==='Все'||(selected==='Избранное'?on:groups[k]===selected))&&names[k].toLowerCase().replaceAll('ё','е').includes(query);
+      const show=(selected==='Все'||(selected==='Избранное'&&on)||groups[k]===(selected==='Аркады'?'Аркада':selected))&&names[k].toLowerCase().replaceAll('ё','е').includes(query);
       cards[k].hidden=!show;
       if(show)total++;
     }
     for(const b of find('.arc-tools nav').children)b.setAttribute('aria-pressed',String(selected===b.textContent));
-    find('.arc-tools small').textContent=total+' из '+order.length;
+    find('.arc-tools h2').textContent=query?'Найдено · '+total:'Все игры';
     find('.arc-empty').hidden=!!total;
-    find('.arc-empty').textContent=query?'Совпадений нет. Попробуйте другое название.':'Нажмите звезду на обложке, чтобы закрепить игру.';
-    find('.arc-alerts').classList.toggle('unread',incoming>0||!!prefs.unread);
+    find('.arc-empty p').textContent=selected==='Избранное'&&!prefs.stars.length?'Нажмите звезду на обложке игры, чтобы добавить её в избранное.':'Попробуйте другое название или категорию.';
+    find('.arc-alerts').classList.toggle('unread',incoming>0||!!prefs.unread||games.some(g=>g.turn));
     find('.arc-user strong').textContent=stats.balance!=null?money(stats.balance):'—';
     find('.arc-user small').textContent=stats.level!=null?'Уровень '+stats.level:'Профиль';
+    find('.arc-search kbd').hidden=!!query;
   }
+  find('.arc-empty button').onclick=()=>{search.value='';selected='Все';refresh();search.focus()};
   search.oninput=refresh;
+  document.addEventListener('keydown',e=>{
+    if(now!=='lobby'||document.querySelector('dialog[open]'))return;
+    if(e.key==='/'&&document.activeElement!==search){e.preventDefault();search.focus()}
+    if(e.key==='Escape'){search.value='';selected='Все';refresh();search.blur()}
+  });
 
   function dialog(title){
     const modal=el('dialog','arc-modal');
@@ -164,6 +388,9 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
   find('.arc-alerts').onclick=()=>{
     prefs.unread=false;save();refresh();
     const box=dialog('Уведомления');
+    for(const g of games)box.append(button('arc-line v-link',names[g.game]+' · '+g.details+' →',()=>{
+      box.close();openTable(g);
+    }));
     if(incoming)box.append(button('arc-start','Входящие трейды · '+incoming,()=>{
       box.close();go('cases');document.getElementById('cases-trades-tab').click();
     }));
@@ -171,6 +398,7 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
   };
   find('.arc-user').onclick=()=>{
     const box=dialog(who);
+    box.append(button('v-link','Настройки игр',()=>{box.close();find('.arc-options').click()}));
     box.append(el('p','',find('.arc-user small').textContent+' · '+find('.arc-user strong').textContent+' монет'));
     box.append(el('h3','','Результаты на этом устройстве'));
     const controls=el('nav',''),data=el('div','');
@@ -208,7 +436,7 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
     return wins;
   }
   const wordTools=el('div','word-tools');
-  let words;
+  let words,wordChecked=0;
   const share=button('','Скопировать результат',async()=>{
     if(!words?.finished)return;
     const marks={correct:'🟩',present:'🟨',absent:'⬛'};
@@ -302,6 +530,7 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
       prefs.collection=new Set(data.pets.map(e=>e.pet.key||e.pet.name)).size;save();
     }
     const [,area,sub,action]=path.split('/');
+    if(now==='lobby'&&area==='games'&&['state','online_state'].includes(action))return;
     const k=area==='games'?sub:area==='rocket'?'rocket':null;
     const t=data?.table;
     if(k&&names[k]){
@@ -348,6 +577,7 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
     }
   }
   async function pulse(){
+    if(!now)return;
     const game=document.hidden?'':now;
     try{
       const data=await api('api/library',{game});
@@ -357,6 +587,7 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
   setInterval(()=>{if(!document.hidden&&(now==='lobby'||names[now]))void pulse()},22000);
   document.addEventListener('visibilitychange',pulse);
   function enter(k){
+    stopChecks();
     now=k;
     if(names[k]){
       prefs.recent=[k,...prefs.recent.filter(x=>x!==k)].slice(0,4);save();
@@ -368,7 +599,9 @@ function createGameLibrary({root,profile,api,guild,navLinks}) {
       });
     }
     if(k==='lobby'){
-      refresh();
+      rooms=[];games=[];loading=true;failed=false;
+      selected='Все';search.value='';tab=prefs.stars.length?0:1;
+      refresh();void checkTables();
       api('api/cases/trades').then(data=>{
         incoming=data.offers.filter(o=>o.recipient===data.viewer&&o.status==='pending').length;
         refresh();

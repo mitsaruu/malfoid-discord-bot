@@ -244,7 +244,7 @@ function createDurakSolo({ root, request, profile }) {
   });
   let current = tabs[0];
 
-  function select(tab) {
+  function select(tab, roomId) {
     if (tab !== current) current.view?.hide();
     current = tab;
     for (const { button, panel } of tabs) {
@@ -253,14 +253,15 @@ function createDurakSolo({ root, request, profile }) {
       panel.hidden = !selected;
     }
     current.view ??= current.mount({ root: current.panel, request, avatar, profile });
-    current.view.show();
+    current.view.show(roomId);
   }
 
   return {
-    show() {
+    show(launch) {
       if (visible) return;
       visible = true;
-      select(current);
+      const target = launch?.mode === "solo" ? createDurakSolo : window.createDurakOnline;
+      select((launch?.mode && tabs.find(t => t.mount === target)) || current, launch?.roomId);
     },
     hide() {
       if (!visible) return;

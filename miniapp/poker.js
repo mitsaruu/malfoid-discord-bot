@@ -522,8 +522,9 @@
   }
 
   return {
-    show() {
+    show(launch) {
       if (visible) return;
+      if (launch?.mode === "online" || launch?.mode === "solo") mode = launch.mode;
       visible = true;
       render();
       poll();
