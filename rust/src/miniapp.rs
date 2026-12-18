@@ -476,7 +476,14 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
     let owned = pets::sorted_pets(owned);
     let hourly_income: i128 = owned.iter().filter(|(pet, _)| pet.inactive_since.is_none())
         .map(|(pet, species)| i128::from(pets::income(species, pet.level))).sum();
-    let secret_sprite = if owned.iter().any(|(_, species)| species.rarity == "secret") {
+    let album: Vec<Value> = {
+        let db = app.data.db.lock();
+        let mut query = db.prepare("SELECT species FROM pet_album WHERE guild_id=?1 AND user_id=?2").map_err(failed)?;
+        let rows = query.query_map([session.guild as i64, session.user as i64], |r| r.get::<_,String>(0)).map_err(failed)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(failed)?.iter()
+            .filter_map(|key| pets::find_species(key)).map(case_pet).collect()
+    };
+    let secret_sprite = if album.iter().any(|pet| pet["rarity"] == "secret") {
         pets::secret_pet_art(&app.data).await.map(|art| base64::engine::general_purpose::STANDARD.encode(art))
     } else {
         None
@@ -503,7 +510,7 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
         "income": format!("{}/ч", crate::text::money_text(pets::income(species, 1))),
     })).collect();
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({
-        "pets": animals, "balance": crate::text::number(balance), "secret_sprite": secret_sprite,
+        "album": album, "pets": animals, "balance": crate::text::number(balance), "secret_sprite": secret_sprite,
         "hourly_income": hourly_income.to_string(),
         "inventory_full": full, "capacity": app.data.pets.max_pets, "active_limit": pets::ACTIVE_PET_LIMIT,
         "upgrade_targets": targets,

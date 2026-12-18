@@ -476,6 +476,29 @@ impl Database {
             if !has_column("upgrade")? {
                 tx.execute("ALTER TABLE case_openings ADD COLUMN upgrade TEXT", [])?;
             }
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS pet_album (
+                    guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL, species TEXT NOT NULL,
+                    PRIMARY KEY(guild_id,user_id,species)
+                 ) WITHOUT ROWID;
+                 CREATE TRIGGER IF NOT EXISTS album_owned AFTER INSERT ON pets BEGIN
+                    INSERT OR IGNORE INTO pet_album VALUES(NEW.guild_id,NEW.user_id,NEW.species);
+                 END;
+                 CREATE TRIGGER IF NOT EXISTS album_received AFTER UPDATE OF user_id,species,guild_id ON pets BEGIN
+                    INSERT OR IGNORE INTO pet_album VALUES(NEW.guild_id,NEW.user_id,NEW.species);
+                 END;"
+            )?;
+            if !tx.query_row("SELECT EXISTS(SELECT 1 FROM pet_album)", [], |r| r.get::<_,bool>(0))? {
+                tx.execute_batch(
+                    "INSERT OR IGNORE INTO pet_album SELECT guild_id,user_id,species FROM pets;
+                     INSERT OR IGNORE INTO pet_album SELECT guild_id,user_id,species FROM case_openings
+                     WHERE upgrade IS NULL OR CASE WHEN json_valid(upgrade) THEN json_extract(upgrade,'$[1]')=1 END;
+                     INSERT OR IGNORE INTO pet_album
+                     SELECT o.guild_id,o.user_id,json_extract(s.value,'$[0]')
+                     FROM case_openings o, json_each(CASE WHEN json_valid(o.upgrade) THEN o.upgrade END,'$[0]') s
+                     WHERE s.type='array';"
+                )?;
+            }
             Ok(())
         })
     }
@@ -1692,4 +1715,15 @@ mod tests {
         db.set_daily_bonus(7, 1, "2026-11-11", 2).unwrap();
         assert_eq!(db.daily_bonus(7, 1).unwrap(), Some(("2026-11-11".to_string(), 2)));
     }
+}
+
+#[test]
+fn album_keeps_transferred_and_sold_species() {
+    let db = Database::in_memory().unwrap();
+    let conn = db.lock();
+    conn.execute_batch("INSERT INTO pets(guild_id,user_id,species) VALUES(7,1,'frog');
+        UPDATE pets SET user_id=2 WHERE guild_id=7;
+        DELETE FROM pets WHERE guild_id=7;").unwrap();
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM pet_album WHERE guild_id=7 AND species='frog' AND user_id IN (1,2)", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 2);
 }
