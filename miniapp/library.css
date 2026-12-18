@@ -836,3 +836,42 @@ body[data-game] .activity-shell .activity-navigation button{transition:backgroun
 }
 .classic-cover[data-art=durak] b:first-child {transform:translateY(10%) rotate(-16deg);color:#953f46}
 .classic-cover[data-art=durak] b:last-child {transform:translateY(10%) rotate(16deg);color:#953f46}
+
+/* Зверушник v35 */
+#cases .case-card-button {justify-items:start;text-align:left;gap:6px;padding:clamp(10px,1vw,17px);border-radius:17px}
+#cases .case-card-button .case-art {order:-1;justify-self:center;aspect-ratio:1.32;background-image:url("pet-cases.webp?v=4")}
+#cases .case-card-button .case-name {color:#f5f4ef}
+#cases .case-card-button .case-count {color:#abb2ac;font-size:12px}
+#cases .case-card-button .case-price {display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:8px;min-height:44px;border-radius:10px;background:color-mix(in srgb,var(--case-color) 12%,#181918);color:var(--case-color)}
+.collection35 {margin-top:20px;padding:18px;border:1px solid #303430;background:#191b19;border-radius:18px}
+.collection35>div,.metrics35 {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.collection35 h2 {margin:0;font-size:19px}
+.collection35 button {border:0;background:transparent;color:#ffcc80;min-height:44px;cursor:pointer;font-weight:600}
+.collection35 button:hover {text-decoration:underline}
+.metrics35 {margin:15px 0;color:#abb2ac;font-size:12px}
+.metrics35 strong {display:block;color:#f5f4ef;font-size:clamp(16px,1.55vw,22px);margin-top:4px}
+.metrics35 span:last-child strong {color:#a9dec0}
+.collection35 progress {width:100%;height:8px;accent-color:#ffcc80;margin-bottom:12px}
+.album35 {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:9px;margin-top:16px}
+.album35>div {border:1px solid #343934;border-radius:14px;background:#1e211e;text-align:center;padding:8px;font-size:13px;overflow-wrap:anywhere}
+.album35 img {height:76px;width:100%;object-fit:contain}
+.album35 .missing35 {color:#adb3ae}
+.missing35>div {filter:brightness(.08) drop-shadow(0 0 1px #999)}
+.arc-modal .portrait35 {display:grid;place-items:center;width:100%;height:160px;background:radial-gradient(closest-side,#ffcc801c,transparent)}
+.arc-modal .portrait35 img {max-height:150px;max-width:100%;object-fit:contain}
+#cases .inventory-pet {border-radius:16px;border:1px solid color-mix(in srgb,var(--rarity-color) 25%,#262926);background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--rarity-color) 12%,transparent),transparent 70%),#191b19}
+#cases .case-result-art {width:clamp(150px,22vw,260px);height:clamp(150px,22vw,260px)}
+@media(max-width:600px){.collection35{padding:10px}.metrics35{font-size:11px}#cases .case-card-button .case-count{font-size:11px}#cases .case-card-button .case-name{font-size:16px}}
+
+
+@media(max-width:850px){
+  #cases .cases-history{order:2}
+  #cases .cases-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;width:100%}
+  #cases .cases-nav>*{flex:none;min-height:44px}
+  #cases .cases-header{display:grid;grid-template-columns:minmax(0,1fr)}
+  #cases .cases-profile{grid-row:1}
+  #cases .cases-header::before{content:"Зверушник";grid-area:1/1;align-self:center;font-size:19px;font-weight:700}
+  #cases .cases-profile{grid-area:1/1;justify-self:end;max-width:52%}
+  #cases .cases-catalogue h1{font-size:0}
+  #cases .cases-catalogue h1::after{content:"Выберите кейс";font-size:18px}
+}

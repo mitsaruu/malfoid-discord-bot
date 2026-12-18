@@ -151,12 +151,15 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   function showPet(entry){
     const box=library.dialog(entry.pet.name);
     const art=template.content.querySelector(".case-pet-art").cloneNode(true);
-    showPetArt(art,entry.pet);
+    art.classList.add("portrait35");
+    showPetArt(art, entry.pet, entry.pet.rarity === "secret" && secretSprite ? "data:image/webp;base64,"+secretSprite : undefined);
     const select=document.createElement("select");select.className="arc-sort";
     select.add(new Option("Сравнить с питомцем",""));
     for(const p of pets)if(p.id!==entry.id)select.add(new Option(p.pet.name+" · ур. "+p.level,p.id));
     const details=document.createElement("div");
-    box.append(art,select,details);
+    const next = document.createElement("p");
+    next.textContent = entry.upgrade_price ? "Уровень "+(Number(entry.level)+1)+" · "+entry.upgrade_price : "Максимальный уровень";
+    box.append(art,select,details,next);
     select.onchange=()=>{
       const other=pets.find(p=>p.id===select.value);
       details.replaceChildren();
@@ -164,6 +167,13 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
         const line=document.createElement("div");line.className="arc-line";
         for(const text of [title,read(entry),other?read(other):""]){
           const col=document.createElement("span");col.textContent=text;line.append(col);
+        }
+        if (other && title !== "Редкость") {
+          const delta = numberOf(read(other)) - numberOf(read(entry));
+          const diff = document.createElement("b");
+          diff.textContent = (delta > 0 ? "+" : "") + delta.toLocaleString("ru-RU");
+          diff.style.color = delta < 0 ? "#ffaaa4" : "#a9dec0";
+          line.lastElementChild.append(" (",diff,")");
         }
         details.append(line);
       }
@@ -178,15 +188,9 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   function renderPets() {
     library=document.getElementById("game-lobby")?.library;
     album.hidden=!library;
-    const species=new Set(pets.map(p=>p.pet.key||p.pet.name));
-    const all=library?.species||new Map();
-    album.textContent="Альбом · "+species.size+(all.size?" / "+all.size+" · "+Math.round(species.size/all.size*100)+"%":"");
-    album.onclick=()=>{
-      const box=library.dialog(album.textContent);
-      for(const [key,pet] of all){
-        const line=document.createElement("p");line.textContent=(species.has(key)?"✓ ":"○ ")+pet.name;box.append(line);
-      }
-    };
+    const albumView = petAlbum35(pets, library?.species || new Map(), showPetArt, secretSprite);
+    album.textContent = "Альбом · "+albumView.count;
+    album.onclick = () => albumView.render(library.dialog(album.textContent));
     const cards = [...pets].sort((a,b)=>metric(b)-metric(a)).map((entry) => {
       const card = template.content.firstElementChild.cloneNode(true);
       card.dataset.petId = entry.id;
@@ -402,5 +406,34 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
     },
     reload() { if (view && !mutating) load(); },
     isMutating: () => mutating,
+  };
+}
+
+function petAlbum35(entries, catalogue, showArt, sprite) {
+  const identity = pet => pet.rarity === "secret" ? "secret" : pet.key || pet.name;
+  const owned = new Map(entries.map(entry => [identity(entry.pet), entry.pet]));
+  const species = new Map([...catalogue.values()].map(pet => [identity(pet), pet]));
+  for (const [key, pet] of owned) species.set(key, pet);
+  return {
+    count: owned.size+" / "+species.size,
+    ratio: owned.size / Math.max(1, species.size),
+    render(box, profile = false) {
+      const grid = document.createElement("div");
+      grid.className = "album35";
+      for (const [key, pet] of species) {
+        const present = owned.has(key);
+        if (profile && !present) continue;
+        const tile = document.createElement("div");
+        tile.className = present ? "owned35" : "missing35";
+        tile.innerHTML = '<div><span data-pet-emoji></span><img alt="" data-pet-image hidden></div>';
+        const source = key !== "secret" ? undefined : present && sprite ? "data:image/webp;base64,"+sprite : "static/secret-pet-silhouette.webp";
+        showArt(tile, pet, source);
+        tile.append(present ? pet.name : pet.rarity_name || "Секретный");
+        grid.append(tile);
+      }
+      const caption = document.createElement("p");
+      caption.textContent = profile ? "Виды на складе" : "Силуэты показывают, каких питомцев сейчас нет на складе.";
+      box.append(caption, grid);
+    }
   };
 }

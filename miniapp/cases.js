@@ -246,6 +246,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
       button.disabled = !Array.isArray(item.pets) || !item.pets.length || !item.cost;
       button.addEventListener("click", () => showCase(item, true));
       card.querySelector(".case-name").textContent = item.name;
+      card.querySelector(".case-count").textContent = "Видов питомцев · " + (item.pets?.length || 0);
       card.querySelector(".case-amount").textContent = item.price;
       return card;
     });
@@ -340,9 +341,77 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     }
   }
 
+  const collection = document.createElement("section");
+  collection.className = "collection35";
+  collection.hidden = true;
+  grid.after(collection);
+  const albumTab = document.createElement("button");
+  albumTab.type = "button";
+  albumTab.textContent = "Альбом";
+  warehouseTab.after(albumTab);
+  albumTab.onclick = async () => {
+    const library = document.getElementById("game-lobby")?.library;
+    if (!library || !pending) return;
+    const box = library.dialog("Альбом");
+    const loading = document.createElement("p");
+    loading.textContent = "Загружаем коллекцию…";
+    box.append(loading);
+    try {
+      const state = await inventoryRequest(null, undefined, pending.signal);
+      if (!box.open) return;
+      const album = petAlbum35(state.pets, library.species, showPetArt, state.secret_sprite);
+      loading.textContent = "Виды на складе · "+album.count;
+      album.render(box);
+    } catch (error) {
+      loading.textContent = error.message;
+    }
+  };
+  let summaryVersion = 0;
+  async function refreshCollection() {
+    const signal = pending?.signal;
+    if (!signal || cataloguePanel.hidden) return;
+    const version = ++summaryVersion;
+    collection.hidden = true;
+    try {
+      const state = await inventoryRequest(null, undefined, signal);
+      if (signal.aborted || version !== summaryVersion || cataloguePanel.hidden) return;
+      const library = document.getElementById("game-lobby")?.library;
+      if (!library || !state.pets) return;
+      const all = new Map();
+      for (const item of casesById.values()) {
+        for (const pet of item.pets || []) all.set(pet.key || pet.name, pet);
+      }
+      const album = petAlbum35(state.pets, all, showPetArt, state.secret_sprite);
+      collection.innerHTML = '<div><h2>Моя коллекция</h2><button type="button">Профиль →</button></div><div class="metrics35"></div><progress></progress><div><button type="button">Открыть альбом</button><button type="button">На склад →</button></div>';
+      const metrics = collection.querySelector(".metrics35");
+      for (const [label, value] of [["Виды на складе", album.count], ["Активные", state.pets.filter(p=>p.active).length+" / "+state.active_limit], ["Доход в час", "+"+Number(state.hourly_income).toLocaleString("ru-RU")]]) {
+        const cell = document.createElement("span");
+        const amount = document.createElement("strong");
+        amount.textContent = value;
+        cell.append(label, amount);
+        metrics.append(cell);
+      }
+      collection.querySelector("progress").value = album.ratio;
+      const [profile, browse, storage] = collection.querySelectorAll("button");
+      profile.onclick = () => {
+        const box = library.dialog("Профиль коллекционера");
+        const title = document.createElement("h3");
+        title.textContent = nameEl.textContent+" · Склад "+state.pets.length+" / "+state.capacity;
+        box.append(title, metrics.cloneNode(true));
+        album.render(box, true);
+      };
+      browse.onclick = () => album.render(library.dialog("Альбом · "+album.count));
+      storage.onclick = showWarehouse;
+      collection.hidden = false;
+    } catch (error) {
+      if (!signal.aborted) console.warn("Коллекция недоступна", error.message);
+    }
+  }
+
   function showCatalogueScreen(focus = false) {
     const previous = selectedCase?.id;
     showSection(cataloguePanel, catalogueTitle);
+    refreshCollection();
     if (focus) {
       const card = previous && grid.querySelector(`[data-case="${CSS.escape(previous)}"] button`);
       (card || catalogueTitle).focus();
@@ -660,6 +729,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
         secretSprite = data.secret_sprite || secretSprite;
       }
       showCatalogue(data.cases);
+      refreshCollection();
       showName(data.name);
       updateAccount(data, version);
       const updated = selectedCase && casesById.get(selectedCase.id);
