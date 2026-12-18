@@ -196,7 +196,7 @@ function settings(){
  <article><h3>Защита от продажи</h3><small>Выбранные питомцы отмечены звёздочкой на складе.</small>
  <div class="pets34"></div>${btn('pets','Открыть склад '+ic('chev'),'link34')}</article></div>
  <div class="col34"><article><h3>На этом устройстве</h3>${[['music','Музыка'],['effects','Эффекты'],['static','Без анимаций'],['lite','Экономичный режим']].map(([k,t],i)=>`<label class="line34 gap34">${t}<input data-setting="${k}" ${i<2?`type="range" min="0" max="100" value="${lib.prefs[k]??100}"`:`type="checkbox" ${lib.prefs[k]?'checked':''}`}></label>`).join('')}${btn('themes','Оформление игр '+ic('chev'),'link34')}</article>
- <article><h3>На этом сервере</h3><small>Профиль, лимиты и избранное синхронизируются. Старые результаты хранятся отдельно в браузере.</small>${btn('local','Статистика на устройстве','link34')}</article></div>`;
+ <article><h3>Впечатления от Mini App</h3>${btn('feedback','Оставить отзыв','mint34')}</article><article><h3>На этом сервере</h3><small>Профиль, лимиты и избранное синхронизируются. Старые результаты хранятся отдельно в браузере.</small>${btn('local','Статистика на устройстве','link34')}</article></div>`;
 }
 function modal(title,content){
  $('dialog[open]')?.close();
@@ -254,6 +254,7 @@ async function route(a,b){
  if(a==='bell')notify();
  if(a==='settings'||a==='limits')screen(2);
  if(a==='local')originalProfile();
+ if(a==='feedback')feedback();
  if(a==='more'){maxRows+=50;paint()}
  if(a.startsWith('resume:')){
    const table=activeTables[Number(a.slice(7))];
@@ -303,5 +304,23 @@ for(let i=0;i<23;i++){
 }
 
 
+setupLibraryLayout(root,lib);
+function feedback(){
+ const d=modal('Оставить отзыв',`<form class="review341">
+ <label>Как вам обновление?<select required name="rating"><option value="">Оценка от 1 до 5</option><option value="5">5 — Отлично</option><option value="4">4 — Хорошо</option><option value="3">3 — Средне</option><option value="2">2 — Плохо</option><option value="1">1 — Очень плохо</option></select></label>
+ <label>Что стоит изменить?<textarea name="comment" rows="4" maxlength="800" placeholder="Например, стало сложнее найти игру"></textarea></label>
+ <small>Отзыв сохранится на сервере для команды Malfoid. Не указывайте личные данные.</small>
+ <p role="status"></p><button class="mint34">Отправить</button></form>`);
+ const form=d.querySelector('form');
+ form.onsubmit=async e=>{
+   e.preventDefault();
+   const send=form.querySelector('button');if(send.disabled)return;
+   send.disabled=true;
+   try{
+     await api('api/feedback',{rating:+form.elements.rating.value,comment:form.elements.comment.value.trim(),compact:!!lib.prefs.compact});
+     form.replaceChildren('Спасибо! Отзыв сохранён.');
+   }catch(err){form.querySelector('p').textContent=err.message;send.disabled=false}
+ }
+}
 return {sync,approve,show,updateCash};
 }

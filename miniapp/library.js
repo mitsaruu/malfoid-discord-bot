@@ -141,9 +141,8 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
   let quickKey='',heroKey='',tableKey='';
   const search=find('.arc-search input'),strip=find('.v-strip'),head=find('.v-room-head');
   const small=matchMedia('(max-width:980px)');
-  const toggleRooms=open=>{head.setAttribute('aria-expanded',String(open));head.disabled=!small.matches;find('#v-list').inert=!open};
-  head.onclick=()=>toggleRooms(head.getAttribute('aria-expanded')!=='true');
-  small.onchange=()=>toggleRooms(!small.matches);
+  const toggleRooms=open=>{head.setAttribute('aria-expanded',String(open));head.disabled=false;find('#v-list').inert=!open};
+  head.onclick=()=>{prefs.showRooms=head.getAttribute('aria-expanded')!=='true';toggleRooms(prefs.showRooms);save()};
   toggleRooms(!small.matches);
   const tabs=[...find('.v-shortcuts nav').children];
   tabs.forEach((b,i)=>b.onclick=()=>{tab=i;refresh()});
@@ -174,6 +173,20 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     modal.append(players,el('p','','Переход не списывает монеты. Подтвердите участие за столом.'));
     modal.append(button('arc-start','Перейти к столу →',()=>{modal.close();openTable(room)}));
   }
+  // Catalogue art from v32. Featured banners use their own 3-column sheet.
+  function classicPicture(k){
+    const art=el('i','v-img classic-cover');
+    art.dataset.art=k;
+    const i=['words','rocket','mines','poker','slots','blackjack','roulette','coinflip'].indexOf(k);
+    if(i>=0){
+      art.style.setProperty('--xx',(i%2)*100+'%');
+      art.style.setProperty('--yy',Math.floor(i/2)*100/3+'%');
+    }else if(k==='durak'){
+      art.setAttribute('aria-hidden','true');
+      art.innerHTML='<b>9♥</b><b>Q♣</b><b>A♦</b>';
+    }
+    return art;
+  }
   function picture(k){
     const i=k==='cat'?10:order.indexOf(k);
     const art=el('i','v-img');
@@ -199,7 +212,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     b.title=b.querySelector('small').textContent;
     const label=b.querySelector('.game-card-info');
     label.replaceChildren(label.querySelector('strong'),counters[k]=el('small','arc-count',groups[k]));
-    b.querySelector('.game-cover').replaceChildren(picture(k));
+    b.querySelector('.game-cover').replaceChildren(classicPicture(k));
     const star=stars[k]=button('arc-star','',()=>{
       prefs.stars=prefs.stars.includes(k)?prefs.stars.filter(v=>v!==k):[k,...prefs.stars];
       if(prefs.stars.includes(k))tab=0;
@@ -213,7 +226,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
   find('.arc-grid').append(...order.map(k=>cards[k]));
   function quick(k){
     const b=button('v-quick','',()=>go(k));
-    const crop=el('span','v-crop');crop.append(picture(k==='cases'?'cat':k));
+    const crop=el('span','v-crop');crop.append(classicPicture(k));
     const caption=el('span','v-caption',names[k]);caption.insertAdjacentHTML('beforeend',icon('next'));
     b.append(crop,caption);b.dataset.id=k;
     return b;
@@ -327,6 +340,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
   function refresh(){
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
     find('.arc-feature').hidden=!!query;
+    root.classList.toggle('searching',!!query);
     find('.v-shortcuts').hidden=!!query||(!prefs.stars.length&&!prefs.recent.length);
     renderSpotlight();
     const arr=tab?prefs.recent:prefs.stars;
@@ -614,6 +628,88 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }
     if(k==='lobby'||names[k])void pulse();
   }
-  return {enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
+  return {toggleRooms,enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
     get stats(){return stats},get incoming(){return incoming},get games(){return games}};
+}
+
+function setupLibraryLayout(root,lib){
+  const {prefs,save}=lib;
+  const sidebar=document.querySelector('.activity-sidebar');
+  const nav=sidebar.querySelector('.activity-navigation');
+  const tools=root.querySelector('.arc-tools');
+  const events=root.querySelector('.events34');
+  const story=root.querySelector('.arc-story');
+  const small=matchMedia('(max-width:980px)');
+  const button=(title,svg,run)=>{
+    const b=document.createElement('button');
+    b.type='button';b.title=title;b.setAttribute('aria-label',title);
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+svg+'"/></svg>';
+    b.onclick=run;
+    return b
+  };
+  const collapse=button('Свернуть меню','M3 4h18v16H3z M9 4v16 M16 9l-3 3 3 3',()=>{
+    prefs.folded=!prefs.folded;save();rail();window.dispatchEvent(new Event('resize'))
+  });
+  collapse.className='rail341';
+  sidebar.querySelector('.activity-sidebar-header').append(collapse);
+  for(const link of nav.querySelectorAll('button')){
+    const name=link.textContent.trim();
+    if(!link.title)link.title=name;
+    if(!link.hasAttribute('aria-label'))link.setAttribute('aria-label',name)
+  }
+  function rail(){
+    document.body.classList.toggle('fold341',!!prefs.folded);
+    collapse.setAttribute('aria-label',collapse.title=prefs.folded?'Развернуть меню':'Свернуть меню');
+    collapse.setAttribute('aria-expanded',String(!prefs.folded))
+  }
+  rail();
+  let scroll=0,inner=0;
+  nav.addEventListener('click',()=>{
+    scroll=sidebar.scrollTop;inner=nav.scrollTop;
+    requestAnimationFrame(()=>{sidebar.scrollTop=scroll;nav.scrollTop=inner})
+  },true);
+  const modes=document.createElement('div');modes.className='modes341';
+  tools.append(modes);
+  function mode(compact){
+    prefs.compact=compact;save();layout()
+  }
+  const normal=button('Обычный вид','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',()=>mode(false));
+  const compact=button('Компактный вид','M4 5h3m4 0h9M4 12h3m4 0h9M4 19h3m4 0h9',()=>mode(true));
+  const calendar=button('События','M3 5h18v16H3z M3 10h18M8 3v4m8-4v4',()=>{
+    prefs.hideEvents=!prefs.hideEvents;save();layout()
+  });
+  modes.append(calendar,normal,compact);
+  const deck=document.createElement('div');deck.className='deck341';
+  story.after(deck);deck.append(events);
+  const dots=document.createElement('div');dots.className='dots341';deck.append(dots);
+  const slides=[...events.children];
+  slides.forEach((card,i)=>{
+    const dot=document.createElement('button');
+    dot.setAttribute('aria-label',card.querySelector('b').textContent);
+    dot.onclick=()=>events.scrollTo({left:i*events.clientWidth,behavior:window.gameReduced?'instant':'smooth'});
+    dots.append(dot)
+  });
+  function mark(){
+    const idx=Math.round(events.scrollLeft/(events.clientWidth||1));
+    [...dots.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===idx)))
+  }
+  events.addEventListener('scroll',mark);mark();
+  function layout(){
+    const dense=!!prefs.compact;
+    root.classList.toggle('dense341',dense);
+    root.classList.toggle('noEvents341',dense||!!prefs.hideEvents);
+    compact.setAttribute('aria-pressed',String(dense));
+    normal.setAttribute('aria-pressed',String(!dense));
+    calendar.hidden=dense;
+    calendar.setAttribute('aria-pressed',String(!prefs.hideEvents));
+    calendar.title=prefs.hideEvents?'Показать события':'Скрыть события';
+    lib.toggleRooms(prefs.showRooms??(!dense&&!small.matches));
+  }
+  small.addEventListener('change',layout);layout();
+  setInterval(()=>{
+    if(document.hidden||window.gameReduced||matchMedia('(prefers-reduced-motion: reduce)').matches||
+       !events.offsetWidth||deck.matches(':hover,:focus-within')||!matchMedia('(hover:hover)').matches)return;
+    const i=events.scrollLeft>events.clientWidth/2?0:1;
+    dots.children[i].click()
+  },9500)
 }

@@ -150,7 +150,7 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         "profile.js" | "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
-        "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
+        "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "lobby-classic.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
@@ -246,6 +246,39 @@ fn check_game_channel(data: &crate::Data, session: &Session, command: &str) -> R
         return Ok(());
     }
     Err(json_error("Эта игра доступна только в игровом канале сервера.", StatusCode::FORBIDDEN))
+}
+
+async fn feedback(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
+    let (_, s) = app.authorized(&headers, Some("games"), false).await?;
+    let Some(rating @ 1..=5) = body["rating"].as_i64() else {
+        return Err(json_error("Выберите оценку от 1 до 5.", StatusCode::BAD_REQUEST));
+    };
+    let comment = body["comment"].as_str().unwrap_or("").trim();
+    if comment.chars().count()>800 {
+        return Err(json_error("Максимум 800 символов.", StatusCode::BAD_REQUEST));
+    }
+    let compact = body["compact"].as_bool().unwrap_or(false);
+    if !crate::profile::review(&app.data.db,s.guild,s.user,rating,comment,compact).map_err(failed)? {
+        return Err(json_error("Можно оставить один отзыв за 10 минут.", StatusCode::TOO_MANY_REQUESTS));
+    }
+    // Never forward feedback to a public channel or a different guild.
+    if let Some(id) = std::env::var("MALFOID_FEEDBACK_CHANNEL").ok().and_then(|v|v.parse::<u64>().ok()).filter(|id|*id>0) {
+        let http = app.ctx.http.clone();
+        let text = format!("Оценка {rating}/5 · {} вид\n{comment}", if compact {"Компактный"} else {"Обычный"});
+        tokio::spawn(async move {
+            let channel = serenity::ChannelId::new(id);
+            let Some(ch) = http.get_channel(channel).await.ok().and_then(|c|c.guild()) else {return};
+            if ch.guild_id.get()!=s.guild || ch.kind!=serenity::ChannelType::Text { return; }
+            let private = ch.permission_overwrites.iter().any(|rule|
+                matches!(rule.kind,serenity::PermissionOverwriteType::Role(role) if role.get()==s.guild)
+                && rule.deny.contains(serenity::Permissions::VIEW_CHANNEL));
+            if private {
+                let message=serenity::CreateMessage::new().content(text).allowed_mentions(serenity::CreateAllowedMentions::new());
+                if channel.send_message(&http,message).await.is_err(){eprintln!("Не удалось доставить отзыв Mini App");}
+            }
+        });
+    }
+    Ok(Json(json!({"saved":true})).into_response())
 }
 
 async fn player_profile(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
@@ -1399,6 +1432,7 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/token", post(token))
         .route("/api/library", post(library))
         .route("/api/profile", post(player_profile))
+        .route("/api/feedback", post(feedback).layer(DefaultBodyLimit::max(8192)))
         .route("/api/ai", get(ai_overview))
         .route("/api/ai/chats/{chat}", get(ai_chat))
         .route("/api/ai/memory", post(ai_memory))

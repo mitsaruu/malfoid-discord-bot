@@ -5,6 +5,10 @@ use serde_json::{json, Value};
 
 pub fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("
+    CREATE TABLE IF NOT EXISTS miniapp_feedback(
+      guild INTEGER NOT NULL,user INTEGER NOT NULL,created INTEGER NOT NULL DEFAULT(unixepoch()),
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),comment TEXT NOT NULL,compact INTEGER NOT NULL,
+      PRIMARY KEY(guild,user,created));
     CREATE TABLE IF NOT EXISTS profile_epoch(start INTEGER NOT NULL);
     INSERT INTO profile_epoch SELECT unixepoch() WHERE NOT EXISTS(SELECT 1 FROM profile_epoch);
     CREATE TABLE IF NOT EXISTS game_profiles(
@@ -167,10 +171,28 @@ pub fn sync(db: &Database, g: u64, u: u64, b: &Value) -> Result<Value> {
     })
 }
 
+pub fn review(db:&Database,g:u64,u:u64,rating:i64,comment:&str,compact:bool)->Result<bool>{
+    let changed = db.lock().execute(
+        "INSERT INTO miniapp_feedback(guild,user,rating,comment,compact)
+         SELECT ?1,?2,?3,?4,?5 WHERE NOT EXISTS(
+           SELECT 1 FROM miniapp_feedback WHERE guild=?1 AND user=?2 AND created>unixepoch()-600)",
+        params![g as i64,u as i64,rating,comment,compact])?;
+    Ok(changed==1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::wagers::{place_game, refund, settle};
+
+    #[test]
+    fn feedback_is_rate_limited_per_guild_and_player(){
+        let db=Database::in_memory().unwrap();
+        assert!(review(&db,7,9,3,"test",true).unwrap());
+        assert!(!review(&db,7,9,4,"again",false).unwrap());
+        assert!(review(&db,8,9,4,"other",false).unwrap());
+        assert!(review(&db,7,10,6,"invalid",false).is_err());
+    }
 
     #[test]
     fn player_and_guild_isolation() {
