@@ -8,9 +8,9 @@ export const deck={x:-.087,y:1.046,z:.23,w:.14,angle:-.085};
 
 // The wrist follows through even after the last card has stopped.
 export function timing(c){
-  const time=c.key[0]==='p'?712:c.key[0]==='b'?614:656;
-  const beat=time+(c.i%2?14:-8);
-  const glide=235+Math.round(Math.hypot(c.x,c.z-.374)*225)+(c.value?68:0);
+  const time=c.key[0]==='p'?788:c.key[0]==='b'?683:726;
+  const beat=time+(c.i%2?14:-8)+Math.round(Math.abs(c.x)*58);
+  const glide=235+Math.round(Math.hypot(c.x,c.z-.374)*173)+(c.value?68:0);
   return {beat,glide,end:Math.max(beat,beat*release+glide)};
 }
 

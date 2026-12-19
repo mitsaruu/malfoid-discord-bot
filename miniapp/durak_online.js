@@ -109,6 +109,60 @@ const DurakTable = (() => {
     let you;
     let blocked = true;
     let selected = null;
+    let renderer, vision, latest, generation=0, size=0, viewer=-1, enabled=true
+    const toggle3d=button("3D",()=>{
+      enabled=!enabled
+      if(!enabled)closeScene()
+      else if(latest)showScene(latest)
+    })
+    const center=button("По центру",()=>renderer?.view(viewer))
+    center.hidden=true
+    if(typeof WebGL2RenderingContext!=="undefined")railControls.append(toggle3d,center)
+    function closeScene(){
+      generation++;renderer?.();renderer=null;vision?.remove();vision=null
+      arena.classList?.remove("v37live");toggle3d.textContent="3D";center.hidden=true
+    }
+    function syncScene(state){
+      const g=state.game,players=state.players
+      const card=c=>c?String(c.rank)+c.suit:null
+      const pile=Array(g.deck_count||0).fill(null)
+      if(pile.length)pile[0]=card(g.trump)
+      const who=id=>players.findIndex(p=>p.id===id)
+      const i=Math.max(0,who(state.you))
+      if(i!==viewer){viewer=i;renderer.view(i)}
+      const board=vision.querySelector(".dboard")
+      board.replaceChildren()
+      players.forEach((p,j)=>{
+        if(j===viewer)return
+        const tag=node("span",p.name+" · "+p.cards,"mTag")
+        tag.dataset.pos=j;board.append(tag)
+      })
+      const last=who(g.last_action?.player)
+      if(last>=0&&vision.dataset.rev!==String(g.revision))renderer.act(last)
+      vision.dataset.rev=String(g.revision)
+      renderer.sync({hands:players.map(p=>({length:Number(p.cards)||0})),turn:who(g.turn),table:g.table.map(p=>({a:card(p.attack),d:card(p.defense)})),pack:pile,out:{length:g.discard_count||0}},'card',g.last_action?.kind==='take')
+    }
+    async function showScene(state){
+      if(!enabled||typeof WebGL2RenderingContext==="undefined")return
+      if(state.players.length<2||state.players.length>6){closeScene();return}
+      if(size!==state.players.length)closeScene()
+      if(renderer){syncScene(state);return}
+      if(vision)return
+      size=state.players.length;viewer=-1
+      const token=++generation
+      const fail=()=>{if(generation===token){enabled=false;closeScene()}}
+      vision=node('div','','v37space')
+      const canvas=node('canvas')
+      vision.append(canvas,node('div','','dboard'))
+      arena.append(vision)
+      try{
+        const [engine,bytes]=await Promise.all([import('./dealer-scene.js?v=37'),fetch('static/malfoid-dealer.glb?v=1').then(r=>r.arrayBuffer())])
+        if(token!==generation)return
+        renderer=engine.darkRoom(canvas,fail,bytes,size)
+        arena.classList.add('v37live');toggle3d.textContent="2D";center.hidden=false
+        syncScene(latest)
+      }catch(e){fail()}
+    }
     let lastId = 0;
     let renderedRules = null;
     const actionButtons = new Map();
@@ -247,7 +301,7 @@ const DurakTable = (() => {
       if (deal || game?.revision !== state.game.revision) selected = null;
       const previousGame = deal ? null : game;
       game = state.game;
-      you = state.you;
+      you = state.you;latest=state;void showScene(state);
       const waitingForTaker = game.table.some(pair => !pair.defense);
       const legalActions = state.playing ? game.actions : [];
       const seats = new Map();
@@ -317,7 +371,7 @@ const DurakTable = (() => {
               position.style.zIndex=face.style.translate="";
               if(!drag)return;
               if(e.type==="pointerup"){
-                const bounds=felt.getBoundingClientRect();
+                const bounds=(renderer?vision:felt).getBoundingClientRect();
                 const inside=e.clientX>=bounds.left&&e.clientX<=bounds.right&&e.clientY>=bounds.top&&e.clientY<=bounds.bottom;
                 if(inside&&!blocked)face.click();
                 const stop=click=>click.stopImmediatePropagation();
@@ -585,7 +639,7 @@ const DurakTable = (() => {
       game = layout = undefined;
       lastId = 0;
       selected = null;
-      rules.open = false;
+      latest=null;closeScene();rules.open = false;
     }
 
     return { element, update, setBlocked, cancelMotion, reset };

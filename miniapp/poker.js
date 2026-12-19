@@ -157,7 +157,23 @@
   const feedback = node("p", "", "casino-feedback");
   feedback.setAttribute("role", "status");
   root.replaceChildren(header, modeBar, tablePanel, controls, feedback, results, previous, makeRankGuide());
-  const room = window.malfoidDealer?.({root, game: "poker", table: tablePanel, controls, modes: modeBar, status, clock });
+  const journal=node('details','','v37-history')
+  journal.append(node('summary','История раздач · текущая сессия'))
+  root.append(journal)
+  const recorded=new Set()
+  function remember(t){
+    if(!t||t.status!=='finished'||!t.seats?.[t.you])return
+    const key=[mode,t.id].join('/')
+    if(recorded.has(key))return
+    recorded.add(key)
+    const line=node('details')
+    line.append(node('summary','№ '+t.id+' · '+(t.board.join(' ')||'Без общих карт')+' · '+amount(t.pot)))
+    for(const [i,p] of (t.pots||[]).entries())line.append(node('p',(i?'Побочный '+i:'Основной')+' · '+amount(p.amount)+' · '+p.winners.map(j=>t.seats[j].name).join(', ')))
+    for(const [i,s] of t.seats.entries())line.append(node('p',(i===t.you?'Вы':s.name)+' · '+(s.folded?'Пас':s.cards?.filter(Boolean).join(' ')||'Закрыто')+' · '+amount(s.stack)))
+    journal.append(line)
+    if(recorded.size>30){recorded.delete(recorded.values().next().value);journal.children[1].remove()}
+  }
+  const room = window.malfoidDealer?.({root,avatars, game: "poker", table: tablePanel, controls, modes: modeBar, status, clock });
 
   let visible = false;
   let mode = "online";
@@ -430,7 +446,7 @@
     // The first visible snapshot sets the baseline and does not replay past events.
     audioState = document.hidden ? undefined : next;
     const audible = Boolean(prior && audioState);
-    state = next;
+    state = next;remember(next.previous);remember(next.table);
     deadline = performance.now() + (state.table?.remaining_ms || 0);
     const resultSound = audible && confirmWagerAndGetResultSound(prior, next);
     const table = next.table;

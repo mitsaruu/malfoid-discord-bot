@@ -1,5 +1,5 @@
 // The server owns the hand. This view receives the same public snapshot as the 2D table.
-window.malfoidDealer = function ({root, game, table, controls, modes, status, clock}) {
+window.malfoidDealer = function ({root, avatars, game, table, controls, modes, status, clock}) {
   const section = document.createElement('section');
   section.className = 'dealer-room';
   section.hidden = true;
@@ -23,11 +23,35 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
   const pins = section.querySelector('.dealer-players');
   const roster = section.querySelector('.dealer-roster');
   const list = roster.querySelector('div');
+const value=c=>['2','3','4','5','6','7','8','9','10','J','Q','K','A'].indexOf(c.slice(0,-1))+2
+function best(pool){
+ let top
+ function test(a){
+ const freq=v=>a.filter(c=>value(c)===v).length
+ const nums=[...new Set(a.map(value))].sort((a,b)=>freq(b)-freq(a)||b-a)
+ const wheel=nums.join()==='14,5,4,3,2'
+ if(wheel)nums.push(nums.shift())
+ const seq=nums.length===5&&(wheel||nums[0]-nums[4]===4),flush=a.every(c=>c.at(-1)===a[0].at(-1))
+ const [x,y]=nums.map(freq)
+ const rank=seq&&flush?(nums[0]===14?9:8):x===4?7:x===3&&y===2?6:flush?5:seq?4:x===3?3:y===2?2:x===2?1:0
+ const score=[0,1,2,3,4].reduce((s,i)=>s*15+(nums[i]||0),rank)
+ if(!top||score>top.score)top={rank,score,cards:nums.flatMap(n=>a.filter(c=>value(c)===n))}
+ }
+ function choose(start,a){if(a.length===5)return test(a);for(let i=start;i<=pool.length-5+a.length;i++)choose(i+1,a.concat(pool[i]))}
+ choose(0,[]);return top
+}
+
+  const bar=document.createElement('div')
+  bar.className='v37-look'
+  for(const [text,fn] of [['↶',()=>scene.turn(1)],['По центру',()=>scene.center()],['Весь стол',()=>scene.focus(2)],['↷',()=>scene.turn(-1)]]){
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;bar.append(b)
+  }
+  section.append(bar)
   function positionSeats(){
     if(!scene || solo || !pins.children.length) return;
-    scene.anchors().forEach(({x,y,width},i)=>{
+    scene.anchors().forEach(({x,y,show},i)=>{
       const pin=pins.children[i];
-      if(pin) Object.assign(pin.style,{left:x+'%',top:y+'%',maxWidth:width+'%'});
+      if(pin){pin.hidden=!show;Object.assign(pin.style,{left:x+'%',top:y+'%',maxWidth:'24%'})}
     });
   }
   new ResizeObserver(()=>requestAnimationFrame(positionSeats)).observe(view);
@@ -90,7 +114,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
     canvas.setAttribute('aria-hidden','true');
     view.prepend(canvas);
     try {
-      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=3'));
+      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=37'));
       if (gen !== generation) return;
       const result = await module.createScene(canvas,game,window.dealerPreview?.model,()=>{
         if (gen === generation) failed();
@@ -110,6 +134,11 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
     }
   }
   function tick() {
+    if(scene && game==='poker'){
+      const left=Number(clock.textContent.match(/(\d+)\s*с/)?.[1]||0)
+      timer.style.setProperty('--time',Math.min(360,left*12)+'deg')
+      timer.classList.toggle('countdown',!clock.hidden && snapshot?.table?.status==='playing')
+    }
     if (scene) timer.textContent = clock.hidden || window.dealerPreview ? '' : clock.textContent;
   }
   function update(data, isSolo, animate) {
@@ -132,6 +161,20 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
     } catch (error) { console.warn('Malfoid 3D', error); failed(); return 0; }
     const t = data?.table;
     tick();
+    if(t){
+      const index=solo?0:game==='poker'?t.you:t.players.findIndex(p=>p.id===data.user_id)
+      scene.setEye(Math.max(0,index??0),positionSeats)
+      if(game==='poker'&&t.status==='finished'){
+        const winner=t.seats.filter(p=>p.won>0&&p.cards?.length===2)
+        const pool=winner.length===1?[...winner[0].cards,...t.board]:[]
+        if(pool.length>=5&&pool.every(Boolean))scene.highlight(best(pool).cards)
+      }
+      if((t.status==='finished'||t.phase==='result')&&section.dataset.lastResult!==String(t.id)){
+        section.dataset.lastResult=String(t.id)
+        const p=t.seats?.[index]
+        scene.react(Math.sign(p?p.won+p.returned-p.committed:t.players?.[index]?.hands.reduce((v,h)=>v+h.payout-h.bet,0)||0))
+      }
+    }
     const key = JSON.stringify([solo,data?.user_id,t?.you,t?.id, t?.turn, t?.phase, t?.status, t?.dealer, t?.players, t?.board, t?.seats, status.textContent]);
     if (key === messageKey) return 0;
     messageKey = key;
@@ -174,7 +217,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
           if(poker){
             const role=[t.dealer===i?'D':'',t.small_blind_seat===i?'SB':'',t.big_blind_seat===i?'BB':''].filter(Boolean).join(' ');
             brief=p.folded?'Пас':p.won?'+'+fmt(p.won):p.all_in?'Олл-ин':fmt(p.stack);
-            const cards=p.cards?.join(' ')??(lobby||p.folded?'':'Карты закрыты');
+            brief=[role,brief,p.street_bet?'· '+fmt(p.street_bet):''].filter(Boolean).join(' ');const cards=p.cards?.join(' ')??(lobby||p.folded?'':'Карты закрыты');
             full=[role,cards,'Стек '+fmt(p.stack),p.street_bet?'Ставка '+fmt(p.street_bet):'',
               p.folded?'Пас':'',p.all_in?'Олл-ин':'',p.won?'Выигрыш '+fmt(p.won):'',p.returned?'Возврат '+fmt(p.returned):''].filter(Boolean).join(' · ');
           }else{
@@ -184,6 +227,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
           }
           const who=document.createElement('b');
           who.textContent=name;
+          if(avatars)chip.append(avatars.image(p.id,name,active));
           chip.append(who,document.createTextNode(brief));
           line.textContent=(i+1)+'. '+name+' · '+full;
           chip.title=line.textContent;
@@ -200,7 +244,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
           dealer.textContent=t.dealer?.total??'';
           const mine=players.find(p=>p.id===data.user_id);
           if(mine){
-            const stake=mine.hands.reduce((sum,h)=>sum+h.bet,0)||mine.bet;
+            mine.hands.forEach((h,i)=>hand('№'+(i+1)+' · '+h.total+' · '+fmt(h.bet),h.cards,h.active));const stake=mine.hands.reduce((sum,h)=>sum+h.bet,0)||mine.bet;
             pot.textContent='Ставка · '+fmt(stake);
             if(t.phase==='result'&&!t.refunded)extra.textContent='Итог · '+net(mine.hands.reduce((s,h)=>s+h.payout-h.bet,0));
             else extra.textContent=mine.hands.map(h=>(h.active?'› ':'')+h.cards.join(' ')+' = '+h.total).join('  /  ');
@@ -213,7 +257,7 @@ window.malfoidDealer = function ({root, game, table, controls, modes, status, cl
         const mine = t.players.find(p=>p.id === data.user_id)?.hands ?? [];
         dealer.textContent = t.dealer?.total ?? '';
         dealer.parentElement.setAttribute('aria-label','Malfoid · '+ (t.dealer?.cards??[]).map(c=>c??'закрытая карта').join(' '));
-        mine.forEach(h=>hand((mine.length===1?'Вы · ':'')+h.total,h.cards,h.active));
+        mine.forEach(h=>hand((mine.length===1?'Вы · ':'')+h.total+' · '+fmt(h.bet),h.cards,h.active));
         const total = mine.reduce((s,h)=>s+h.bet,0);
         if (total) pot.textContent = 'Ставка · '+fmt(total);
         if (t.phase==='result' && !t.refunded) {

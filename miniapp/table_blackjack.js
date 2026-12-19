@@ -43,7 +43,67 @@
   const modes = element("div", "", "casino-toolbar casino-modes");
   modes.setAttribute("role", "group");
   modes.setAttribute("aria-label", "Режим блэкджека");
-  modes.append(solo, online);
+
+  const practice=button("Тренировка",()=>selectMode("practice"))
+  modes.append(solo, online,practice);
+  const number=element("select")
+  number.setAttribute("aria-label","Рук в тренировке")
+  for(let i=1;i<=4;i++){const opt=element("option",i===1?"1 рука":i+" руки");opt.value=String(i);number.append(opt)}
+  number.value="1"; number.hidden=true; modes.append(number)
+  let practiceRound=0,shoe=[],local=null,drawIndex=0,up=[]
+  function training(action,fields={}){
+    const total=cards=>{
+      let n=0,a=0
+      for(const c of cards){const v=c.slice(0,-1);if(v==="A")a++;n+=v==="A"?11:Number(v)||10}
+      while(n>21&&a-->0)n-=10
+      return n
+    }
+    const natural=h=>!h.split&&h.cards.length===2&&total(h.cards)===21
+    if(action==="join"){
+      const bet=Number(fields.bet)
+      if(!Number.isSafeInteger(bet)||bet<1||bet>10000)throw Error("Учебная ставка от 1 до 10 000")
+      shoe=[..."♠♥♦♣"].flatMap(s=>"2 3 4 5 6 7 8 9 10 J Q K A".split(" ").map(v=>v+s))
+      for(let i=51;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoe[i],shoe[j]]=[shoe[j],shoe[i]]}
+      up=[shoe.pop(),shoe.pop()]
+      const hands=Array.from({length:Number(number.value)||1},()=>({cards:[shoe.pop(),shoe.pop()],bet}))
+      local={id:"training-"+(++practiceRound),players:[{id:"local",name:"Тренировка",hands,bet}],phase:"playing"}
+      drawIndex=total(up)===21?hands.length:0
+    }
+    let actions=["join"]
+    if(local?.phase==="playing"){
+      const hands=local.players[0].hands,h=hands[drawIndex]
+      if(action==="split"){
+        const c=h.cards.pop();h.split=true;h.cards.push(shoe.pop())
+        hands.splice(drawIndex+1,0,{cards:[c,shoe.pop()],bet:h.bet,split:true})
+      }
+      if(action==="hit"||action==="double")h.cards.push(shoe.pop())
+      if(action==="double")h.bet*=2
+      if(action==="stand"||action==="double")drawIndex++
+      while(hands[drawIndex]&&total(hands[drawIndex].cards)>=21)drawIndex++
+      const current=hands[drawIndex]
+      if(current){
+        actions=["hit","stand"]
+        if(current.cards.length===2){
+          actions.push("double")
+          if(hands.length<4&&current.cards[0].slice(0,-1)===current.cards[1].slice(0,-1))actions.push("split")
+        }
+      }else{
+        while(total(up)<17)up.push(shoe.pop())
+        local.phase="result"
+      }
+      local.current_user=current?"local":null
+      local.dealer={cards:current?[up[0],null]:up,total:total(current?up.slice(0,1):up)}
+      for(const p of hands){
+        p.active=p===current;p.total=total(p.cards)
+        if(!current){
+          const d=total(up),bj=natural({cards:up})
+          p.outcome=p.total>21?"bust":natural(p)?(bj?"push":"blackjack"):bj?"loss":d>21||p.total>d?"win":p.total===d?"push":"loss"
+          p.payout=p.bet*({blackjack:2.5,win:2,push:1}[p.outcome]||0)
+        }
+      }
+    }
+    return JSON.parse(JSON.stringify({user_id:"local",balance:10000,min_bet:1,max_bet:10000,table:local,actions}))
+  }
 
   const dock = element("section", "", "casino-panel casino-dock");
   const wallet = element("p", "", "casino-balance");
@@ -113,7 +173,7 @@
     element("p", "Стол сервера вмещает от 2 до 7 игроков. Если раздача не началась вовремя, ставки возвращаются. Когда время хода истекает, игрок останавливается на всех своих руках."),
   );
   root.replaceChildren(header, modes, felt, dock, feedback, rules);
-  const room = window.malfoidDealer?.({root, game: "blackjack", table: felt, controls: dock, modes, status, clock: remaining });
+  const room = window.malfoidDealer?.({root, avatars, game: "blackjack", table: felt, controls: dock, modes, status, clock: remaining });
 
   felt.addEventListener("animationstart", (event) => {
     const card = event.target;
@@ -267,7 +327,7 @@
     if (key === handsKey) return 0;
     handsKey = key;
     const prior = table && previous?.table?.id === table.id ? previous.table : null;
-    const opening = table?.dealer && (prior?.phase === "lobby" || (mode === "solo" && action === "join" && previous && !prior));
+    const opening = table?.dealer && (prior?.phase === "lobby" || (mode !== "online" && action === "join" && previous && !prior));
     const continuing = prior?.phase === "playing";
     const passes = [[], []];
     const playerDeals = [];
@@ -303,7 +363,7 @@
 
   function statusText(table, you, seated) {
     if (!snapshot) return syncError ? "Состояние стола недоступно." : "Загрузка стола…";
-    if (!table) return mode === "solo" ? "Сыграйте против дилера." : "Стол свободен.";
+    if (!table) return mode !== "online" ? "Сыграйте против дилера." : "Стол свободен.";
     if (table.phase === "refunding") return "Возвращаем ставки. Игра продолжится, когда кошелёк будет доступен.";
     if (table.refunded) return "Раздача отменена. Ставки возвращены.";
     if (table.phase === "result") return "Раздача завершена.";
@@ -325,13 +385,15 @@
     const ownSeat = table?.players.find((player) => player.id === you);
     const editable = Boolean(snapshot && !syncError && !busy);
     const canBet = snapshot && (!table || table.refunded ||
-      (mode === "solo" && table.phase === "result") ||
+      (mode !== "online" && table.phase === "result") ||
       (table.phase === "lobby" && !ownSeat && table.players.length < snapshot.max_players));
     solo.setAttribute("aria-pressed", String(mode === "solo"));
+    practice.setAttribute("aria-pressed",String(mode==="practice")); practice.disabled=busy;
     online.setAttribute("aria-pressed", String(mode === "online"));
     solo.disabled = busy;
     online.disabled = busy;
     wallet.textContent = snapshot ? "Баланс " + amounts.format(snapshot.balance) + " монет" : "";
+    number.hidden=mode!=="practice"||!canBet; if(mode==="practice")wallet.textContent="Тренировка · без списаний";
     status.textContent = statusText(table, you, ownSeat);
     const seconds = Math.ceil((table?.remaining_ms ?? 0) / 1000);
     remaining.textContent = ({
@@ -339,7 +401,7 @@
       playing: "До конца хода ",
       result: mode === "online" && !table?.refunded ? "До открытия нового стола " : "",
     })[table?.phase] || "";
-    remaining.hidden = !remaining.textContent;
+    remaining.hidden = mode==="practice"||!remaining.textContent;
     if (!remaining.hidden) remaining.append(seconds + " с");
     const message = actionError || syncError || (canBet && !actions.includes("join") ? "В кошельке меньше минимальной ставки." : "");
     if (feedback.textContent !== message) feedback.textContent = message;
@@ -348,7 +410,7 @@
       bet.min = String(snapshot.min_bet);
       bet.max = String(Math.min(snapshot.balance, snapshot.max_bet));
       if (!bet.value) bet.value = bet.min;
-      join.textContent = mode === "solo" ? "Сдать карты" : (table?.phase === "lobby" ? "Занять место" : "Открыть стол");
+      join.textContent = mode !== "online" ? "Сдать карты" : (table?.phase === "lobby" ? "Занять место" : "Открыть стол");
       bet.disabled = allIn.disabled = join.disabled = !editable || !actions.includes("join");
     }
     lobbyActions.hidden = table?.phase !== "lobby" || !ownSeat;
@@ -360,7 +422,7 @@
     for (const { action, control } of moves) control.disabled = !editable || !actions.includes(action);
     const duration = renderHands(table, you, ownSeat, previous, action, audible);
     if (!visible) return 0;
-    return room?.update(snapshot, mode === "solo", Boolean(previous || action)) || duration;
+    return room?.update(snapshot, mode !== "online", Boolean(previous || action)) || duration;
   }
 
   function confirmWagerAndGetResultSound(prior) {
@@ -369,7 +431,7 @@
     const sameRound = prior.table?.id === table.id;
     const ownSeat = table.players.find((player) => player.id === snapshot.user_id);
     const priorOwnSeat = sameRound && prior.table.players.some((player) => player.id === snapshot.user_id);
-    const newSoloRound = mode === "solo" && !sameRound;
+    const newSoloRound = mode !== "online" && !sameRound;
     const joinConfirmed = ownSeat?.bet > 0 && !priorOwnSeat && (table.phase === "lobby" || newSoloRound);
     // Double and split add to the total at risk even when the response pays out.
     const totalBet = (player) => player?.hands.reduce((sum, hand) => sum + hand.bet, 0);
@@ -419,7 +481,7 @@
     const token = ++serial;
     let previous;
     try {
-      const data = await request("state", { mode });
+      const data = mode==="practice"?training("state"):await request("state", { mode });
       if (token === serial) previous = accept(data);
     } catch (error) {
       if (token === serial) syncError = error.message || "Не удалось обновить стол.";
@@ -442,7 +504,7 @@
     actionError = "";
     render();
     try {
-      const data = await request(action, { ...fields, mode, round: table?.id ?? null, turn: table?.turn });
+      const data = mode==="practice"?training(action,fields):await request(action, { ...fields, mode, round: table?.id ?? null, turn: table?.turn });
       if (token === serial) previous = accept(data);
     } catch (error) {
       if (token === serial) actionError = error.message || "Не удалось выполнить действие.";
@@ -461,7 +523,7 @@
     window.GameAudio?.stopGame?.();
     audioSnapshot = undefined;
     audibleCards = new WeakMap();
-    mode = next;
+    local=null; mode = next;
     snapshot = null;
     syncError = actionError = "";
     render();

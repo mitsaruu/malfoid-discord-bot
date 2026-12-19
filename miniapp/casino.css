@@ -752,3 +752,16 @@
  .casino-3d .casino-dock form label{font-size:.74rem}
  .casino-3d .casino-dock form button{min-height:42px}
 }
+
+.v37-look{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:6px}
+.casino .v37-look button{font-size:12px;padding:7px 10px;min-height:36px}
+.dealer-view canvas{touch-action:none}
+.dealer-view .dealer-players span[hidden]{display:none}
+.dealer-view .dealer-players,.dealer-view .dealer-hands,.dealer-view .dealer-pot{pointer-events:none}
+.dealer-online .dealer-view .dealer-hands{display:flex;flex-wrap:wrap;justify-content:center}
+
+.dealer-players span .game-player-avatar{position:static;transform:none;width:24px;height:24px;min-width:24px;padding:0;display:grid;place-items:center}
+.dealer-time.countdown:before{content:'';display:inline-block;vertical-align:middle;width:22px;height:22px;margin-right:6px;border-radius:50%;background:conic-gradient(#a0e3c2 var(--time),#424844 0);mask:radial-gradient(transparent 46%,black 50%)}
+.v37-history{padding:10px;border:1px solid #ffffff22;border-radius:12px}
+.v37-history details{padding:6px}
+.v37-history summary{cursor:pointer}

@@ -523,3 +523,17 @@
   .durak-room-row { gap: 6px; padding: 7px; }
   .durak-room-row button { padding-inline: 8px; }
 }
+
+.v37space{display:none}
+.v37live .v37space{display:block;position:relative;grid-area:board;overflow:hidden;height:clamp(285px,48dvh,520px);border-radius:16px;background:black;touch-action:none}
+.v37space canvas,.v37space .dboard{display:block;position:absolute;inset:0;width:100%;height:100%}
+.v37space .dboard{pointer-events:none}
+.v37space .mTag{position:absolute;transform:translate(-50%,-100%);background:#101714e6;border-radius:20px;padding:4px 8px;white-space:nowrap;max-width:28%;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.durak-arena.v37live{grid-template:"rail rail rail" auto "seats seats seats" auto "board board board" auto / 1fr 1fr 1fr}
+.v37live .durak-round-board,.v37live .durak-felt,.v37live .durak-opponent-hand{opacity:0;pointer-events:none;position:absolute}
+.v37live .durak-piles{position:absolute;bottom:5px;left:8px;right:8px;z-index:2;pointer-events:none;display:flex;justify-content:space-between}
+.v37live .durak-pile-cards{display:none}
+.v37live .durak-pile-count{background:#121c18bb;border-radius:10px;padding:3px 6px}
+.casino .durak-card--held:is([aria-disabled="true"],[aria-disabled="false"]):not([aria-pressed="true"]){background:linear-gradient(150deg,#fff,#e2ebf5);border-color:#adc1d2;box-shadow:0 2px 5px #071728aa;opacity:1}
+
+.v37live .durak-bank-slot{position:absolute;top:50px;right:10px;z-index:2;pointer-events:none}

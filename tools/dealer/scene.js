@@ -1,41 +1,16 @@
+import {figureFactory} from './duel-actors.js'
+import {chips} from './chips.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {room,paint} from './room.js';
+import {room,paint,makeChairs} from './room.js';
 
-import {places,onlineCards} from './online.mjs';
+import {places,onlineCards,Z} from './online.mjs';
 import {makeGesture} from './gesture.js';
 import {deck,contact,release,smooth,timing,travel,pitch} from './motion.mjs';
 
-function cardTexture(label){
-  return paint(288,400,(g,w,h)=>{
-    g.beginPath();g.roundRect(2,2,w-4,h-4,17);
-    g.fillStyle=label?'#fff9e9':'#18313c';g.fill();
-    g.strokeStyle='#e3c18d';g.lineWidth=4;g.stroke();g.clip();
-    g.textAlign='center';g.textBaseline='middle';
-    if(!label){
-      g.strokeStyle='#baab7470';g.lineWidth=2;
-      for(let x=-h;x<w+h;x+=30){
-        g.beginPath();g.moveTo(x,0);g.lineTo(x+h,h);g.moveTo(x,h);g.lineTo(x+h,0);g.stroke();
-      }
-      g.strokeStyle='#ffe0a2';g.lineWidth=5;g.strokeRect(16,16,w-32,h-32);
-      g.translate(w/2,h/2);g.rotate(Math.PI/4);g.fillStyle='#153341';g.fillRect(-65,-65,130,130);
-      g.strokeRect(-65,-65,130,130);g.rotate(-Math.PI/4);
-      g.fillStyle='#ffdfa3';g.font='90px Georgia';g.fillText('♠',0,0);
-      return;
-    }
-    const suit=label.slice(-1),rank=label.slice(0,-1);
-    g.fillStyle='♥♦'.includes(suit)?'#b52743':'#162330';
-    for(let i=0;i<2;i++){
-      g.font='bold 92px Georgia, serif';g.fillText(rank,54,60,92);
-      g.font='64px Georgia';g.fillText(suit,52,133);
-      g.translate(w,h);g.rotate(Math.PI);
-    }
-    g.font='148px Georgia';g.fillText(suit,144,204);
-  });
-}
-
+import {cardTexture} from './card-surface.js'
 export function layout(game,state,narrow=false,online=false){
-  if(online)return onlineCards(game,state,narrow);
+  if(online||game==="blackjack")return onlineCards(game,state,narrow);
   const t=state?.table,rows=[];
   if(!t)return rows;
   const poker=game==='poker';
@@ -46,10 +21,10 @@ export function layout(game,state,narrow=false,online=false){
   if(poker){
     const me=t.seats[t.you],bot=t.seats.find(s=>s.bot)??t.seats[1-t.you];
     const off=t.dealer===t.you?1:0;
-    row('p',me.cards??[],0,1.082,.141,.54,off);
-    row('d',bot.cards??[null,null],0,.462,.158,.57,1-off);
+    row('p',me.cards??[],0,Z+.815,.141,.54,off);
+    row('d',bot.cards??[null,null],0,Z-.71,.158,.57,1-off);
     const width=narrow ? .13 : .15;
-    row('b',t.board,(t.board.length-5)*width*1.065/2,.804,width,.87,10);
+    row('b',t.board,(t.board.length-5)*width*1.065/2,Z+.08,width,.87,10);
   }else{
     const hands=t.players.find(p=>p.id===state.user_id)?.hands??[];
     const spread=Math.min(.435,(narrow ? .84 : 1.28)/hands.length);
@@ -68,9 +43,29 @@ export async function createScene(canvas,game,bytes,failed){
   })).catch(e=>{model=null;throw e});
   const gltf=await loader.parseAsync(await model,'');
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.04,10);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.035,32);
   scene.background=new T.Color('#131424');
-  room(scene);
+  room(scene,game);const bets=chips(scene,game);
+  let result=0,since=-1e5;
+  let readyAt=0
+  function react(n){result=n;since=Math.max(readyAt,performance.now())}
+  const makePlayer=figureFactory(gltf.scene,gltf.animations[0])
+  const people=[]
+  function seatPlayers(){
+    for(const seat of layoutSeats){
+      if(!people[seat.index]){
+        const player=makePlayer(seat.index)
+        player.root.name='Player '+(seat.index+1)
+        people.push(player);scene.add(player.root)
+      }
+      people[seat.index].place(seat.yaw,1.31,Z,layoutSeats.length)
+    }
+  }
+  function showPlayers(){
+    const self=lens?-1:observer
+    chairs(layoutSeats,self)
+    people.forEach((v,i)=>{v.root.visible=i<layoutSeats.length&&i!==self})
+  }
   const girl=gltf.scene;
   scene.add(girl);
   const mixer=new T.AnimationMixer(girl);
@@ -83,6 +78,13 @@ export async function createScene(canvas,game,bytes,failed){
     return materials.get(label);
   }
   const rect=new T.PlaneGeometry(1,1.39);
+  const gold=new T.MeshBasicMaterial({color:0xffcc54,side:T.DoubleSide});
+  function highlight(labels){
+    for(const c of live.values()){
+      if(!c.halo){c.halo=new T.Mesh(rect,gold);c.halo.rotation.x=-Math.PI/2;c.halo.position.y=-.002;c.halo.scale.set(1.09,1.065,1);c.group.add(c.halo)}
+      c.halo.visible=labels.includes(c.value)
+    }
+  }
   function face(value,back=false){
     const mesh=new T.Mesh(rect,paper(value));
     mesh.rotation.x=-Math.PI/2;
@@ -106,23 +108,70 @@ export async function createScene(canvas,game,bytes,failed){
     g.beginPath();g.roundRect(6,7,w-12,h-14,6);g.fill();
   });
   const matShadow=new T.MeshBasicMaterial({map:cardShade,transparent:true,opacity:.52,depthWrite:false});
+  const shadows=['DigitL10','DigitR10'].map(name=>{
+    const mesh=new T.Mesh(rect,new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:paint(128,128,g=>{
+      const shade=g.createRadialGradient(64,64,0,64,64,64)
+      shade.addColorStop(0,'#000c');shade.addColorStop(1,'#0000');g.fillStyle=shade;g.fillRect(0,0,128,128)
+    })}))
+    mesh.rotation.x=-Math.PI/2;mesh.scale.setScalar(.234);scene.add(mesh)
+    const p=new T.Vector3(),hand=girl.getObjectByName(name)
+    return ()=>{hand.getWorldPosition(p);mesh.position.set(p.x,1.001,Math.max(.227,p.z));mesh.material.opacity=T.MathUtils.clamp((1.29-p.y)*3,0,.62)}
+  })
   const live=new Map();
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let online=false,lastState,round,raf,prev=-100,lastKey,disposed=false;
-  let pan=0,aim=0;
-  function pointer(e){
-    if(e.pointerType==='mouse')aim=(e.clientX-canvas.getBoundingClientRect().left)/canvas.clientWidth-.5;
+  let lens=0,observer=0,yaw=0,tilt=0,held=null,layoutSeats=[],onProjection,dirty=true
+  canvas.style.touchAction='none';canvas.style.cursor='grab'
+  function center(){lens=0;yaw=tilt=0;dirty=true}
+  function focus(n){
+    center();lens=n;dirty=true
+    prev=-Infinity;render(performance.now())
   }
-  function leave(){aim=0}
+  function setEye(i,cb){
+    if(i!==observer)center()
+    observer=i;showPlayers();onProjection=cb;dirty=true
+    frameEye()
+  }
+  function frameEye(){
+    const seat=layoutSeats[observer]||layoutSeats[0]||{eyeX:0,eyeZ:Z+1.63,dx:0,dz:1,yaw:0}
+    const back=!narrow()&&layoutSeats.length>2?.122:0
+    camera.position.set(seat.eyeX+seat.dx*back,1.69,seat.eyeZ+seat.dz*back)
+    camera.rotation.set(-.324+tilt,seat.yaw+yaw,0,'YXZ')
+    if(lens){
+      const [x,y,z,look,pan]=[
+        null,[.05,1.44,narrow()?1.37:.97,-.124,0],[0,3.06,4.49,-.51,0],
+        [0,1.65,Z,-.11,Math.PI],[0,1.67,Z+2.36,.51,0],
+        [2.76,2.23,3.24,-.33,.84]
+      ][lens]
+      camera.position.set(x,y,z);camera.rotation.set(look+tilt,pan+yaw,0,'YXZ')
+    }
+    camera.updateMatrixWorld()
+    if(dirty){showPlayers();onProjection?.(anchors());dirty=false}
+  }
+  function press(e){
+    if(!e.isPrimary||e.button!==0)return
+    held={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt}
+    if(e.isTrusted)canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'
+  }
+  function pointer(e){
+    if(!held||held.id!==e.pointerId)return
+    yaw=held.yaw+(e.clientX-held.x)*3.65/canvas.clientWidth
+    tilt=T.MathUtils.clamp(held.tilt+(e.clientY-held.y)*1.6/canvas.clientHeight,-1.10,1.78)
+    dirty=true
+  }
+  function leave(){held=null;canvas.style.cursor='grab'}
+  const events={pointerdown:press,pointermove:pointer,pointerup:leave,pointercancel:leave,lostpointercapture:leave,dblclick:center}
+  for(const [name,fn] of Object.entries(events))canvas.addEventListener(name,fn)
+  const chairs=makeChairs(scene)
   const narrow=()=>canvas.clientWidth/canvas.clientHeight<.96;
   function resize(){
     const {clientWidth:w,clientHeight:h}=canvas;
     if(!w||!h||disposed)return;
     renderer.setPixelRatio(Math.min(window.gameEco?1:1.75,Math.max(1.35,window.devicePixelRatio||1),2020/w));
     renderer.setSize(w,h,false);camera.aspect=w/h;
-    camera.fov=Math.max(44,2*Math.atan(.275/camera.aspect)*180/Math.PI);
+    dirty=true;camera.fov=Math.min(92,Math.max(66,2*Math.atan(.542/camera.aspect)*180/Math.PI));
     camera.updateProjectionMatrix();
-    if(lastState)for(const d of layout(game,lastState,narrow(),online))Object.assign(live.get(d.key)??{},d);
+    if(lastState)bets.sync(lastState,narrow());if(lastState)for(const d of layout(game,lastState,narrow(),online))Object.assign(live.get(d.key)??{},d);
     prev=-Infinity;
     render(performance.now());
   }
@@ -137,13 +186,14 @@ export async function createScene(canvas,game,bytes,failed){
   function sync(state,animate,slow=false,multiplayer=false){
     if(online!==multiplayer){clear();lastKey=undefined;online=multiplayer}
     const t=state?.table;
-    const items=layout(game,state,narrow(),online);
+    layoutSeats=places(game,state);if(layoutSeats.length&&!online&&game==="poker")layoutSeats=[{...layoutSeats[0],dx:0,dz:1,yaw:0,eyeX:0,eyeZ:Z+1.63,labelX:0,labelZ:Z+1.395}];seatPlayers();showPlayers();dirty=true;bets.sync(state,narrow());const items=layout(game,state,narrow(),online);
     const key=JSON.stringify([t?.id,items.map(x=>[x.key,x.value])]);
     // The lobby can gain new seats without changing any cards.
     lastState=state;
+    for(const c of live.values())if(c.halo)c.halo.visible=false
     if(key===lastKey)return 0;
     lastKey=key;
-    if(t?.id!==round){clear();round=t?.id}
+    if(t?.id!==round){clear();round=t?.id;since=-1e5;readyAt=0}
     const moving=animate&&!window.gameReduced&&!motion.matches&&!document.hidden;
     let delay=0,end=0;
     // On a double down, finish the player's draw before turning the hole card.
@@ -195,7 +245,7 @@ export async function createScene(canvas,game,bytes,failed){
     for(const c of keep)remove(c);
     live.clear();
     // Keep even a ten-seat opening short compared with the server turn clock.
-    const now=performance.now(),scale=(slow?2:1)*(online?Math.min(.86,3600/Math.max(1,end)):1);
+    const now=performance.now(),scale=(slow?2:1)*(online?Math.max(.5,Math.min(.88,6900/Math.max(1,end))):1);
     let resume=now;
     for(const c of inFlight)resume=Math.max(resume,c.start+c.scale*c.beat);
     for(const [k,c] of next){
@@ -205,7 +255,8 @@ export async function createScene(canvas,game,bytes,failed){
       c.start=moving&&c.delay!=null?resume+c.delay*scale:-Infinity;
       c.heard=c.landed=false;
     }
-    return moving&&end?Math.ceil(resume-now+end*scale):0;
+    readyAt=moving&&end?resume+end*scale:now
+    return Math.max(0,Math.ceil(readyAt-now));
   }
   function draw(now){
     if(disposed)return;
@@ -225,14 +276,19 @@ export async function createScene(canvas,game,bytes,failed){
         active=c;phase=c.elapsed/c.beat;
       }
     }
-    const grip=gesture.pose(active,phase,t);
-    expression.morphTargetInfluences[0]=Math.max(0,1-Math.abs(t%4.5-3.85)/.115);
+    const age=reduced?10:Math.max(0,(now-since)/1000)
+    const pulse=smooth(0,.42,age)*(1-smooth(2.06,3.35,age))
+    const grip=gesture.pose(active,phase,t,{age,result,pulse});
+    const blink=Math.max(0,1-Math.abs(t%4.5-3.85)/.115)
+    expression.morphTargetInfluences[0]=Math.max(blink,Math.max(0,1-Math.abs(age-.51)/.18)*(result>0?.89:.68))
+    expression.morphTargetInfluences[1]=pulse*(result>0?.87:result<0?1:.35)
+    expression.morphTargetInfluences[2]=pulse*(result<0?1:result>0?.32:.56)
     for(const c of live.values()){
       const dt=c.elapsed,m=c.group;
       const deal=c.action==='deal',reveal=c.action==='reveal';
       m.visible=c.shadow.visible=!deal||dt>=c.beat*contact;
       if(!m.visible)continue;
-      let yaw=c.key[0]==='b'?0:(c.i%2?-.048:.045);
+      let yaw=(c.yaw||0)+(c.key[0]==='b'?0:(c.i%2?-.036:.036));
       let roll=c.value?0:1,w=c.w;
       const height=1.008+.0014*c.i;
       m.position.set(c.x,height,c.z);
@@ -240,7 +296,7 @@ export async function createScene(canvas,game,bytes,failed){
         const u=dt/c.beat;
         const peel=smooth(contact,release,u);
         const {slide,momentum,lift,roll:turn}=travel(c,dt);
-        const spin=T.MathUtils.clamp((c.x-c.launch.x)*.85,-.26,.26);
+        const spin=T.MathUtils.clamp((c.x-c.launch.x)*.93,-.42,.42);
         if(u<release){
           m.position.copy(grip).add(c.offset);
           m.position.y=Math.max(deck.y,m.position.y);
@@ -248,6 +304,9 @@ export async function createScene(canvas,game,bytes,failed){
           m.position.x=pitch(c.launch.x,c.x,c.tangent.x,slide,momentum);
           m.position.z=pitch(c.launch.z,c.z,c.tangent.z,slide,momentum);
           m.position.y=height+(c.launch.y-height)*lift;
+          const progress=Math.min(1,(dt-c.beat*release)/c.glide);
+          m.position.x+=spin*.079*Math.sin(progress*Math.PI)**2;
+          m.position.y+=(.022+.085*Math.sin(Math.PI*progress))*Math.sin(progress*Math.PI)**2;
         }
         roll=turn;
         yaw=T.MathUtils.lerp(deck.angle+.08*peel,yaw,slide)+momentum*(spin+.1)*2.6;
@@ -272,7 +331,8 @@ export async function createScene(canvas,game,bytes,failed){
       if(deal&&!c.landed&&Number.isFinite(dt)&&dt>=c.beat*release+.75*c.glide){
         window.GameAudio?.play('cards.place');c.landed=true;
       }
-      m.rotation.set(0,yaw,-roll*Math.PI,'YXZ');
+      const f=deal?smooth(contact,release,dt/c.beat)*(1-smooth(release,release+.29,dt/c.beat)):0
+      m.rotation.set(-.073*f,yaw,-roll*Math.PI+.095*f,'YXZ');
       m.scale.setScalar(w);
       const air=Math.max(0,m.position.y-height);
       c.shadow.position.set(m.position.x+.003+air*.13,1.003,m.position.z+.004+air*.3);
@@ -280,38 +340,50 @@ export async function createScene(canvas,game,bytes,failed){
       c.shadow.rotation.z=yaw;
       c.shadow.material.opacity=.52/(1+air*26);
     }
-    pan+=(aim-pan)*.05;
-    camera.position.set(reduced?0:pan*.105+.01*Math.sin(t*.4),2.1,2.24);
-    camera.lookAt(0,1.19,.55);
+
+    bets.draw(now);
+    frameEye()
+    const base=girl.userData.baseY??=girl.position.y;
+    girl.position.y=base+(reduced?0:.0023*Math.sin(t*2.1));
+    for(const shade of shadows)shade()
+    people.forEach((player,i)=>{
+      if(!player.root.visible)return
+      const receiving=active?.seat===i
+      player.animate(t,receiving?phase:0,receiving,0)
+    })
     renderer.render(scene,camera);
   }
   const resizeObserver=new ResizeObserver(resize);
   resizeObserver.observe(canvas);resize();
-  canvas.addEventListener('pointermove',pointer);
-  canvas.addEventListener('pointerleave',leave);
+
   canvas.addEventListener('webglcontextlost',failed);
   draw(performance.now());
   function anchors(){
     camera.updateMatrixWorld();
-    return places(game,lastState,narrow()).map(({x,z,front,width})=>{
-      const v=new T.Vector3(x,1.01,z).project(camera);
-      const edge=new T.Vector3(x+width,1.01,z).project(camera);
-      return {x:(1+v.x)*50,y:(1-v.y)*50+(front?9:game==='poker'?-14:-7.1),width:Math.abs(edge.x-v.x)*49};
-    });
+    return layoutSeats.map(({labelX,labelZ,dx,dz,index})=>{
+      const v=new T.Vector3(labelX-.086*dx,narrow()?1.808:1.777,labelZ-.086*dz).project(camera)
+      const limit=narrow()?.87:.89
+      const x=T.MathUtils.clamp(v.x,-limit,limit)
+      return {x:(1+x)*50,y:Math.max((1-v.y)*50,x<-.5?(narrow()?22:18):0),show:!lens&&index!==observer&&v.z>0&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<.85}
+    })
   }
-  return {sync,anchors,restart(){clear();lastKey=undefined},settle(){
-    for(const c of live.values())c.start=-Infinity;
+  return {setEye,focus,center,turn(sign){yaw+=sign*Math.PI/6;dirty=true},highlight,react,sync,anchors,restart(){clear();since=-1e5;lastKey=undefined},replay(){
+    const snapshot=lastState;clear();since=-1e5;lastKey=undefined
+    sync(snapshot,true,true,online)
+  },settle(){
+    readyAt=0;for(const c of live.values())c.start=-Infinity;
     prev=-Infinity;
     render(performance.now());
   },dispose(){
-    disposed=true;cancelAnimationFrame(raf);resizeObserver.disconnect();
-    canvas.removeEventListener('pointermove',pointer);canvas.removeEventListener('pointerleave',leave);
+    bets.dispose();disposed=true;cancelAnimationFrame(raf);resizeObserver.disconnect();
+    for(const [name,fn] of Object.entries(events))canvas.removeEventListener(name,fn)
     canvas.removeEventListener('webglcontextlost',failed);
     mixer.stopAllAction();
-    const resources=new Set([...materials.values(),matShadow,rect]);
-    scene.traverse(o=>{if(o.isMesh){resources.add(o.material);resources.add(o.geometry);if(o.skeleton)resources.add(o.skeleton)}});
+    const resources=new Set([...materials.values(),matShadow,gold,rect]);
+    scene.traverse(o=>{if(o.isSprite)resources.add(o.material);if(o.isMesh){if(Array.isArray(o.material)){for(const mat of o.material)resources.add(mat)}else resources.add(o.material);resources.add(o.geometry);if(o.skeleton)resources.add(o.skeleton)}});
     for(const r of resources){r.map?.dispose();r.dispose()}
     renderer.dispose();
     renderer.forceContextLoss();
   }};
 }
+export {darkRoom} from './durak-table.js';
