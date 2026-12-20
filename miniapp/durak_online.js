@@ -156,7 +156,7 @@ const DurakTable = (() => {
       vision.append(canvas,node('div','','dboard'))
       arena.append(vision)
       try{
-        const [engine,bytes]=await Promise.all([import('./dealer-scene.js?v=37'),fetch('static/malfoid-dealer.glb?v=1').then(r=>r.arrayBuffer())])
+        const [engine,bytes]=await Promise.all([import('./dealer-scene.js?v=39'),fetch('static/malfoid-dealer.glb?v=1').then(r=>r.arrayBuffer())])
         if(token!==generation)return
         renderer=engine.darkRoom(canvas,fail,bytes,size)
         arena.classList.add('v37live');toggle3d.textContent="2D";center.hidden=false

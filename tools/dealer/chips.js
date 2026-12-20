@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {paint} from './room.js'
-import {places,Z} from './online.mjs'
+import {chipPlaces,Z} from './online.mjs'
 export function chips(scene,game){
  const assets=new Map(),geom=new T.CylinderGeometry(.032,.032,.009,26),live=[]
  function material(n){
@@ -30,21 +30,21 @@ export function chips(scene,game){
      const m=new T.Mesh(geom,material(value));m.position.copy(spot(x,z,offset+i));
      if(game==='poker'&&who>=0){
        const p=spots[who],k=offset+i
-       const side=(spots.length===10?.093:.143)+(Math.floor(k/9)%2)*.07
-       const radial=.187+Math.floor(k/18)*.071
+       const side=(p.solo?-1:1)*((p.solo?.225:spots.length===10?.093:.143)+(Math.floor(k/9)%2)*.07)
+       const radial=(p.solo?.025:.187)+Math.floor(k/18)*.071
        m.position.set(p.x-side*p.dz-radial*p.dx,m.position.y,p.z+side*p.dx-radial*p.dz)
      }
      m.rotation.y=i*.4
      scene.add(m);live.push({m,value,who})
    })
  }
- function sync(state,small){
+ function sync(state,online){
 
    const t=state?.table
-   const key=JSON.stringify([t?.id,t?.pot,t?.seats?.map(p=>[p.stack,p.street_bet]),t?.players?.map(p=>p.hands.map(h=>h.bet))])
+   const key=JSON.stringify([online,t?.you,t?.id,t?.pot,t?.seats?.map(p=>[p.stack,p.street_bet]),t?.players?.map(p=>p.hands.map(h=>h.bet))])
    if(key===id)return
    const prior=spots,old=initial
-   id=key;spots=places(game,state,small)
+   id=key;spots=chipPlaces(game,state,online)
    live.forEach(c=>scene.remove(c.m));live.length=0
    if(!t){initial=null;return}
    bank=[-.105,Z-.16]

@@ -43,8 +43,8 @@ function best(pool){
 
   const bar=document.createElement('div')
   bar.className='v37-look'
-  for(const [text,fn] of [['↶',()=>scene.turn(1)],['По центру',()=>scene.center()],['Весь стол',()=>scene.focus(2)],['↷',()=>scene.turn(-1)]]){
-    const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;bar.append(b)
+  for(const [text,fn] of [['↶',()=>scene.turn(1)],['−',()=>scene.zoomBy(-.5)],['Карты +',()=>scene.zoomBy(.5)],['По центру',()=>scene.center()],['Весь стол',()=>scene.focus(2)],['↷',()=>scene.turn(-1)]]){
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;if(text==='−'||text==='Карты +')b.setAttribute('aria-label',text==='−'?'Отдалить карты':'Приблизить карты');bar.append(b)
   }
   section.append(bar)
   function positionSeats(){
@@ -114,7 +114,7 @@ function best(pool){
     canvas.setAttribute('aria-hidden','true');
     view.prepend(canvas);
     try {
-      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=37'));
+      const module = await (window.dealerPreview?.module ?? import('./dealer-scene.js?v=39'));
       if (gen !== generation) return;
       const result = await module.createScene(canvas,game,window.dealerPreview?.model,()=>{
         if (gen === generation) failed();

@@ -5,10 +5,18 @@
 
 const LENGTH = 5;
 const ROWS = 6;
-// Всё, что отличается у двух игр: клавиатура и тексты
+// Клавиатура и тексты для каждого языка
 const GAMES = {
+  en: {
+    name: "5 Letters", what: "английское",
+    keys: [
+      [..."qwertyuiop"],
+      [..."asdfghjkl"],
+      ["enter", ..."zxcvbnm", "back"],
+    ],
+  },
   de: {
-    name: "Wortjagd", what: "немецкое",
+    name: "5 Buchstaben", what: "немецкое",
     keys: [
       ["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"],
       ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"],
@@ -16,7 +24,7 @@ const GAMES = {
     ],
   },
   ru: {
-    name: "5 букв", what: "русское",
+    name: "5 Букв", what: "русское",
     keys: [
       ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х", "ъ"],
       ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"],
@@ -431,6 +439,7 @@ function setLanguage(newLang) {
   document.getElementById("help-what").textContent = game.what;
   for (const button of document.querySelectorAll(".lang")) {
     button.classList.toggle("active", button.dataset.lang === lang);
+    button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   }
   buildKeyboard();
 }
@@ -452,6 +461,10 @@ function buildKeyboard() {
   }
 }
 
+function wordMotion() {
+  return !window.gameReduced && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function render(animateRow) {
   const rows = boardEl.children;
   for (let r = 0; r < ROWS; r++) {
@@ -469,20 +482,33 @@ function render(animateRow) {
       }
       tile.textContent = letter;
       tile.className = cls;
-      tile.style.animationDelay = r === animateRow ? c * 0.12 + "s" : "0s";
-      if (guess && r !== animateRow) tile.style.animation = "none";
-      else tile.style.animation = "";
+      tile.style.animation = guess ? "none" : "";
+      if (r === animateRow && guess && wordMotion()) {
+        const blank = { color:"var(--text)", backgroundColor:"var(--inset)", borderColor:"var(--line-strong)" };
+        tile.animate([
+          { ...blank, transform:"perspective(380px) rotateX(0)" },
+          { ...blank, transform:"perspective(380px) rotateX(90deg)", offset:.499 },
+          { transform:"perspective(380px) rotateX(-90deg)", offset:.5 },
+          { transform:"perspective(380px) rotateX(0)" },
+        ], { duration:420, delay:c*90, easing:"ease-in-out", fill:"backwards" });
+      }
     }
   }
   for (const button of keyboardEl.querySelectorAll(".key")) {
     const mark = state && state.letters[button.dataset.key];
+    const reveal = state?.rows[animateRow];
+    const column = reveal?.word.lastIndexOf(button.dataset.key) ?? -1;
+    const pulse = mark && column >= 0 && !button.classList.contains(mark) && wordMotion();
+    const previous = pulse ? getComputedStyle(button).backgroundColor : null;
     button.className = "key" + (button.dataset.key.length > 1 ? " wide" : "") + (mark ? " " + mark : "");
+    if (pulse) button.animate([{backgroundColor:previous}, {transform:"translateY(-3px)"}, {transform:"none"}],
+      {duration:220,delay:210+column*90,fill:"backwards"});
   }
   if (state) {
     document.getElementById("wallet").hidden = false;
     document.getElementById("balance").textContent = state.balance.toLocaleString("ru-RU");
     document.getElementById("rewards-text").textContent =
-      "Слово дня одно на весь сервер, сыграть можно раз в день. Награда за победу с 1-й…" + state.max_guesses +
+      "На каждом языке своё слово дня для всего сервера. Можно сыграть на всех трёх языках. Награда за победу с 1-й…" + state.max_guesses +
       "-й попытки: " + state.rewards.join(" / ") + " монет.";
   }
 }
@@ -527,9 +553,10 @@ function miniBoard(marks) {
 }
 
 function renderPlayers(data) {
-  const key = JSON.stringify(data.players);
+  const key = JSON.stringify([data.day,data.lang,data.players]);
   if (key === playersKey) return;
   playersKey = key;
+  wordRating?.players(data);
   playersEl.innerHTML = "";
   for (const player of data.players) {
     const card = document.createElement("div");
@@ -576,14 +603,20 @@ async function refreshPlayers() {
     if (data.lang && data.lang !== lang) return;
     renderPlayers(data);
     // Открытая игра тоже переходит к новому слову после московской полуночи.
-    if (!busy && state && data.day && data.day !== state.day) {
+    const remote = data.players?.find(player => player.me);
+    const advanced = remote && remote.marks.length > state?.rows?.length;
+    if (!busy && state && data.day && (data.day !== state.day || advanced)) {
       busy = true;
       try {
-        state = (await api("api/state")).state;
+        const next = (await api("api/state")).state;
+        if (outsideWords() || (next.lang && next.lang !== lang)) return;
+        const rollover = next.day !== state.day;
+        state = next;
         typed = "";
         playersKey = "";
         render(-1);
         showGameStatus();
+        if (typeof wordRating !== "undefined") wordRating?.refresh(rollover);
       } finally {
         busy = false;
       }
@@ -604,8 +637,13 @@ helpEl.addEventListener("click", (event) => { if (event.target === helpEl) helpE
 // ---------- Ввод ----------
 async function press(key) {
   if (!state || busy || state.finished) return;
+  if (typeof keyboardEl !== "undefined" && wordMotion()) {
+    const target = Array.from(keyboardEl.querySelectorAll(".key")).find(b => b.dataset.key === key);
+    target?.animate([{ transform:"scale(1)" }, { transform:"scale(.88)" }, { transform:"scale(1)" }], {duration:145});
+  }
   if (key === "back") {
     typed = typed.slice(0, -1);
+    showGameStatus();
   } else if (key === "enter") {
     if (typed.length < LENGTH) {
       setStatus("Нужно " + LENGTH + " букв", "error");
@@ -616,7 +654,6 @@ async function press(key) {
     try {
       const previousDay = state.day;
       const data = await api("api/guess", { word: typed, day: previousDay });
-      const before = state.rows.length;
       state = data.state;
       if (data.error) {
         if (state.day !== previousDay) {
@@ -628,7 +665,8 @@ async function press(key) {
         shake();
       } else {
         typed = "";
-        render(before);
+        render(state.rows.length - 1);
+        if (wordMotion()) await new Promise(resolve => setTimeout(resolve, 420 + (LENGTH-1)*90));
         showGameStatus();
         refreshPlayers();
         wordRating?.refresh();
@@ -641,12 +679,13 @@ async function press(key) {
     return;
   } else if (LETTERS.has(key) && typed.length < LENGTH) {
     typed += key;
+    showGameStatus();
   }
   render(-1);
 }
 
 window.addEventListener("keydown", (event) => {
-  if (activeGame !== "words" || event.target?.closest?.("#activity-sidebar, #game-menu-toggle, #words-retry, .word-tools, dialog")) return;
+  if (activeGame !== "words" || event.target?.closest?.("#activity-sidebar, #game-menu-toggle, #words-retry, .word-tools, #word-rating, dialog")) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (!helpEl.hidden) return;
   let key = event.key.toLowerCase();
@@ -665,6 +704,7 @@ async function newGame(body) {
     state = (await api("api/new", body)).state;
     if (state.lang !== lang) playersKey = "";
     setLanguage(state.lang);
+    if (!outsideWords()) wordRating?.show(lang);
     typed = "";
     render(-1);
     showGameStatus();
@@ -832,6 +872,13 @@ wordsRetry.addEventListener("click", () => {
 });
 
 // ---------- Запуск ----------
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && activeGame === "words" && session) {
+    refreshPlayers();
+    wordRating?.refresh();
+  }
+});
+
 async function start() {
   buildBoard();
   setLanguage("ru");

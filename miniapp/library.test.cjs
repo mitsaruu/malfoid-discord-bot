@@ -49,5 +49,10 @@ test('Only pending solo games appear and words preserve the server language',()=
     {game:'mines',data:{round:{status:'active',safe_count:2}}},
     {game:'words',data:{players:[{me:true,marks:[[]],finished:false}],lang:'de'}},
     {game:'mines',data:{round:{status:'paid'}}},{game:'words',data:{players:[{me:false,marks:[[]]},{me:true,marks:[]}],lang:'ru'}}]);
-  assert.deepEqual(games.map(g=>g.details),['Карт в руке · 1','Открыто клеток · 2','Wortjagd · 1 из 6']);
+  assert.deepEqual(games.map(g=>g.details),['Карт в руке · 1','Открыто клеток · 2','5 Buchstaben · 1 из 6']);
+});
+
+test('English word progress is labelled separately in the lobby',()=>{
+  const {games}=summary([{game:'words',data:{players:[{me:true,marks:[[],[]],finished:false}],lang:'en'}}]);
+  assert.equal(games[0].details,'5 Letters · 2 из 6');
 });

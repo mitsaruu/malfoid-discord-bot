@@ -80,7 +80,7 @@ pub fn names_text(users: &[u64]) -> String {
     }
 }
 
-/// Подпись над картинкой: «A и B играют в Wortjagd — немецкое слово дня».
+/// Подпись над картинкой: «A и B играют в 5 Buchstaben — немецкое слово дня».
 pub fn caption(lang: Lang, users: &[u64], anyone_playing: bool) -> String {
     let verb = match (anyone_playing, users.len() == 1) {
         (true, true) => "играет",
@@ -386,8 +386,8 @@ mod tests {
         assert_eq!(names_text(&[1]), "<@1>");
         assert_eq!(names_text(&[1, 2]), "<@1> и <@2>");
         assert_eq!(names_text(&[1, 2, 3]), "<@1>, <@2> и <@3>");
-        assert_eq!(caption(Lang::De, &[1], true), "🧩 <@1> играет в Wortjagd — немецкое слово дня");
-        assert_eq!(caption(Lang::Ru, &[1, 2], false), "🧩 <@1> и <@2> сыграли в 5 букв — русское слово дня");
+        assert_eq!(caption(Lang::De, &[1], true), "🧩 <@1> играет в 5 Buchstaben — немецкое слово дня");
+        assert_eq!(caption(Lang::Ru, &[1, 2], false), "🧩 <@1> и <@2> сыграли в 5 Букв — русское слово дня");
         assert!(launch_problem(Some(50231)).contains("Supported Platforms"));
         assert!(launch_problem(None).contains("включены Activities"));
     }

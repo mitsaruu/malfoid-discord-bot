@@ -205,8 +205,13 @@ impl Database {
                  guild_id INTEGER, user_id INTEGER, day TEXT, answer TEXT, guesses TEXT,
                  PRIMARY KEY (guild_id, user_id, day)
              );
+             CREATE TABLE IF NOT EXISTS word_daily_en (
+                 guild_id INTEGER, user_id INTEGER, day TEXT, answer TEXT, guesses TEXT,
+                 PRIMARY KEY (guild_id, user_id, day)
+             );
              CREATE TABLE IF NOT EXISTS word_summary (guild_id INTEGER, day TEXT, PRIMARY KEY (guild_id, day));
              CREATE TABLE IF NOT EXISTS word_summary_ru (guild_id INTEGER, day TEXT, PRIMARY KEY (guild_id, day));
+             CREATE TABLE IF NOT EXISTS word_summary_en (guild_id INTEGER, day TEXT, PRIMARY KEY (guild_id, day));
              CREATE TABLE IF NOT EXISTS word_check (word TEXT PRIMARY KEY, valid INTEGER);
              CREATE TABLE IF NOT EXISTS word_duels (
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -343,6 +348,7 @@ impl Database {
             "CREATE INDEX IF NOT EXISTS ai_history_channel_id ON ai_history(channel_id, id DESC);
              CREATE INDEX IF NOT EXISTS word_daily_guild_day ON word_daily(guild_id, day);
              CREATE INDEX IF NOT EXISTS word_daily_ru_guild_day ON word_daily_ru(guild_id, day);
+             CREATE INDEX IF NOT EXISTS word_daily_en_guild_day ON word_daily_en(guild_id, day);
              CREATE INDEX IF NOT EXISTS levels_guild_xp ON levels(guild_id, xp DESC);
              CREATE INDEX IF NOT EXISTS economy_guild_balance ON economy(guild_id, balance DESC);
              CREATE INDEX IF NOT EXISTS pets_guild_user ON pets(guild_id, user_id);
@@ -768,7 +774,7 @@ impl Database {
         Ok(channel.flatten().map(|id| id as u64))
     }
 
-    // ---------- Слова. table — "word_daily" или "word_daily_ru" (имена таблиц заданы в коде, не пользователем) ----------
+    // ---------- Слова. table — из Lang::table() (имена таблиц заданы в коде, не пользователем) ----------
 
     /// Партия слова дня: (загаданное слово, догадки через запятую) или None, если человек её ещё не открывал.
     pub fn word_row(&self, table: &str, guild: u64, user: u64, day: &str) -> rusqlite::Result<Option<(String, String)>> {
@@ -1580,7 +1586,7 @@ mod tests {
     #[test]
     fn word_rows() {
         let db = Database::in_memory().unwrap();
-        for table in ["word_daily", "word_daily_ru"] {
+        for table in ["word_daily", "word_daily_ru", "word_daily_en"] {
             assert_eq!(db.word_row(table, 7, 1, "2026-11-11").unwrap(), None);
             assert_eq!(db.word_any_answer(table, 7, "2026-11-11").unwrap(), None);
             db.word_start(table, 7, 1, "2026-11-11", "apfel").unwrap();

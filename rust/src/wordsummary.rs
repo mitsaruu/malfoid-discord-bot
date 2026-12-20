@@ -1016,7 +1016,7 @@ mod tests {
     }
 
     #[test]
-    fn configured_channel_seeds_old_guilds_both_languages_and_announce_is_respected() {
+    fn configured_channel_seeds_old_guilds_all_languages_and_announce_is_respected() {
         let data = data();
         data.db.set_games_channel(42, Some(99)).unwrap();
         for lang in Lang::ALL {
@@ -1025,11 +1025,11 @@ mod tests {
         let now = Utc.with_ymd_and_hms(2026, 11, 16, 0, 0, 0).unwrap();
         enqueue_latest(&data, now).unwrap();
         let pages = pending_pages(&data.db).unwrap();
-        assert_eq!(pages.len(), 2);
+        assert_eq!(pages.len(), Lang::ALL.len());
         assert!(pages.iter().all(|p| p.channel == 99 && p.content.contains("1 день")));
         let mut disabled = self::data();
         disabled.words = words::WordsState::new(words::WordSettings::load(&crate::config::Settings::parse(
-            "[slovo]\nannounce=off\n[wortspiel]\nannounce=off",
+            "[slovo]\nannounce=off\n[wortspiel]\nannounce=off\n[five_letters]\nannounce=off",
         )));
         disabled.db.set_games_channel(42, Some(99)).unwrap();
         for lang in Lang::ALL {

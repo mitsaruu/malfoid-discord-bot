@@ -4,7 +4,6 @@ use crate::db::{self, Database, WordDuel};
 use crate::text::money_text;
 use crate::words::{self, Game, Lang, MAX_GUESSES};
 use crate::{Data, Error};
-#[cfg(test)]
 use chrono::NaiveDate;
 use poise::serenity_prelude as serenity;
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
@@ -55,8 +54,7 @@ pub fn results(lang: Lang, rows: &[(u64, String, String, String)]) -> Vec<(u64, 
 
 /// По дням с победой: (текущая серия дней подряд, лучшая серия). Текущая считается, если последняя победа
 /// была сегодня или вчера.
-#[cfg(test)]
-fn win_streaks(days_won: &[String], today: &str) -> (i64, i64) {
+pub(crate) fn win_streaks(days_won: &[String], today: &str) -> (i64, i64) {
     let mut dates: Vec<NaiveDate> = days_won.iter().filter_map(|day| day.parse().ok()).collect();
     dates.sort();
     dates.dedup();
@@ -293,13 +291,13 @@ mod tests {
         assert_eq!(duel_tries(None, false), None);
         assert_eq!(duel_tries(None, true), Some(7));
 
-        let (text, payouts) = duel_outcome("Wortjagd", (1, 2), (2, 4), 200);
-        assert_eq!(text, "🏆 Дуэль в Wortjagd: <@1> (2/6) побеждает <@2> (4/6) и забирает **400 монет**!");
+        let (text, payouts) = duel_outcome("5 Buchstaben", (1, 2), (2, 4), 200);
+        assert_eq!(text, "🏆 Дуэль в 5 Buchstaben: <@1> (2/6) побеждает <@2> (4/6) и забирает **400 монет**!");
         assert_eq!(payouts, [(1, 400)]);
-        let (text, payouts) = duel_outcome("5 букв", (1, 2), (7, 3), 50);
+        let (text, payouts) = duel_outcome("5 Букв", (1, 2), (7, 3), 50);
         assert!(text.contains("<@2> (3/6) побеждает <@1> (X/6)"));
         assert_eq!(payouts, [(2, 100)]);
-        let (text, payouts) = duel_outcome("5 букв", (1, 2), (7, 7), 50);
+        let (text, payouts) = duel_outcome("5 Букв", (1, 2), (7, 7), 50);
         assert!(text.starts_with("🤝") && text.contains("(X/6)"));
         assert_eq!(payouts, [(1, 50), (2, 50)]);
     }

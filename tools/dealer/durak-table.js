@@ -57,7 +57,8 @@ function felt(g,w,h){
  g.font='bold 27px Georgia';g.fillStyle='#e3d6a48c';g.fillText('M  A  L  F  O  I  D',0,192)
 }
 export function darkRoom(canvas,failed,bytes,crowd=0){
- const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
+ const mobile=matchMedia('(pointer: coarse)').matches||document.body.dataset.activityPlatform==='mobile'||window.gameEco
+ const r=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:mobile?'default':'low-power'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.05,30)
  const table=new T.Group();scene.add(table)
  const textile=paint(1536,1536,felt)
@@ -151,7 +152,9 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
    const yaw=i*tau/(crowd||2)
    return {yaw,labelX:Math.sin(yaw)*(center+.15),labelZ:center+Math.cos(yaw)*(center+.15)}
  })
- let eye=0
+ const frustum=new T.Frustum(),clip=new T.Matrix4()
+ const bounds=seats.map(({yaw})=>new T.Sphere(new T.Vector3(center*Math.sin(yaw),1.23,center+center*Math.cos(yaw)),.65))
+ let eye=0,chairEye=-2,lastPose=-Infinity,viewW=0,viewH=0
  const row=(i,r)=>[Math.sin(seats[i].yaw)*r,center+Math.cos(seats[i].yaw)*r]
  const cardMats=new Map(),rect=new T.PlaneGeometry(1,1.41)
  function tableFace(c){
@@ -193,7 +196,12 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
  function project(el,x,y,z,offset=0){
    if(!el)return
    spot.set(x,y,z).project(camera)
-   el.style.left=(spot.x+1)*50+'%';el.style.top=(1-spot.y)*50+offset+'%'
+   if(el.classList.contains('mTag')){
+     el.style.left=el.style.top='0'
+     el.style.transform='translate3d('+((spot.x+1)*viewW/2)+'px,'+((1-spot.y)*viewH/2)+'px,0) translate(-50%,-100%)'
+   }else{
+     el.style.left=(spot.x+1)*50+'%';el.style.top=(1-spot.y)*50+offset+'%'
+   }
    el.style.visibility=spot.z>1||spot.z<0?'hidden':''
  }
  function cameraView(){
@@ -219,7 +227,13 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
    camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
    shaft.rotation.y=yaw+pan
    const self=crowd?eye:mode===0?0:mode===2?1:-1
-   chairs(seats,self);actors.forEach((v,i)=>{v.root.visible=i!==self})
+   if(chairEye!==self){chairs(seats,self);chairEye=self}
+   frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   actors.forEach((v,i)=>{
+     const visible=i!==self&&frustum.intersectsSphere(bounds[i])
+     if(visible&&!v.root.visible)lastPose=-Infinity
+     v.root.visible=visible
+   })
    const board=parent.querySelector('.dboard')
    board.querySelectorAll('.dpair').forEach((el,i)=>{
      const p=active.get(state.table[i]?.a)
@@ -232,7 +246,6 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
        project(el,px,1.714,pz)
        if(i===eye||spot.z < -1||Math.abs(spot.x)>.96||Math.abs(spot.y)>.94)el.style.visibility='hidden'
      })
-     parent.style.setProperty('--look',pan+'rad')
      parent.classList.toggle('away',Math.cos(pan)<-.12||tilt>.71)
    }
    const reverse=mode===2
@@ -251,7 +264,7 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
  function layout(){
    if(!state)return
    const {pack:stock,table:field,out:burn}=state
-   const lateral=crowd?.553:Math.min(.581,Math.max(.445,canvas.clientWidth/canvas.clientHeight*.61))
+   const lateral=crowd?.553:Math.min(.581,Math.max(.445,camera.aspect*.61))
    for(const [base,cap,n,x] of [[pack,lid,stock.length-1,-lateral],[out,trash,burn.length,lateral]]){
      const height=Math.max(.006,n*.002)
      base.visible=cap.visible=n>0
@@ -292,17 +305,20 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
    }
    if(s.result)action=now
    actors.forEach((o,i)=>o.update(s.hands[i].length))
-   layout();cameraView();prev=-Infinity
+   layout();prev=-Infinity
  }
  function draw(now){
    if(disposed)return
    raf=requestAnimationFrame(draw)
-   if(document.hidden||now-prev<(reduced.matches?125:24))return
+   // Coalesce pointer events at display refresh, independently of idle animation rate.
+   if(document.hidden||!viewW||!viewH||(!dirty&&now-prev<(reduced.matches?125:mobile?32:24)))return
    prev=now
    const t=reduced.matches?0:now/1000
    if(dirty)cameraView()
+   const poseDue=!mobile||now-lastPose>=32
+   if(poseDue)lastPose=now
    actors.forEach((o,i)=>{
-     if(!o.root.visible)return
+     if(!o.root.visible||!poseDue)return
      const amt=reduced.matches||i!==by||state?.result?0:clamp((now-action)/575,0,1)
      const won=state?.result==='Ничья'?0:state?.result==='Победа'?1:-1
      const f=state?.result&&!reduced.matches?Math.sin(Math.PI*clamp((now-action)/2900,0,1)):0
@@ -328,9 +344,10 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
    r.render(scene,camera)
  }
  function fit(){
-   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||disposed)return
-   small=w/h<1.17
-   r.setPixelRatio(Math.min(1.75,Math.max(1.25,devicePixelRatio||1)));r.setSize(w,h,false)
+   const w=canvas.clientWidth,h=canvas.clientHeight;if(disposed)return;if(!w||!h){viewW=viewH=0;return}
+   viewW=w;viewH=h;small=w/h<1.17
+   const ratio=mobile?Math.min(window.gameEco?1:1.25,devicePixelRatio||1,Math.sqrt(360000/(w*h))):Math.min(1.75,Math.max(1.25,devicePixelRatio||1))
+   r.setDrawingBufferSize(w,h,ratio)
    camera.aspect=w/h;dirty=true;prev=-Infinity;layout()
  }
  const obs=new ResizeObserver(fit);obs.observe(canvas);fit()
@@ -340,11 +357,11 @@ export function darkRoom(canvas,failed,bytes,crowd=0){
    }
  }
  function drag(e){
-   if(!grab||e.pointerId!==grab[4])return
+   if(!viewW||!viewH||!grab||e.pointerId!==grab[4])return
    const x=e.clientX-grab[0],y=e.clientY-grab[1]
    if(Math.hypot(x,y)<5)return
-   if(e.isTrusted)parent.setPointerCapture(e.pointerId)
-   pan=grab[2]+(crowd?Math.PI:2.95)*x/canvas.clientWidth;tilt=clamp(grab[3]+1.5*y/canvas.clientHeight,-.81,1.12);dirty=true
+   if(e.isTrusted&&!parent.hasPointerCapture(e.pointerId))parent.setPointerCapture(e.pointerId)
+   pan=grab[2]+(crowd?Math.PI:2.95)*x/viewW;tilt=clamp(grab[3]+1.5*y/viewH,-.81,1.12);dirty=true
  }
  const stop=()=>{grab=null}
  const events={pointerdown:down,pointermove:drag,pointerup:stop,pointercancel:stop,lostpointercapture:stop,dblclick:e=>{if(!e.target.closest('button,select,.dfan'))view(crowd?eye:0)}}

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {places} from './online.mjs';
+import {places,chipPlaces} from './online.mjs';
 
 const bundle=readFileSync(new URL('../../miniapp/dealer-scene.js',import.meta.url));
 const {layout}=await import('data:text/javascript;base64,'+bundle.toString('base64'));
@@ -63,3 +63,17 @@ test('Full tables keep all cards inside their seat even with four split hands an
     assert.deepEqual(deal(game,{...t,remaining_ms:10},narrow),cards);
   }
 });
+
+test('Solo stacks follow both hands even when my seat changes; multiplayer keeps circular seats',()=>{
+  for(const you of [0,1]){
+    const state={table:{you,seats:[{cards:['Q♥','K♥']},{cards:['J♠','7♥']}],board:[]}}
+    const hands=layout('poker',state)
+    const spots=chipPlaces('poker',state,false)
+    for(const p of spots){
+      assert.equal(p.z,hands.find(c=>c.key===(p.index===you?'p0':'d0')).z)
+      assert.equal(p.x,0)
+      assert.equal(p.dz,p.index===you?1:-1)
+    }
+    assert.deepEqual(chipPlaces('poker',state,true),places('poker',state))
+  }
+})

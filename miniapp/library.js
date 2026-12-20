@@ -1,5 +1,9 @@
 "use strict";
 
+function wordGameName(lang) {
+  return lang==='en'?'5 Letters':lang==='de'?'5 Buchstaben':'5 Букв';
+}
+
 // Keep only public lobby details and the viewer's own progress, never cards.
 function gameLobbySummary(snapshots,now=Date.now()){
   const rooms=[],games=[];
@@ -15,7 +19,7 @@ function gameLobbySummary(snapshots,now=Date.now()){
       if(data.round?.status==='active')games.push({game,details:'Открыто клеток · '+data.round.safe_count});
     }else if(game==='words'){
       const me=data.players?.find(player=>player.me);
-      if(me&&!me.finished&&me.marks.length)games.push({game,details:(data.lang==='de'?'Wortjagd':'5 букв')+' · '+me.marks.length+' из 6'});
+      if(me&&!me.finished&&me.marks.length)games.push({game,details:wordGameName(data.lang)+' · '+me.marks.length+' из 6'});
     }else if(game==='durak'){
       const r=data.room;
       if(mode==='solo'){
@@ -455,14 +459,14 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
   const share=button('','Скопировать результат',async()=>{
     if(!words?.finished)return;
     const marks={correct:'🟩',present:'🟨',absent:'⬛'};
-    const text=[(words.lang==='ru'?'5 букв':'Wortjagd')+' · '+words.day+' · '+(words.won?words.rows.length:'×')+'/6',
+    const text=[wordGameName(words.lang)+' · '+words.day+' · '+(words.won?words.rows.length:'×')+'/6',
       ...words.rows.map(r=>r.marks.map(m=>marks[m]||'⬛').join(''))].join('\n');
     try{await navigator.clipboard.writeText(text);share.textContent='Скопировано для Discord'}
     catch{const box=dialog('Результат без ответа');const field=el('textarea','');field.rows=8;field.value=text;box.append(field);field.select()}
   });
   const calendar=button('','Календарь',()=>{
     if(!words)return;
-    const box=dialog('Календарь · '+(words.lang==='ru'?'5 букв':'Wortjagd'));
+    const box=dialog('Календарь · '+wordGameName(words.lang));
     const month=el('input','arc-sort'),grid=el('div','arc-calendar');
     month.type='month';month.value=month.max=words.day.slice(0,7);
     function paint(){

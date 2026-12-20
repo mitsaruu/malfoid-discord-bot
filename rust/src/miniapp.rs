@@ -978,7 +978,15 @@ async fn word_rating(State(app): State<App>, headers: HeaderMap, Query(query): Q
         return Err(json_error("Выбери месяц.", StatusCode::BAD_REQUEST));
     }
     let rows = app.data.db.word_results(lang.table(), session.guild, None, Some(month)).map_err(failed)?;
-    let ranks = crate::wordstats::ranks(&crate::wordstats::results(lang, &rows));
+    let finished = crate::wordstats::results(lang, &rows);
+    let ranks = crate::wordstats::ranks(&finished);
+    // Only the signed-in player's calendar. Null means a finished loss, absent days are unplayed.
+    let days: Vec<_> = finished.iter().filter(|(id, _, _)| *id == session.user)
+        .map(|(_, day, tries)| json!({"day":day,"tries":tries})).collect();
+    let history = app.data.db.word_results(lang.table(), session.guild, Some(session.user), None).map_err(failed)?;
+    let wins: Vec<_> = crate::wordstats::results(lang, &history).into_iter()
+        .filter_map(|(_, day, tries)| tries.map(|_| day)).collect();
+    let (streak, best) = crate::wordstats::win_streaks(&wins, &today);
     let display = |index: usize, rank: &crate::wordstats::Rank| -> Result<Value, Response> {
         let name = if rank.user == session.user {
             session.name.clone()
@@ -1002,7 +1010,8 @@ async fn word_rating(State(app): State<App>, headers: HeaderMap, Query(query): Q
         .map(|(i, rank)| display(i, rank)).transpose()?
         .unwrap_or_else(|| json!({"id":session.user.to_string(), "name":session.name, "wins":0,
             "played":0,"distribution":[0,0,0,0,0,0],"rank":null,"average":null}));
-    Ok(private_json(json!({"month":month,"lang":lang.key(),"top":top,"me":me})))
+    Ok(private_json(json!({"month":month,"lang":lang.key(),"top":top,"me":me,
+        "today":today,"days":days,"streak":streak,"best":best})))
 }
 
 /// Аватар участника того же стола. Подлинная сессия нужна даже для загрузки своего аватара.

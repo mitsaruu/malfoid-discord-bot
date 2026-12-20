@@ -15,6 +15,12 @@ export function places(game,state){
      labelX:1.395*Math.sin(a),labelZ:Z+1.395*Math.cos(a)}
  })
 }
+export function chipPlaces(game,state,online){
+ const seats=places(game,state)
+ if(game!=='poker'||online)return seats
+ // Heads-up against the dealer uses two fixed hands, independent of the button.
+ return seats.map(p=>({...p,solo:true,x:0,z:Z+(p.front?.815:-.71),dx:0,dz:p.front?1:-1}))
+}
 export function onlineCards(game,state,narrow){
  const t=state?.table;if(!t)return []
  if(t.status==='lobby'||t.phase==='lobby')return []

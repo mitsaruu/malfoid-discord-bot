@@ -50,6 +50,7 @@ function fixture(game, { reduced = false, audio = true, avatar = false } = {}) {
     remove() { this.parent.children = this.parent.children.filter((child) => child !== this); }
     setAttribute(name, value) { this.attributes.set(name, value); }
     getAttribute(name) { return this.attributes.get(name); }
+    getBoundingClientRect() { return { top:0 }; }
     focus() {}
     getContext() { return null; }
     animate(keyframes, options) {
@@ -116,6 +117,14 @@ function fixture(game, { reduced = false, audio = true, avatar = false } = {}) {
     root, avatar: loadAvatar,
     request: (action, fields) => new Promise((resolve, reject) => calls.push({ action, fields, resolve, reject })),
   });
+
+  // This suite exercises the native controls. Simulate an iframe without the v38 bridge.
+  const show = view.show;
+  view.show = (...args) => {
+    show(...args);
+    const frame = root.children.find(child => child.tag === "iframe");
+    frame?.onload();
+  };
 
   function descendants(node) {
     return [node, ...node.children.flatMap(descendants)];
@@ -187,10 +196,10 @@ function assertPocket(ball, wheel, index) {
 
 test("roulette joins a shared spin in progress and only the server opens the next window", async () => {
   const f = fixture("roulette");
+  f.view.show();
   const ball = f.node("roulette-ball");
   const cell = f.nodes("roulette-cell roulette-cell--number")[0];
   const result = receipt(0);
-  f.view.show();
   await f.respond("state", rouletteState(spinningRound(0, { remaining_ms: 2000 })));
   assert.equal(cell.disabled, true);
   assert.equal(f.node("roulette-clock").textContent, "0:02");
@@ -292,9 +301,9 @@ test("roulette does not put a previous spin's payouts on an already open round",
 
 test("roulette spins at a steady speed before the first state reply and during betting", async () => {
   const f = fixture("roulette");
+  f.view.show();
   const wheel = f.node("roulette-wheel");
   const ball = f.node("roulette-ball");
-  f.view.show();
   f.frame(250);
   near(rotation(wheel), .25 * pocket);
   f.frame(500);
@@ -340,9 +349,9 @@ test("roulette resumes ticking at the next rendered pocket after a partial turn"
 
 test("roulette launches from the last painted angle and holds the landed ball through results", async () => {
   const f = fixture("roulette");
+  f.view.show();
   const wheel = f.node("roulette-wheel");
   const ball = f.node("roulette-ball");
-  f.view.show();
   await f.respond("state", rouletteState(openRound));
   f.frame(39880);
   const rendered = rotation(wheel);
@@ -372,8 +381,8 @@ test("roulette launches from the last painted angle and holds the landed ball th
 
 test("roulette result ticks follow rendered pocket crossings and thin out as the wheel slows", async () => {
   const f = fixture("roulette");
-  const wheel = f.node("roulette-wheel");
   f.view.show();
+  const wheel = f.node("roulette-wheel");
   await f.respond("state", rouletteState(openRound));
   await f.poll(rouletteState(spinningRound(0)));
   const ticks = [];
@@ -468,8 +477,8 @@ test("roulette can retry the same request during a later locked round", async ()
 
 test("reduced motion skips the spin animation and lands when the server settles", async () => {
   const f = fixture("roulette", { reduced: true });
-  const wheel = f.node("roulette-wheel");
   f.view.show();
+  const wheel = f.node("roulette-wheel");
   await f.respond("state", rouletteState(openRound));
   f.frame(950);
   near(rotation(wheel), 0);

@@ -244,3 +244,19 @@ test('switching games hides the previous view and stops refreshing word data', a
   assert.equal(panels.weather.hidden, false);
   assert.deepEqual(calls.slice(-3), ['show libertify', 'hide libertify', 'show weather']);
 });
+
+test('Word progress from a second device refreshes once and preserves a draft on unchanged polls',async()=>{
+  let n=1;
+  const f=fixture(async path=>path==='api/players'
+    ? {lang:'ru',day:'2026-11-15',players:[{me:true,marks:Array(n)}]}
+    : {state:{lang:'ru',day:'2026-11-15',rows:[{},{}]}});
+  f.context.state.rows=[{}];
+  await f.refresh();
+  assert.equal(f.context.typed,'КОШКА');
+  n=2;
+  await f.refresh();
+  assert.equal(f.context.state.rows.length,2);
+  assert.equal(f.context.typed,'');
+  await f.refresh();
+  assert.equal(f.calls.filter(v=>v==='board').length,1);
+});

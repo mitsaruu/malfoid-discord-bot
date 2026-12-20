@@ -1,9 +1,9 @@
-//! Игры в слова из 5 букв: русское и немецкое слово дня доступны в /games.
+//! Игры в слова из 5 букв: русское, немецкое и английское слово дня доступны в /games.
 //! Здесь правила, словари, проверка слов по Викисловарю и работа с базой. Мини-приложение — в miniapp.rs,
 //! картинка и сообщения в чат — в wordboard.rs.
 //!
 //! У каждого 6 попыток. Слово дня — одно на весь сервер, за победу дают монеты (чем быстрее, тем больше).
-//! Немецкое и русское слово дня — отдельные. Принимаются только настоящие слова: из словаря игры или из Викисловаря.
+//! У каждого языка своё слово дня. Принимаются только настоящие слова: из словаря игры или из Викисловаря.
 
 use crate::{db, Data};
 use chrono::NaiveDate;
@@ -20,10 +20,11 @@ pub const MAX_GUESSES: usize = 6;
 pub enum Lang {
     De,
     Ru,
+    En,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::De, Lang::Ru];
+    pub const ALL: [Lang; 3] = [Lang::De, Lang::Ru, Lang::En];
 
     pub fn from_key(key: &str) -> Option<Lang> {
         Lang::ALL.into_iter().find(|lang| lang.key() == key)
@@ -31,41 +32,42 @@ impl Lang {
 
     /// Короткое имя языка — так он называется в мини-приложении.
     pub fn key(self) -> &'static str {
-        ["de", "ru"][self as usize]
+        ["de", "ru", "en"][self as usize]
     }
 
     pub fn name(self) -> &'static str {
-        ["Wortjagd", "5 букв"][self as usize]
+        ["5 Buchstaben", "5 Букв", "5 Letters"][self as usize]
     }
 
     pub fn command(self) -> &'static str {
         "/games"
     }
 
-    /// «немецкое слово» / «русское слово»
     pub fn what(self) -> &'static str {
-        ["немецкое слово", "русское слово"][self as usize]
+        ["немецкое слово", "русское слово", "английское слово"][self as usize]
     }
 
     fn language(self) -> &'static str {
-        ["немецком", "русском"][self as usize]
+        ["немецком", "русском", "английском"][self as usize]
     }
 
     fn letters(self) -> &'static str {
-        ["abcdefghijklmnopqrstuvwxyzäöü", "абвгдежзийклмнопрстуфхцчшщъыьэюя"][self as usize]
+        ["abcdefghijklmnopqrstuvwxyzäöü", "абвгдежзийклмнопрстуфхцчшщъыьэюя", "abcdefghijklmnopqrstuvwxyz"][self as usize]
     }
 
     /// Раздел в settings.ini
     fn section(self) -> &'static str {
-        ["wortspiel", "slovo"][self as usize]
+        ["wortspiel", "slovo", "five_letters"][self as usize]
     }
 
     fn words_file(self) -> &'static str {
-        ["german_words.txt", "russian_words.txt"][self as usize]
+        ["german_words.txt", "russian_words.txt", "english_words.txt"][self as usize]
     }
 
     fn fallback(self) -> &'static [&'static str] {
         match self {
+            Lang::En => &["apple", "beach", "bread", "chair", "cloud", "dream", "earth", "flame", "glass", "horse",
+                          "lemon", "light", "music", "ocean", "piano", "queen", "river", "stone", "tiger", "water"],
             Lang::De => &["apfel", "blume", "brief", "feuer", "fisch", "katze", "kraft", "licht", "nacht", "sonne",
                           "stein", "stern", "stuhl", "tisch", "traum", "vogel", "wagen", "wolke", "zunge", "zwerg"],
             Lang::Ru => &["арбуз", "берег", "ветер", "война", "дождь", "замок", "зебра", "игрок", "книга", "кошка",
@@ -75,25 +77,26 @@ impl Lang {
 
     /// Таблица с партиями слова дня (те же таблицы, что у bot.py)
     pub fn table(self) -> &'static str {
-        ["word_daily", "word_daily_ru"][self as usize]
+        ["word_daily", "word_daily_ru", "word_daily_en"][self as usize]
     }
 
     pub fn summary_table(self) -> &'static str {
-        ["word_summary", "word_summary_ru"][self as usize]
+        ["word_summary", "word_summary_ru", "word_summary_en"][self as usize]
     }
 
     /// custom_id кнопки «Играть!» под картинкой в чате
     pub fn button(self) -> &'static str {
-        ["wortjagd:play", "slovo:play"][self as usize]
+        ["wortjagd:play", "slovo:play", "five_letters:play"][self as usize]
     }
 
     /// День №1 игры — для номера на картинке
     pub fn epoch(self) -> NaiveDate {
-        [NaiveDate::from_ymd_opt(2026, 11, 8), NaiveDate::from_ymd_opt(2026, 11, 9)][self as usize].unwrap()
+        [NaiveDate::from_ymd_opt(2026, 11, 8), NaiveDate::from_ymd_opt(2026, 11, 9), NaiveDate::from_ymd_opt(2026, 12, 20)][self as usize].unwrap()
     }
 
     fn wiki(self) -> (&'static str, &'static str) {
-        [("https://de.wiktionary.org/w/api.php", "{{Sprache|Deutsch}}"), ("https://ru.wiktionary.org/w/api.php", "{{-ru-")]
+        [("https://de.wiktionary.org/w/api.php", "{{Sprache|Deutsch}}"), ("https://ru.wiktionary.org/w/api.php", "{{-ru-"),
+         ("https://en.wiktionary.org/w/api.php", "==English==")]
             [self as usize]
     }
 }
@@ -106,7 +109,7 @@ pub enum Check {
     Off,        // любое сочетание из 5 букв
 }
 
-/// Настройки одной игры из settings.ini ([wortspiel] или [slovo]).
+/// Настройки одной игры из settings.ini.
 pub struct LangSettings {
     pub rewards: Vec<i64>, // монеты за победу с 1-й, 2-й … 6-й попытки
     pub check: Check,
@@ -115,7 +118,7 @@ pub struct LangSettings {
 }
 
 pub struct WordSettings {
-    langs: [LangSettings; 2],
+    langs: [LangSettings; Lang::ALL.len()],
 }
 
 impl WordSettings {
@@ -130,12 +133,12 @@ impl WordSettings {
                     "list" => Check::List,
                     _ => Check::Wiktionary,
                 },
-                // Оба слова закрываются к общим итогам в московскую полночь.
+                // Все игры закрываются к общим итогам в московскую полночь.
                 timezone: chrono_tz::Europe::Moscow,
                 announce: settings.text(section, "announce", "on").to_lowercase() == "on",
             }
         };
-        Self { langs: [load(Lang::De), load(Lang::Ru)] }
+        Self { langs: Lang::ALL.map(load) }
     }
 
     pub fn get(&self, lang: Lang) -> &LangSettings {
@@ -287,7 +290,7 @@ impl WordsState {
         Self { settings, lists: Default::default(), duel_delivery: Default::default() }
     }
 
-    /// Слова игры из config/german_words.txt или russian_words.txt. Нет файла — запасной короткий список.
+    /// Слова игры из языкового файла в config. Нет файла — запасной короткий список.
     pub fn list(&self, dir: &Path, lang: Lang) -> Arc<Vec<String>> {
         let path = dir.join("config").join(lang.words_file());
         let changed = std::fs::metadata(&path).and_then(|file| file.modified()).ok();
@@ -365,6 +368,7 @@ pub(crate) fn balance(data: &Data, guild: u64, user: u64) -> rusqlite::Result<i6
 /// Какие страницы искать в Викисловаре. В русском ё пишут как е, поэтому для «щетка» ищем и «щётка».
 pub fn wiki_titles(word: &str, lang: Lang) -> Vec<String> {
     match lang {
+        Lang::En => vec![word.to_string()],
         Lang::De => {
             // существительные там с большой буквы: «Kerze»
             let mut letters = word.chars();
@@ -403,7 +407,9 @@ pub async fn is_real_word(data: &Data, word: &str, lang: Lang) -> Option<bool> {
     if check == Check::List {
         return Some(false);
     }
-    if let Ok(Some(valid)) = data.db.word_check(word) {
+    // Older unprefixed Latin entries are German. Keep them intact.
+    let cache_key = if lang == Lang::En { format!("en:{word}") } else { word.to_owned() };
+    if let Ok(Some(valid)) = data.db.word_check(&cache_key) {
         return Some(valid);
     }
     // Спрашиваем Викисловарь: есть ли страница с этим словом и статьёй на нужном языке. Там есть и формы
@@ -425,7 +431,7 @@ pub async fn is_real_word(data: &Data, word: &str, lang: Lang) -> Option<bool> {
             return None;
         }
     };
-    let _ = data.db.set_word_check(word, valid);
+    let _ = data.db.set_word_check(&cache_key, valid);
     Some(valid)
 }
 
@@ -581,7 +587,7 @@ pub fn day_before(day: &str) -> String {
     day.parse::<NaiveDate>().map(|date| (date - chrono::Duration::days(1)).to_string()).unwrap_or_default()
 }
 
-/// Номер дня игры для картинки («Wortjagd №3»).
+/// Номер дня игры для картинки («5 Buchstaben №3»).
 #[allow(dead_code)]
 pub fn day_number(lang: Lang, day: &str) -> i64 {
     day.parse::<NaiveDate>().map(|date| (date - lang.epoch()).num_days() + 1).unwrap_or(1)
@@ -684,8 +690,49 @@ mod tests {
 check_words = {check}
 [slovo]
 check_words = {check}
+[five_letters]
+check_words = {check}
 "));
         Data::new(crate::db::Database::in_memory().unwrap(), &settings, dir, false)
+    }
+
+    #[tokio::test]
+    async fn english_game_has_its_own_answer_attempts_and_payout() {
+        let data = test_data("list");
+        assert_eq!(Lang::from_key("en"), Some(Lang::En));
+        assert_eq!(parse_words("Apple crane Äpfel кошка APPLE abcd1", Lang::En), ["apple", "crane"]);
+        let list = data.words.list(&data.dir, Lang::En);
+        assert!(list.len() > 800);
+        let game = daily_game(&data, 7, 1, Lang::En).unwrap();
+        assert_eq!(daily_game(&data, 7, 2, Lang::En).unwrap().answer, game.answer);
+        assert!(list.contains(&game.answer));
+        assert!(game_state(&data, &game, 500)["answer"].is_null());
+        for invalid in ["абвгд", "äpfel", "word", "abcde"] {
+            let (after, error) = make_guess(&data, 7, 1, "Alice", invalid, Lang::En).await.unwrap();
+            assert!(error.is_some());
+            assert!(after.guesses.is_empty());
+        }
+        let (won, err) = make_guess(&data, 7, 1, "Alice", &game.answer.to_uppercase(), Lang::En).await.unwrap();
+        assert!(won.won() && err.is_none());
+        assert_eq!(game_state(&data, &won, 1000)["lang"], "en");
+        assert_eq!(game_state(&data, &won, 1000)["reward"], 500);
+        assert!(make_guess(&data, 7, 1, "Alice", &game.answer, Lang::En).await.unwrap().1.is_some());
+        assert_eq!(data.db.wallet(7, 1, "Alice", 500).unwrap().0, 1000);
+        for lang in [Lang::De, Lang::Ru] {
+            assert!(daily_game(&data, 7, 1, lang).unwrap().guesses.is_empty());
+        }
+        assert!(daily_game(&data, 7, 2, Lang::En).unwrap().guesses.is_empty());
+        assert_eq!(daily_game(&data, 7, 1, Lang::En).unwrap(), won);
+    }
+
+    #[tokio::test]
+    async fn english_lookup_is_separate_from_german() {
+        let data = test_data("wiktionary");
+        data.db.set_word_check("zesty", false).unwrap();
+        data.db.set_word_check("en:zesty", true).unwrap();
+        assert_eq!(is_real_word(&data, "zesty", Lang::En).await, Some(true));
+        assert_eq!(is_real_word(&data, "zesty", Lang::De).await, Some(false));
+        assert_eq!(wiki_titles("zesty", Lang::En), ["zesty"]);
     }
 
     #[tokio::test]
@@ -780,8 +827,8 @@ check_words = {check}
             (4, "кошка".to_string(), "лампа".to_string()), // не доиграл — не считается
         ];
         assert_eq!(summary_text(Lang::Ru, &rows, 3).unwrap(),
-                   "🔥 **Сервер играет в 5 букв 3 дня подряд!** Вчерашние результаты (5 букв):\n👑 2/6: <@1> <@3>\nX/6: <@2>\nВчерашнее слово: ||КОШКА||");
-        assert!(summary_text(Lang::Ru, &rows[..2], 1).unwrap().starts_with("🧩 Вчерашние результаты (5 букв):"));
+                   "🔥 **Сервер играет в 5 Букв 3 дня подряд!** Вчерашние результаты (5 Букв):\n👑 2/6: <@1> <@3>\nX/6: <@2>\nВчерашнее слово: ||КОШКА||");
+        assert!(summary_text(Lang::Ru, &rows[..2], 1).unwrap().starts_with("🧩 Вчерашние результаты (5 Букв):"));
         assert_eq!(summary_text(Lang::Ru, &rows[3..], 1), None);
     }
 }

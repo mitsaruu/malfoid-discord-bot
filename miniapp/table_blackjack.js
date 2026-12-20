@@ -75,6 +75,8 @@
       if(action==="split"){
         const c=h.cards.pop();h.split=true;h.cards.push(shoe.pop())
         hands.splice(drawIndex+1,0,{cards:[c,shoe.pop()],bet:h.bet,split:true})
+        // Split aces get one card each. Continue with any unrelated hands.
+        if(c.slice(0,-1)==="A")drawIndex+=2
       }
       if(action==="hit"||action==="double")h.cards.push(shoe.pop())
       if(action==="double")h.bet*=2

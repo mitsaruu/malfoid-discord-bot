@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="static/style.css?v=7">
   <link rel="stylesheet" href="static/cases.css?v=32">
   <link rel="stylesheet" href="static/cases-trades.css?v=1">
-  <link rel="stylesheet" href="static/word-rating.css?v=1">
+  <link rel="stylesheet" href="static/word-rating.css?v=3902">
   <link rel="stylesheet" href="static/rocket.css?v=11">
   <link rel="stylesheet" href="static/forecasts.css?v=1">
   <link rel="stylesheet" href="static/exchange.css?v=1">
-  <link rel="stylesheet" href="static/casino.css?v=37">
+  <link rel="stylesheet" href="static/casino.css?v=39">
   <link rel="stylesheet" href="static/roulette.css?v=5">
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
@@ -407,7 +407,7 @@
             <span class="game-cover" aria-hidden="true"></span>
             <span class="game-card-info">
               <strong>Слово дня</strong>
-              <small>Угадайте слово из пяти букв на русском или немецком.</small>
+              <small>Угадайте слово из пяти букв на русском, немецком или английском.</small>
             </span>
           </button>
           <button type="button" class="game-card" data-game="poker">
@@ -802,10 +802,11 @@
 
   <main id="app" hidden>
     <header class="top">
-      <h1 id="game-name">Wortjagd</h1>
+      <h1 id="game-name">5 Buchstaben</h1>
       <div class="langs" aria-label="Язык">
-        <button class="lang" data-lang="de" title="Wortjagd — немецкие слова">DE</button>
-        <button class="lang" data-lang="ru" title="5 букв — русские слова">RU</button>
+        <button class="lang" data-lang="de" title="5 Buchstaben — немецкие слова">DE</button>
+        <button class="lang" data-lang="ru" title="5 Букв — русские слова">RU</button>
+        <button class="lang" data-lang="en" title="5 Letters — английские слова">EN</button>
       </div>
       <div class="wallet" id="wallet" hidden><span id="balance">0</span> 🪙</div>
       <button class="mode help-button" id="help-button" title="Как играть">?</button>
@@ -819,14 +820,20 @@
     <section class="keyboard" id="keyboard" aria-label="Клавиатура"></section>
   </main>
   <aside class="word-rating" id="word-rating" aria-labelledby="word-rating-title" lang="ru" hidden>
-    <header><h2 id="word-rating-title">Рейтинг</h2><input type="month" aria-label="Месяц рейтинга" placeholder="ГГГГ-ММ" pattern="[0-9]{4}-[0-9]{2}"></header>
-    <div class="rating-tabs" aria-label="Игра"><button type="button" data-rating-lang="ru" aria-pressed="false">5 букв</button><button type="button" data-rating-lang="de" aria-pressed="false">Wortjagd</button></div>
-    <table aria-label="Результаты игроков">
+    <header><h2 id="word-rating-title">Слово дня</h2><input type="month" aria-label="Месяц рейтинга" placeholder="ГГГГ-ММ" pattern="[0-9]{4}-[0-9]{2}"></header>
+    <div class="rating-tabs" aria-label="Игра"><button type="button" data-rating-lang="ru" aria-pressed="false">5 Букв</button><button type="button" data-rating-lang="de" aria-pressed="false">5 Buchstaben</button><button type="button" data-rating-lang="en" aria-pressed="false">5 Letters</button></div>
+    <div class="word-tabs">
+      <button type="button" data-view="stats">Календарь</button>
+      <button type="button" data-view="rating">Рейтинг</button>
+      <button type="button" data-view="match">С друзьями</button>
+    </div>
+    <div class="word-stats"></div>
+    <div class="word-match" hidden></div>
+    <table aria-label="Результаты игроков" hidden>
       <thead><tr><th scope="col">№</th><th scope="col">Игрок</th><th scope="col">Угадано</th><th scope="col">Ср. попыток</th></tr></thead>
       <tbody></tbody><tfoot></tfoot>
     </table>
     <p role="status"></p>
-    <details><summary>Моя статистика</summary><div></div></details>
   </aside>
 
   <main class="rocket" id="rocket" aria-labelledby="rocket-title" data-phase="idle" lang="ru" hidden>
@@ -930,7 +937,7 @@
         <li><span class="dot present"></span> буква есть в слове, но в другом месте</li>
         <li><span class="dot absent"></span> такой буквы нет</li>
       </ul>
-      <p id="rewards-text">Слово дня одно на весь сервер, сыграть можно раз в день, за победу дают монеты.</p>
+      <p id="rewards-text">У каждого языка своё слово дня и отдельная награда.</p>
       <button class="mode" id="help-close">Понятно</button>
     </div>
   </div>
@@ -938,13 +945,13 @@
   <script src="static/game_avatars.js"></script>
   <script src="static/rocket.js?v=9"></script>
   <script src="static/mines.js?v=36"></script>
-  <script src="static/dealer.js?v=37"></script>
+  <script src="static/dealer.js?v=39"></script>
   <script src="static/poker.js?v=37"></script>
   <script src="static/casino_slots.js?v=3"></script>
-  <script src="static/table_blackjack.js?v=37"></script>
+  <script src="static/table_blackjack.js?v=39"></script>
   <script src="static/roulette.js?v=38"></script>
   <script src="static/coinflip.js?v=36"></script>
-  <script src="static/durak_online.js?v=37"></script>
+  <script src="static/durak_online.js?v=39"></script>
   <script src="static/durak.js?v=33"></script>
   <script src="static/cases-inventory.js?v=36"></script>
   <script src="static/cases-upgrade.js?v=5"></script>
@@ -956,12 +963,12 @@
   <script src="static/libertify-player.js?v=2"></script>
   <script src="static/libertify.js?v=5"></script>
   <script src="static/weather.js?v=1"></script>
-  <script src="static/word-rating.js?v=1"></script>
+  <script src="static/word-rating.js?v=3901"></script>
   <script src="static/exchange.js?v=2"></script>
   <script src="static/forecasts.js?v=1"></script>
-  <script src="static/library.js?v=343"></script>
+  <script src="static/library.js?v=3902"></script>
   <script src="static/announcements.js?v=38"></script>
   <script src="static/profile.js?v=38"></script>
-  <script src="static/app.js?v=38"></script>
+  <script src="static/app.js?v=3903"></script>
 </body>
 </html>

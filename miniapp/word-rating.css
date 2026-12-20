@@ -26,14 +26,63 @@
 .rating-place-2 { color: #ced4d9; }
 .rating-place-3 { color: #dfab83; }
 .word-rating tfoot { color: var(--mint); background: var(--surface-hover); }
-.word-rating details { margin-top: 12px; color: var(--mint); }
-.word-rating summary { cursor: pointer; }
-.rating-distribution { list-style: none; padding: 0; }
-.rating-distribution li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: center; }
-.rating-distribution meter { width: 100%; }
 @media (min-width: 1090px) {
   body[data-game="words"] .activity-content {
     grid-template-columns: minmax(50px, .19fr) minmax(280px, 1.15fr) minmax(278px, 1fr);
   }
   .word-rating { grid-column: 3; grid-row: 1; margin: 0; }
+}
+
+.word-rating [hidden], .word-rating [role=status]:empty {display:none}
+.word-rating {font-variant-numeric:tabular-nums}
+.word-rating input {font-size:13px;max-width:100%;min-height:36px}
+.word-rating button {cursor:pointer;min-height:38px;transition:background .16s}
+.word-rating h3 {font-size:15px;margin:17px 0 10px}
+.word-rating p {color:var(--muted);font-size:13px;line-height:1.45}
+.word-tabs {display:flex;gap:3px;padding:4px;border-radius:12px;background:var(--bg)}
+.word-tabs button {flex:1;padding:3px 1px;border:0;font-size:clamp(11px,1.14vw,14px);font-weight:600}
+.word-tabs [aria-pressed=true] {background:var(--mint);color:var(--accent-ink)}
+.word-overview,.word-score {display:flex;gap:6px;margin:14px 0}
+:is(.word-overview,.word-score) > div {flex:1;min-width:0;background:var(--surface-hover);border-radius:11px;padding:10px 4px;text-align:center;overflow-wrap:anywhere}
+:is(.word-overview,.word-score) strong {display:block;color:var(--mint);font-size:22px;letter-spacing:-.03em}
+.word-rating small {font-size:12px;color:var(--muted)}
+.word-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.word-days small {padding-bottom:4px}
+.word-days button {font-size:13px;min-height:32px;padding:0;border-color:transparent;border-radius:9px}
+.word-days .won {background:#214034;color:#b8f5d2}
+.word-days .lost {color:#ffb6ac;background:#492c30}
+.word-days [aria-current=date] {border-color:var(--mint)}
+.word-days [aria-pressed=true] {color:var(--accent-ink);background:var(--mint);font-weight:750}
+.word-days button:disabled {opacity:.33;cursor:default}
+.word-days button:enabled:hover {border-color:var(--mint)}
+.word-days+p {margin:8px 0;min-height:20px;text-align:center}
+.rating-distribution {margin:0;padding:0;list-style:none}
+.rating-distribution li {display:grid;grid-template-columns:16px 1fr 24px;gap:6px;align-items:center;font-size:13px;padding-block:2px;color:var(--muted)}
+.rating-distribution div {background:var(--line);border-radius:8px}
+.rating-distribution i {display:block;background:var(--mint);height:9px;border-radius:inherit;transform-origin:left}
+.rating-distribution strong {text-align:right;color:var(--text)}
+.word-match select {width:100%;color:var(--text);background:var(--bg);border-radius:10px;border:1px solid var(--line);font:inherit;padding:12px}
+.word-match button {display:block;width:100%;margin-top:16px;color:var(--accent-ink);background:var(--mint);font-weight:bold;min-height:44px}
+.word-score span {font-size:14px;font-weight:600}
+.word-rating table {margin-top:12px}
+#app .board .tile {background-color:var(--inset);border-radius:12px}
+#app .keyboard .key {transition:none;background-color:#454c48}
+#app .board .correct,#app .keyboard .correct {background:var(--mint);color:var(--accent-ink)}
+#app .board .present,#app .keyboard .present {background:#ebc47e;color:#35260e}
+#app .board .absent,#app .keyboard .absent {background:#343837;color:#d4d7d4}
+@media(min-width:1090px){body[data-game="words"] .activity-content{justify-content:center;grid-template-columns:minmax(74px,110px) minmax(340px,540px) minmax(320px,420px)}}
+@media(max-width:480px){.word-tabs button{font-size:12px}#app .krow{gap:3px}#app .keyboard .key{font-size:13px}#app .keyboard .wide{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){.rating-distribution i{animation:word-fill .4s ease-out}@keyframes word-fill{from{transform:scaleX(0)}}}
+
+#app .top{flex-wrap:wrap;gap:8px}
+#app .langs{flex-shrink:0;border-radius:10px}
+#app .lang{min-width:40px;min-height:36px;padding:4px 8px}
+#app .lang.active{background:var(--mint);color:var(--accent-ink)}
+#app #game-name{letter-spacing:0}
+.word-rating .rating-tabs button[data-rating-lang="de"]{flex:1.55}
+.word-rating .rating-tabs button{font-size:clamp(12px,1.3vw,15px);padding-inline:3px}
+@media(max-width:520px){
+  #app .langs{order:5;flex:0 0 100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  #app .lang{min-height:44px}
+  #app .wallet{margin-left:auto}
 }

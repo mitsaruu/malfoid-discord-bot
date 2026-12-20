@@ -122,7 +122,26 @@ export async function createScene(canvas,game,bytes,failed){
   let online=false,lastState,round,raf,prev=-100,lastKey,disposed=false;
   let lens=0,observer=0,yaw=0,tilt=0,held=null,layoutSeats=[],onProjection,dirty=true
   canvas.style.touchAction='none';canvas.style.cursor='grab'
-  function center(){lens=0;yaw=tilt=0;dirty=true}
+  let zoom=1, pinch=0
+  function center(){lens=0;yaw=tilt=0;zoom=1;dirty=true}
+  function zoomBy(amount){
+    if(lens)center()
+    zoom=T.MathUtils.clamp(zoom+amount,1,3)
+    dirty=true
+  }
+  function wheel(e){
+    if(e.ctrlKey||e.metaKey||!e.deltaY)return
+    if(zoom===1&&e.deltaY>0)return
+    e.preventDefault()
+    zoomBy(-Math.sign(e.deltaY)*.25)
+  }
+  function touch(e){
+    if(e.touches.length!==2){pinch=0;return}
+    const [a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+    held=null
+    if(pinch)zoomBy(zoom*(d/pinch-1))
+    pinch=d
+  }
   function focus(n){
     center();lens=n;dirty=true
     prev=-Infinity;render(performance.now())
@@ -136,7 +155,20 @@ export async function createScene(canvas,game,bytes,failed){
     const seat=layoutSeats[observer]||layoutSeats[0]||{eyeX:0,eyeZ:Z+1.63,dx:0,dz:1,yaw:0}
     const back=!narrow()&&layoutSeats.length>2?.122:0
     camera.position.set(seat.eyeX+seat.dx*back,1.69,seat.eyeZ+seat.dz*back)
-    camera.rotation.set(-.324+tilt,seat.yaw+yaw,0,'YXZ')
+    // Keep both the hand and its adjacent stack in a portrait frame.
+    const closeHand=game==="poker"&&!online&&camera.aspect<1.17
+    const target=closeHand?1+(zoom-1)*.62:zoom
+    if(camera.zoom!==target){
+      const diff=target-camera.zoom
+      camera.zoom=motion.matches||window.gameReduced||Math.abs(diff)<.005?target:camera.zoom+diff*.32
+      camera.updateProjectionMatrix()
+      dirty=true
+    }
+    const pitchDown=Math.atan2(.69,.81+back)
+    const blend=Math.min(1,(camera.zoom-1)*(closeHand?.81:.65))
+    const pitch=T.MathUtils.lerp(.324,pitchDown,blend)
+    if(closeHand)camera.position.x+=blend*.071
+    camera.rotation.set(-pitch+tilt,seat.yaw+yaw,0,'YXZ')
     if(lens){
       const [x,y,z,look,pan]=[
         null,[.05,1.44,narrow()?1.37:.97,-.124,0],[0,3.06,4.49,-.51,0],
@@ -160,7 +192,7 @@ export async function createScene(canvas,game,bytes,failed){
     dirty=true
   }
   function leave(){held=null;canvas.style.cursor='grab'}
-  const events={pointerdown:press,pointermove:pointer,pointerup:leave,pointercancel:leave,lostpointercapture:leave,dblclick:center}
+  const events={wheel,touchstart:touch,touchmove:touch,touchend:touch,touchcancel:touch,pointerdown:press,pointermove:pointer,pointerup:leave,pointercancel:leave,lostpointercapture:leave,dblclick:center}
   for(const [name,fn] of Object.entries(events))canvas.addEventListener(name,fn)
   const chairs=makeChairs(scene)
   const narrow=()=>canvas.clientWidth/canvas.clientHeight<.96;
@@ -171,7 +203,7 @@ export async function createScene(canvas,game,bytes,failed){
     renderer.setSize(w,h,false);camera.aspect=w/h;
     dirty=true;camera.fov=Math.min(92,Math.max(66,2*Math.atan(.542/camera.aspect)*180/Math.PI));
     camera.updateProjectionMatrix();
-    if(lastState)bets.sync(lastState,narrow());if(lastState)for(const d of layout(game,lastState,narrow(),online))Object.assign(live.get(d.key)??{},d);
+    if(lastState)bets.sync(lastState,online);if(lastState)for(const d of layout(game,lastState,narrow(),online))Object.assign(live.get(d.key)??{},d);
     prev=-Infinity;
     render(performance.now());
   }
@@ -186,7 +218,7 @@ export async function createScene(canvas,game,bytes,failed){
   function sync(state,animate,slow=false,multiplayer=false){
     if(online!==multiplayer){clear();lastKey=undefined;online=multiplayer}
     const t=state?.table;
-    layoutSeats=places(game,state);if(layoutSeats.length&&!online&&game==="poker")layoutSeats=[{...layoutSeats[0],dx:0,dz:1,yaw:0,eyeX:0,eyeZ:Z+1.63,labelX:0,labelZ:Z+1.395}];seatPlayers();showPlayers();dirty=true;bets.sync(state,narrow());const items=layout(game,state,narrow(),online);
+    layoutSeats=places(game,state);if(layoutSeats.length&&!online&&game==="poker")layoutSeats=[{...layoutSeats[0],dx:0,dz:1,yaw:0,eyeX:0,eyeZ:Z+1.63,labelX:0,labelZ:Z+1.395}];seatPlayers();showPlayers();dirty=true;bets.sync(state,online);const items=layout(game,state,narrow(),online);
     const key=JSON.stringify([t?.id,items.map(x=>[x.key,x.value])]);
     // The lobby can gain new seats without changing any cards.
     lastState=state;
@@ -367,7 +399,7 @@ export async function createScene(canvas,game,bytes,failed){
       return {x:(1+x)*50,y:Math.max((1-v.y)*50,x<-.5?(narrow()?22:18):0),show:!lens&&index!==observer&&v.z>0&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<.85}
     })
   }
-  return {setEye,focus,center,turn(sign){yaw+=sign*Math.PI/6;dirty=true},highlight,react,sync,anchors,restart(){clear();since=-1e5;lastKey=undefined},replay(){
+  return {setEye,focus,center,zoomBy,turn(sign){yaw+=sign*Math.PI/6;dirty=true},highlight,react,sync,anchors,restart(){clear();since=-1e5;lastKey=undefined},replay(){
     const snapshot=lastState;clear();since=-1e5;lastKey=undefined
     sync(snapshot,true,true,online)
   },settle(){
