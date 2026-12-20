@@ -95,7 +95,10 @@ function show(on=true){
  if(on){paint();void sync()}else if(document.body.dataset.game!=='lobby')nav.setAttribute('aria-pressed','false');window.scrollTo(0,0);
 }
 
-const originalProfile=$('.arc-user').onclick;
+function openProfile(){
+ activityMenu?.close(false);
+ lib.openProfile(()=>screen(0));
+}
 let sequence=Promise.resolve(),activeTables=[],lastData='',latest=0;
 function sync(edit){
  const version=++latest;
@@ -231,11 +234,11 @@ async function storeLimits(){
 function changeTab(i){screen(i);$('.ptabs34').scrollIntoView({block:'nearest'})}
 async function route(a,b){
  const i=Number(a.slice(-1));
- if(a==='profile'){activityMenu?.close(false);screen(0)}
+ if(a==='profile')openProfile();
  if(a==='home')show(false);
  if(a==='bell')notify();
  if(a==='settings'||a==='limits')screen(2);
- if(a==='local')originalProfile();
+ if(a==='local')lib.deviceStats();
  if(a==='feedback')feedback();
  if(a==='more'){maxRows+=50;paint()}
  if(a.startsWith('resume:')){
@@ -269,7 +272,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#game-switch [data-game],.activity-sections button')&&!page.hidden)show(false);
 
 });
-$('.arc-alerts').onclick=notify;$('.arc-options').onclick=()=>screen(2);$('.arc-user').onclick=()=>screen(0);
+$('.arc-alerts').onclick=notify;$('.arc-options').onclick=()=>screen(2);$('.arc-user').onclick=openProfile;
 document.addEventListener('keydown',e=>{if(page.hidden||$('dialog[open]'))return;
  if(e.key==='Escape'){e.stopImmediatePropagation();show(false)}
  if(e.key==='/')e.stopImmediatePropagation()

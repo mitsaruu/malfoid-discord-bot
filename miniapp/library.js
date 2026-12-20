@@ -415,15 +415,15 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }));
     history(box,prefs.log.slice(0,6));
   };
-  find('.arc-user').onclick=()=>{
+  function openProfile(openJournal){
     const sheet=el('dialog','');
     sheet.style.cssText='padding:0;border:none;width:100vw;max-width:none;height:100dvh;max-height:none;background:#0f1111';
     const frame=el('iframe','');
     frame.title='Профиль Malfoid';
     frame.style.cssText='display:block;width:100%;height:100%;border:0';
     frame.rewards={who,avatar:()=>profile?.avatar?.(),read:body=>api('api/rewards',body),
-      back:(legacy)=>{sheet.close();if(legacy)deviceStats()}};
-    frame.src='static/v40.html?v=40';
+      back:(legacy)=>{sheet.close();if(legacy)openJournal()}};
+    frame.src='static/v40.html?v=401';
     sheet.append(frame);
     document.body.append(sheet);
     sheet.onclose=()=>{sheet.remove();pulse()};
@@ -646,7 +646,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }
     if(k==='lobby'||names[k])void pulse();
   }
-  return {toggleRooms,enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
+  return {openProfile,deviceStats,toggleRooms,enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
     get stats(){return stats},get incoming(){return incoming},get games(){return games}};
 }
 
