@@ -1,19 +1,15 @@
 "use strict";
 
-function createPlayerProfile(lib,profile,api) {
+function createPlayerProfile(lib,profile,api,openExternal) {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], root=$('#game-lobby');
 const icons={back:'M19 12H4m7-7-7 7 7 7',chev:'M9 5l7 7-7 7',user:'M5 21v-2a7 5 0 0 1 14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',shield:'M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z M8 12l3 3 5-6',cup:'M6 3h12v5c0 11-12 11-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7M12 16v5m-5 0h10',arrow:'M3 17l6-6 4 4 8-9m-6 0h6v6',card:'M5 3h14v18H5zM12 7l3 5-3 5-3-5Z',wallet:'M21 7H5a2 2 0 1 1 0-4h13v4M3 5v13q0 2 2 2h16V7M21 11h-6v5h6M18 13.5h.1',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',gem:'M3 9l4-5h10l4 5-9 12-9-12ZM3 9h18M8 9l4 12 4-12-4-5Z',lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 14v3',check:'M5 12l4 4L19 6',layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',chart:'M4 20v-6M11 20V4m7 16V9',plus:'M12 5v14M5 12h14',right:'M5 12h14m-6-6 6 6-6 6',left:'M19 12H5m6-6-6 6 6 6'};
 const ic=k=>icons[k]?`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`:lib.icon(k);
 const btn=(a,t,c='')=>`<button type="button" class="${c}" data-p34="${a}">${t}</button>`,coin='<i class="coin34"></i>',fmt=n=>Math.abs(n).toLocaleString('ru-RU'),sign=n=>(n<0?'−':n>0?'+':'')+fmt(n);
 const games={poker:'Покер',rocket:'Ракетка',blackjack:'Блэкджек',mines:'Минное поле',words:'Слово дня',slots:'Слоты',roulette:'Рулетка',durak:'Дурак',coinflip:'Орёл или решка',cases:'Зверушник'};
-const events=[['Roblox · Релиз игры','Китай-город','26 декабря · 21:00 МСК','2026-12-26T21:00:00+03:00'],['SpaceX · Окно запуска','Starship · Полёт 16','21 декабря · 00:00 МСК','2026-12-21T00:00:00+03:00']];
+const events=announcements.events;
 $('.arc-feature').insertAdjacentHTML('afterend',`<section class="events34" aria-label="Ближайшие события">${events.map(([tag,title,date],i)=>btn('event'+i,`<small>${tag}</small><b>${title}</b><span>${date}</span><strong class="time34"></strong><i>${ic('chev')}</i>`,'event34')).join('')}</section>`);
-const pad=n=>String(n).padStart(2,'0');
 function tick(){
- $$('.time34').forEach((el,i)=>{
- const n=Math.ceil((Date.parse(events[i][3])-Date.now())/1000);
- el.textContent=n>0?`${Math.floor(n/86400)} д ${pad(Math.floor(n/3600)%24)}:${pad(Math.floor(n/60)%60)}:${pad(n%60)}`:i?'Проверить окно запуска':'Время релиза наступило';
- })
+ $$('.time34').forEach((el,i)=>el.textContent=announcements.countdown(i));
 }
 tick();
 const nav=$('#game-switch [data-game=lobby]');
@@ -202,20 +198,6 @@ function modal(title,content){
  $('dialog[open]')?.close();
  const box=lib.dialog(title);box.classList.add('d34');box.insertAdjacentHTML('beforeend',content);return box;
 }
-function event(i){
- const [tag,title,date]=events[i];
- modal(title,`<div class="poster34 ${i?'star34':''}"></div><small>${tag}</small><h3>${date}</h3>
- <div id="remain34">${$$('.time34')[i].textContent}</div>
- <p>${i?'Расчётное окно запуска длится 75 минут. SpaceX может изменить дату или время. Таймер показывает начало окна.':'Релиз игры «Китай-город» в Roblox. Зимняя Москва ждёт вас 26 декабря.'}</p>
- ${i?'<p><a href="https://www.spacex.com/launches/starship-flight-16" target="_blank" rel="noopener noreferrer">Страница полёта SpaceX ↗</a></p>':''}
- <div class="line34">${btn('calendar'+i,'В календарь','mint34')}${btn('event'+(1-i),i?'Китай-город →':'Starship →','link34')}</div>`).dataset.event=i;
-}
-function calendar(i){
- const e=events[i],n=Date.parse(e[3]);
- const utc=x=>new Date(x).toISOString().replaceAll(/[-:]/g,'').slice(0,15)+'Z';
- const file=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Malfoid//v34//RU','BEGIN:VEVENT','UID:malfoid-'+n+'@local','DTSTAMP:'+utc(Date.now()),'DTSTART:'+utc(n),'DTEND:'+utc(n+(i?75:30)*60000),'SUMMARY:'+e[1]+' — '+e[0],...(i?['STATUS:TENTATIVE','URL:https://www.spacex.com/launches/starship-flight-16']:[]),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
- const a=document.createElement('a');a.download=(i?'Starship-16':'Kitay-gorod')+'.ics';a.href=URL.createObjectURL(new Blob([file],{type:'text/calendar'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-}
 const tags=['Обзор','История','Настройки'];
 function screen(i){tab=tags[i];kind='Все';show();updateCash()}
 function approve(n,dry=false){
@@ -260,8 +242,7 @@ async function route(a,b){
    const table=activeTables[Number(a.slice(7))];
    if(table){$('dialog[open]')?.close();show(false);lib.openTable(table)}
  }
- if(a.startsWith('event'))event(i);
- if(a.startsWith('calendar'))calendar(i);
+ if(a==='event0'||a==='event1')announcements.show(i,modal,openExternal);
  if(a.startsWith('tab'))changeTab(i);
  if(a.startsWith('period')){period=i;paint()}
  if(a.startsWith('kind')){kind=types[i];paint()}
@@ -293,10 +274,7 @@ document.addEventListener('keydown',e=>{if(page.hidden||$('dialog[open]'))return
  if(e.key==='Escape'){e.stopImmediatePropagation();show(false)}
  if(e.key==='/')e.stopImmediatePropagation()
 },true);
-setInterval(()=>{
- tick();
- const d=$('dialog[open][data-event]');if(d)d.querySelector('#remain34').textContent=$$('.time34')[+d.dataset.event].textContent;
-},1000);
+setInterval(tick,1000);
 
 
 for(let i=0;i<23;i++){

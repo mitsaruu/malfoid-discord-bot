@@ -922,3 +922,15 @@ body[data-coin=green] .coin36{filter:hue-rotate(95deg)}
 .round36 span:first-child,.round36 span:nth-child(3){color:#adb8b1;font-size:12px}
 .round36 span:last-child{text-align:right;font-weight:700}
 @media(max-width:520px){.round36{grid-template-columns:1fr 1fr}.round36 span:nth-child(2){grid-area:1/1}.round36 span:first-child{grid-area:2/1}.round36 span:last-child{grid-area:1/2}.round36 span:nth-child(3){text-align:right}}
+
+.deck341 .event34[data-p34="event1"]:before{
+ background:linear-gradient(90deg,#0c1323 0%,#141d2aee 31%,transparent 68%),url("starship16.png") right 33% / 65% auto no-repeat,#131c2a
+}
+.poster34.star34{aspect-ratio:2/1;height:auto;background:url("starship16.png") center 13%/cover}
+.poster34.star34:before{display:none}
+.d34 .source38,.d34 .options38 a,.d34 .options38 button{display:inline-flex;align-items:center;color:var(--mint);min-height:44px;font:inherit}
+.d34 .options38:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 16px}
+.d34 .options38 button{padding:0;background:transparent;border:0}
+.d34 textarea[readonly]{width:100%;margin-top:8px;min-height:70px}
+.d34 .line34{flex-wrap:wrap;gap:6px;margin-top:8px}
+.d34 [role=status]:not(:empty){margin-top:8px}

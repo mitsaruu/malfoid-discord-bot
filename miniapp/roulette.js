@@ -653,3 +653,42 @@
     },
   };
 };
+
+;(()=>{
+function mountCasino38(game, options, classic) {
+  const { root, request } = options;
+  let frame, fallback;
+  function show() {
+    if (fallback) return fallback.show();
+    if (frame) return;
+    const pane = document.createElement('iframe');
+    frame = pane;
+    pane.title = root.getAttribute('aria-label');
+    pane.style.cssText = "display:block;width:100%;height:100dvh;border:0";
+    pane.gameRequest = (action, fields) => {
+      if (frame !== pane || !pane.isConnected) return Promise.reject(new Error("Игра закрыта."));
+      return request(action, fields);
+    };
+    pane.onload = () => {
+      if (frame !== pane || pane.ready) return;
+      pane.remove();
+      frame = null;
+      fallback = classic(options);
+      fallback.show();
+    };
+    pane.src = "static/v38.html?v=38#" + game;
+    root.replaceChildren(pane);
+    pane.style.height = "calc(100dvh - " + Math.max(0, pane.getBoundingClientRect().top) + "px)";
+  }
+  return { show, hide() {
+    fallback?.hide();
+    frame?.remove();
+    frame = null;
+  } };
+}
+
+for(const game of ['slots','roulette']){
+ const classic=window.CasinoGames[game]
+ if(classic)window.CasinoGames[game]=options=>mountCasino38(game,options,classic)
+}
+})()

@@ -145,13 +145,15 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
-        "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "v38.html" => file(&app, &name, "text/html; charset=utf-8").await,
+        "v38.js" | "v38-wheel.js" => file(&app, &name, "application/javascript").await,
+        "v38.css" | "v38-win.css" | "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
-        "profile.js" | "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
+        "announcements.js" | "profile.js" | "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
         "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "lobby-classic.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
-        "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
+        "starship16.png" | "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
         "case-secret-explosion.mp4" => file(&app, &name, "video/mp4").await,

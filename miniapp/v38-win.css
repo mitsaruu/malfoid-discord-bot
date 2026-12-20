@@ -1,0 +1,39 @@
+#previewWin{font-size:13px;font-weight:650;color:#ffdea3;padding:6px 0}
+#previewWin:hover{color:#fff3ce}
+.tier-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.tier-menu button{display:flex;flex-direction:column;align-items:flex-start;padding:12px;border:1px solid hsl(var(--hue) 65% 64%/.32);background:linear-gradient(115deg,hsl(var(--hue) 45% 21%/.66),#151616)}
+.tier-menu b{color:hsl(var(--hue) 94% 80%);font-size:clamp(11px,3vw,15px)}
+.tier-menu span{font-size:13px;color:#ddd}
+dialog.victory{
+ --tint:hsl(var(--hue) 90% 65%);--light:hsl(var(--hue) 92% 84%);
+ position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;
+ border:0;border-radius:0;margin:0;padding:0;cursor:pointer;isolation:isolate;
+ background:radial-gradient(ellipse at 50% 48%,hsl(var(--hue) 78% 39%/.68) 0%,hsl(var(--hue) 60% 16%/.84) 38%,#08070def 76%);
+ animation:win-fade .2s ease-out
+}
+.victory::backdrop{background:#03040880;backdrop-filter:blur(7px)}
+.victory[open]{display:grid;place-items:center}
+.rays,.glints{position:absolute;inset:0;pointer-events:none}
+.rays{inset:-80vmax;background:repeating-conic-gradient(from 6deg,transparent 0deg 7deg,hsl(var(--hue) 100% 80%/.13) 7.3deg,transparent 14deg 18deg);mask-image:radial-gradient(closest-side,#000 5%,transparent 42%);animation:win-turn 32s linear infinite}
+.glints i{position:absolute;left:50%;top:50%;opacity:0;animation:win-burst 2s cubic-bezier(.15,.55,.4,1) both}
+.glints .coin{width:clamp(15px,3vw,38px);height:auto;aspect-ratio:1;border:2px solid #ffc960;background:radial-gradient(ellipse at 30% 16%,#fff5b9,#f7bf52 46%,#d27913 90%);box-shadow:inset 0 0 0 3px #dd8a26,inset 0 0 0 4px #ffe690,0 3px 0 #9e480e,0 0 12px #ffb3206b}
+.spark{width:9px;height:13px;background:#fff2c2;clip-path:polygon(50% 0,62% 40%,100% 50%,62% 60%,50% 100%,38% 60%,0 50%,38% 40%)}
+.reward{position:relative;text-align:center;pointer-events:none;animation:win-appear .53s cubic-bezier(.2,1.35,.35,1);padding-bottom:4vh}
+.prize-emblem{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffd567;filter:drop-shadow(0 3px 1px #884218) drop-shadow(0 0 20px #ffcf6755)}
+.prize-emblem span{width:min(17vw,160px);height:2px;background:linear-gradient(90deg,transparent,#ffda85)}
+.prize-emblem span:last-child{transform:rotate(180deg)}
+.prize-emblem svg{width:min(20vw,13vh,125px);height:auto}
+.win-title{margin:1vh 0 2.8vh;position:relative;font:italic 1000 min(var(--label-scale),16vh,142px)/1.12 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.055em;white-space:nowrap;transform:rotate(-3deg);padding:0 .14em;color:var(--tint);text-shadow:0 .045em 0 hsl(var(--hue) 79% 29%),0 .085em .065em #05040a9c,0 0 .45em var(--tint)}
+.win-title:after{content:attr(data-title);position:absolute;inset:0;text-shadow:none;background:linear-gradient(#fff 17%,var(--light) 49%,var(--tint) 51%,#fff5cf 93%);background-clip:text;color:transparent;-webkit-text-stroke:.012em #fff7db}
+.prize-total{display:flex;align-items:center;justify-content:center;gap:.22em;font:800 min(11vw,10vh,88px)/1.2 "Segoe UI",sans-serif;letter-spacing:-.03em;color:#ffdf92;text-shadow:0 .04em 0 #7f441a,0 0 .5em #ffae474f;font-variant-numeric:tabular-nums}
+.prize-total .coin{height:.69em;width:.69em;box-shadow:inset 0 0 0 .07em #e79326,inset 0 0 0 .09em #fff3a7,0 .05em 0 #9c4a0e}
+.settled{animation:win-pulse .33s ease-out}
+.win-detail{margin-top:2vh;font-size:clamp(13px,1.6vw,18px);color:#fff9eade;font-weight:600}
+.dismiss{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));min-height:44px;font-size:14px;color:#ffffffbd}
+@keyframes win-fade{from{opacity:0}}
+@keyframes win-appear{from{opacity:0;transform:scale(.62) translateY(28px)}}
+@keyframes win-pulse{50%{transform:scale(1.09);color:white}}
+@keyframes win-turn{to{transform:rotate(1turn)}}
+@keyframes win-burst{0%{transform:scale(.25);opacity:0}20%,65%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(var(--size)) rotate(300deg) rotateY(740deg)}}
+@media(max-width:620px){.history #previewWin,.history #historyBtn{font-size:11px}.history .bar{gap:0}.history #historyBtn svg{display:none}.tier-menu button{padding:9px}}
+@media(prefers-reduced-motion:reduce){.victory .rays{animation:none}}

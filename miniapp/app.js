@@ -936,7 +936,8 @@ async function start() {
           openGame(game, options);
           window.scrollTo(0, 0);
         }});
-      gameLobby.library.player = createPlayerProfile(gameLobby.library, activityProfile, api);
+      gameLobby.library.player = createPlayerProfile(gameLobby.library, activityProfile, api,
+        url => discordCommand("OPEN_EXTERNAL_LINK", { url }));
       void gameLobby.library.player.sync();
     }
     gameSwitch.hidden = false;

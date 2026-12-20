@@ -128,6 +128,7 @@ struct Round {
     phase: Phase,
     deadline: Instant,
     bets: Vec<Bet>,
+    cancelled: HashSet<(u64, String)>,
 }
 
 impl Round {
@@ -137,6 +138,7 @@ impl Round {
             phase: Phase::Betting,
             deadline: now + BET_WINDOW,
             bets: Vec::new(),
+            cancelled: HashSet::new(),
         }
     }
 }
@@ -422,7 +424,7 @@ impl State {
         clock: impl Fn() -> Instant,
     ) -> rusqlite::Result<Result<Value, String>> {
         let wager = match action {
-            "state" => None,
+            "state" | "cancel" => None,
             "bet" => match Wager::parse(body) {
                 Ok(wager) => Some(wager),
                 Err(error) => return Ok(Err(error)),
@@ -436,9 +438,39 @@ impl State {
         table.maintain(db, wallet.guild, &clock);
 
         let mut bet_error = None;
+        if action == "cancel" {
+            let round = &mut table.round;
+            let id = body["request_id"].as_str().unwrap_or_default();
+            if round.phase != Phase::Betting || body["round_id"] != round.id.to_string() {
+                bet_error = Some("Раунд уже закрыт.".into());
+            } else if let Some(index) = round.bets.iter().position(|b| b.user == wallet.user && b.request_id == id) {
+                let b = &round.bets[index];
+                let removed = db.transaction(|tx| {
+                    if clock() >= round.deadline { return Ok(false); }
+                    let n = tx.execute(
+                        "DELETE FROM game_wagers WHERE ticket=? AND round_id=? AND guild_id=? AND user_id=? AND amount=?",
+                        params![b.ticket as i64,round.id as i64,wallet.guild as i64,b.user as i64,b.amount],
+                    )?;
+                    if n != 1 { return Err(rusqlite::Error::InvalidQuery); }
+                    crate::profile::close(tx, b.ticket, b.amount, true)?;
+                    crate::db::change_balance(tx, wallet.guild, b.user, b.amount)?;
+                    Ok(true)
+                })?;
+                if removed {
+                    let bet = round.bets.remove(index);
+                    round.cancelled.insert((bet.user, bet.request_id));
+                } else {
+                    bet_error = Some("Раунд уже закрыт.".into());
+                }
+            } else if !round.cancelled.contains(&(wallet.user, id.to_owned())) {
+                bet_error = Some("Ставка не найдена.".into());
+            }
+        }
         if let Some(wager) = wager.filter(|wager| !table.accepted(wager, wallet.user)) {
             let round = &mut table.round;
-            if wager.round_id != round.id || round.phase != Phase::Betting {
+            if round.cancelled.contains(&(wallet.user, wager.request_id.to_owned())) {
+                bet_error = Some("Ставка уже отменена.".into());
+            } else if wager.round_id != round.id || round.phase != Phase::Betting {
                 bet_error = Some("Раунд уже закрыт.".into());
             } else {
                 let placed = db.transaction(|tx| {
@@ -658,6 +690,23 @@ mod tests {
             spinning["round"]["number"]
         );
         assert_eq!(settled["history"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn cancel_only_own_before_deadline_once() {
+        let f = Fixture::new();
+        let open = f.call(1, 0, "state", json!({}));
+        let body = json!({"round_id":open["round_id"],"request_id":"a","bet":"10","space":"0"});
+        assert_eq!(f.call(1, 1, "bet", body.clone())["balance"],490);
+        assert_eq!(f.call(2, 2, "cancel", body.clone())["round"]["bet_count"],1);
+        for t in [3,4] {
+            assert_eq!(f.call(1,t,"cancel",body.clone())["balance"],500);
+        }
+        assert_eq!(f.call(1,5,"bet",body.clone())["balance"],500);
+        let mut next = body;
+        next["request_id"] = json!("b");
+        assert_eq!(f.call(1,6,"bet",next.clone())["balance"],490);
+        assert_eq!(f.call(1,15,"cancel",next)["balance"],490);
     }
 
     #[test]

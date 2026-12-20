@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Malfoid · v38</title>
+<link rel="stylesheet" href="v38.css?v=38">
+
+<link rel="stylesheet" href="v38-win.css?v=38">
+
+<main class="wrap">
+<div class="title"><h1>Рулетка</h1><div class="wallet"><i class="coin"></i><strong id="balance">—</strong></div><button id="help"><i data-i="help"></i><span>Правила</span></button></div>
+<section id="roulette">
+<div class="mobileStatus"><b id="miniStatus">Приём ставок</b><time id="miniTime">00:12</time><span>Ставки <strong id="stickySum">0</strong></span></div>
+<article class="stage">
+<div class="bar"><span id="status"><i class="dot"></i><b>Приём ставок</b></span><strong id="timer">00:12</strong></div>
+<div class="track"><div></div></div>
+<div class="wheelbox"><canvas id="wheel" aria-label="Европейская рулетка с одним зеро"></canvas><div id="landed" hidden></div></div>
+<div class="history"><div class="bar"><b>Последние номера</b><button id="previewWin">Эффекты</button><button id="historyBtn">История <i data-i="chev"></i></button></div><div id="past"></div></div>
+</article>
+<article class="table">
+<div class="bar"><h2>Игровое поле</h2><span id="round">Подключение…</span></div>
+<div id="board"></div>
+<div class="controls">
+<div class="bar"><b>Номинал фишки</b><button id="undo"><i data-i="undo"></i>Отменить</button></div>
+<div id="chips"></div>
+</div>
+<div class="bar ledger"><h2>Ставки</h2><span id="stake">На столе <strong>0</strong></span></div>
+<div id="slip"></div>
+</article>
+</section>
+<section id="slots" hidden>
+<article class="machine">
+<div class="bar"><label>Наборы <select id="boards"><option>1</option><option>2</option><option>3</option></select></label><div class="views"><button id="flat">2D</button><button id="real">3D</button><button id="framing" type="button" aria-controls="arcade" aria-label="Изменить масштаб"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path class="vertical" d="M10 7v6"/></svg></button></div><label><i data-i="theme"></i><select id="theme" aria-label="Оформление"><option>Золото</option><option>Аметист</option><option>Нефрит</option><option>Сапфир</option><option>Рубин</option></select></label></div>
+<div id="floor" hidden><canvas id="arcade" tabindex="0" role="button" aria-label="Запустить автомат. Нажмите SPIN или клавишу Enter"></canvas></div>
+<div class="console"><div id="cabinet"></div>
+<button type="button" id="lever" aria-label="Потянуть ручку и запустить барабаны" title="Потянуть или нажать">
+ <span class="pivot"></span><span class="arm"><span class="knob"></span></span>
+</button></div>
+<div id="boardNav" aria-label="Выберите набор"></div>
+<div class="payout"><b id="win" aria-live="polite">Выплата · 500</b><button id="skip" hidden>Пропустить</button><button id="example">Пример выигрыша</button></div>
+<div id="breakdown"></div>
+<div class="dock"><label><span>Ставка <button id="maximum" type="button">Макс.</button></span><input id="amount" aria-label="Ставка на набор" type="number" min="10" value="100" step="1"></label><label>Запуски<select id="series"></select></label><button id="spin"><i data-i="spin"></i><span>Вращать · 100</span></button><button id="stop" hidden>Стоп</button></div>
+</article>
+<article class="payments"><div class="bar"><h2>Таблица выплат</h2><i class="coin"></i></div><div id="rates"></div><h2>Линии</h2><div id="lines"></div><p>Символы считаются подряд слева направо. Выплаты по всем выигрышным линиям суммируются.</p></article>
+</section>
+
+</main><div role="status" id="toast" hidden></div>
+<script src="v38-wheel.js?v=38"></script><script src="v38.js?v=38"></script></html>
