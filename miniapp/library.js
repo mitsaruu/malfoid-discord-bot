@@ -416,6 +416,20 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     history(box,prefs.log.slice(0,6));
   };
   find('.arc-user').onclick=()=>{
+    const sheet=el('dialog','');
+    sheet.style.cssText='padding:0;border:none;width:100vw;max-width:none;height:100dvh;max-height:none;background:#0f1111';
+    const frame=el('iframe','');
+    frame.title='Профиль Malfoid';
+    frame.style.cssText='display:block;width:100%;height:100%;border:0';
+    frame.rewards={who,avatar:()=>profile?.avatar?.(),read:body=>api('api/rewards',body),
+      back:(legacy)=>{sheet.close();if(legacy)deviceStats()}};
+    frame.src='static/v40.html?v=40';
+    sheet.append(frame);
+    document.body.append(sheet);
+    sheet.onclose=()=>{sheet.remove();pulse()};
+    sheet.showModal();
+  };
+  function deviceStats(){
     const box=dialog(who);
     box.append(button('v-link','Настройки игр',()=>{box.close();find('.arc-options').click()}));
     box.append(el('p','',find('.arc-user small').textContent+' · '+find('.arc-user strong').textContent+' монет'));

@@ -676,7 +676,7 @@ function mountCasino38(game, options, classic) {
       fallback = classic(options);
       fallback.show();
     };
-    pane.src = "static/v38.html?v=38#" + game;
+    pane.src = "static/v38.html?v=40#" + game;
     root.replaceChildren(pane);
     pane.style.height = "calc(100dvh - " + Math.max(0, pane.getBoundingClientRect().top) + "px)";
   }

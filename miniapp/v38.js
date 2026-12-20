@@ -70,7 +70,7 @@ function view(g){
 view(location.hash==='#slots'?'slots':'roulette')
 
 ;'use strict'
-const rouletteTiers=[
+const slotTiers=[
  [1,'WIN',157,50],
  [100,'NICE WIN',189,250],
  [500,'BIG WIN',218,750],
@@ -81,21 +81,16 @@ const rouletteTiers=[
  [100000,'LEGENDARY WIN',42,150000]
 ]
 function winLevel(net){
- return Number.isSafeInteger(net)?rouletteTiers.findLastIndex(([min])=>net>=min):-1
+ return Number.isSafeInteger(net)?slotTiers.findLastIndex(([min])=>net>=min):-1
 }
-function personalWin(s){
- const record=s.history[0]
- if(!s.paid||record?.round!==s.round||winLevel(record.net)<0)return null
- return {net:record.net,round:s.round,number:s.result}
-}
-function setupVictory(dialog,motion){
- let current,seen=-1
+function setupVictory(motion){
+ let current
  const close=()=>current?.close()
- function celebrate({net,round,number,detail},duration=4200){
+ function celebrate({net,detail},duration=4200){
   const level=winLevel(net)
   if(level<0)return
   close()
-  const [,title,hue]=rouletteTiers[level]
+  const [,title,hue]=slotTiers[level]
   const box=document.createElement('dialog')
   current=box
   box.className='victory'
@@ -112,7 +107,7 @@ function setupVictory(dialog,motion){
     </svg><span></span></div>
    <div class="win-title" data-title="${title}">${title}</div>
    <div class="prize-total" aria-hidden="true"><i class="coin"></i><strong>+0</strong></div>
-   <div class="win-detail">${round?'Раунд № '+String(round).slice(-6)+' · Выпало '+number:(detail||'Предпросмотр · Без начисления монет')}</div>
+   <div class="win-detail">${detail}</div>
   </div>
   <button class="dismiss">Нажмите, чтобы закрыть</button>`
   document.body.append(box)
@@ -145,40 +140,20 @@ function setupVictory(dialog,motion){
    resolve()
   }})
  }
- $('#previewWin').onclick=()=>{
-  const picker=dialog('Эффекты выигрыша','<p>Выберите уровень, чтобы посмотреть анимацию. Уровень зависит от чистой прибыли за раунд.</p><div class="tier-menu"></div>')
-  rouletteTiers.forEach(([min,name,hue,example])=>{
-   const button=document.createElement('button')
-   button.style.setProperty('--hue',hue)
-   button.innerHTML='<b>'+name+'</b><span>от '+fmt(min)+'</span>'
-   button.onclick=()=>{picker.close();celebrate({net:example})}
-   picker.querySelector('.tier-menu').append(button)
-  })
- }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close()})
  return {
   close,
   async slots(net,example,repeating){
    if(net<=0||document.hidden||$('dialog[open]'))return
    return celebrate({net,detail:example?'Пример · Без начисления монет':'Слоты · Чистый выигрыш'},repeating?1700:3150)
-  },
-  update(s,active){
-   const win=personalWin(s)
-   if(!win||seen===s.round)return
-   seen=s.round
-   if(!active||document.hidden||$('dialog[open]'))return
-   const ms=s.start+23000-s.now
-   if(ms>650)celebrate(win,Math.min(2800,ms))
   }
  }
 }
-if(typeof module!=='undefined')module.exports={winLevel,personalWin,rouletteTiers}
 
-;'use strict';
 if(window.frameElement?.gameRequest) init();
 function init(){
 
- let state,offset=0,pending=false,polling=false,syncKey='',value=100,viewName=$('#slots').hidden?'roulette':'slots'
+ let state,pending=false,polling=false,syncKey='',value=100,viewName=$('#slots').hidden?'roulette':'slots'
  const motion=matchMedia('(prefers-reduced-motion: reduce)')
  let notifyTimer
  function note(text){
@@ -195,7 +170,7 @@ function init(){
   box.showModal()
   return box
  }
- const victory=setupVictory(dialog,motion)
+ const victory=viewName==='slots'?setupVictory(motion):null
  $('#help').onclick=()=>dialog(viewName==='roulette'?'Правила рулетки':'Правила слотов',viewName==='roulette'?
  '<p>Выберите фишку или введите сумму от 10. Нажатие на поле сразу размещает ставку. Снять последнюю можно кнопкой «Отменить», любую свою — крестиком в списке.</p><p>Приём ставок длится 15 секунд, вращение — 5, результат виден ещё 3 секунды. За точное число выплата ×36, за дюжину или колонку ×3, за остальные группы ×2. Ноль выигрывает только на поле 0.</p><p>На телефоне колонки слева направо начинаются с 1, 2 и 3. В историю попадают последние 10 раундов.</p>':
  '<p>От трёх одинаковых символов подряд с левого края. Нажмите на схему линии под таблицей выплат, чтобы увидеть пример. Каждый набор оплачивается отдельно.</p><p>«Пропустить» завершает анимацию текущего вращения. «Стоп» отменяет оставшиеся запуски серии. На всех автоматах «+» и «−» меняют общую ставку на один набор. Любая кнопка SPIN запускает выбранные наборы вместе. Общая стоимость указана на кнопке «Вращать». Пример выигрыша бесплатный.</p>')
@@ -237,7 +212,7 @@ function init(){
   const history=s.history.map(h=>({round:h.id,result:h.number,net:receiptNet.get(h.id)}))
   const elapsed=r.phase==='betting'?0:r.phase==='spinning'?15000:20000
   return {round:r.id,balance:s.balance,bets,paid,locked:r.phase!=='betting',result:r.number??last?.number??0,
-   start:now-elapsed-r.duration_ms+r.remaining_ms,now:Date.now(),history,error:s.bet_error,refund:r.phase==='refunding'||r.phase==='results'&&last?.refunded}
+   start:(now+Date.now())/2-elapsed-r.duration_ms+r.remaining_ms,now:Date.now(),history,error:s.bet_error,refund:r.phase==='refunding'||r.phase==='results'&&last?.refunded}
  }
  function restoreSlots(data){
   if(!data)return
@@ -255,12 +230,16 @@ function init(){
  }
  let serial=0,applied=0
  async function sync(action){
-  const seq=++serial,started=Date.now()
+  const seq=++serial
   try{
    const s=await request(action)
    if(s.error)note(s.error)
    if(seq>applied&&(!state||s.now>=state.now)){
-    applied=seq;state=s;offset=s.now-(Date.now()+started)/2
+    // Keep one clock during a spin. Poll latency must not push the ball backwards.
+    if(viewName==='roulette' && state?.round===s.round && state.locked && s.locked && !state.paid && !s.paid && !state.refund && !s.refund){
+     s.start=state.start
+    }
+    applied=seq;state=s
     $('#balance').textContent=fmt(s.balance)
     if(viewName==='slots'){
      if(!action)restoreSlots(s.slots)
@@ -276,7 +255,6 @@ function init(){
      $('#board').classList.toggle('locked',s.locked)
      all('[data-key]').forEach(b=>{b.classList.toggle('hit',s.paid&&String(s.result)===b.dataset.key);b.disabled=s.locked})
      $('#landed').hidden=!s.paid
-     victory.update(s,viewName==='roulette')
      if(s.refund){$('#landed').hidden=false;$('#landed').textContent='Возврат ставок'}
      if(s.paid)$('#landed').textContent=s.result+' · '+['Чёрное','Красное','Зеро'][s.result===0?2:+red.has(s.result)]+(s.bets.some(b=>b.mine)?' · '+(s.history[0].net>0?'+':'')+fmt(s.history[0].net):'')
     }
@@ -288,10 +266,13 @@ function init(){
   if(!polling&&!pending&&host.isConnected&&!document.hidden&&(viewName!=='slots'||!loaded)){polling=true;await sync();polling=false}
  }
  poll();setInterval(poll,900)
- let drawKey='',stageKey=''
+ let drawKey='',stageKey='',second=-1
+ const timer=$('#timer'), miniTime=$('#miniTime'), track=$('.track div')
+ track.style.width='100%'
+ track.style.transformOrigin='left'
  function tick(){
   if(!host.isConnected||!state||viewName!=='roulette'||document.hidden)return
-  const t=Date.now()+offset-state.start
+  const t=Date.now()-state.start
   const stage=state.paid?2:state.locked?1:0
   const end=[15000,20000,23000][stage],left=Math.max(0,end-t)
   if(stageKey!==stage){
@@ -304,9 +285,12 @@ function init(){
    $('#miniStatus').textContent=$('#status b').textContent
    $('.stage').style.setProperty('--stage',['#a7e4c5','#f2c77f','#f4bdc9'][stage])
   }
-  $('#timer').textContent='00:'+String(Math.ceil(left/1000)).padStart(2,'0')
-  $('#miniTime').textContent=$('#timer').textContent
-  $('.track div').style.width=Math.min(100,left/[150,50,30][stage])+'%'
+  const remaining=Math.ceil(left/1000)
+  if(remaining!==second){
+   second=remaining
+   miniTime.textContent=timer.textContent='00:'+String(second).padStart(2,'0')
+  }
+  track.style.transform='scaleX('+Math.min(1,left/[15000,5000,3000][stage])+')'
   const p=stage===1&&!motion.matches?Math.max(0,Math.min(1,(t-15000)/5000)):1
   const n=stage===0||stage===1&&motion.matches?state.history[0]?.result??17:state.result
   const key=n+':'+p
@@ -324,19 +308,25 @@ function init(){
   const order=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26]
   $('#fallback').innerHTML=order.map((n,i)=>'<b class="'+tone(n)+'" style="transform:rotate('+i*360/37+'deg)">'+n+'</b>').join('')
  }
- let lastFrame=0,keyPrev=0
+ let keyPrev=0, nextDraw=0
+ const mobile=matchMedia('(pointer:coarse), (max-width: 700px)')
  function frame(ts){
-  if(ts-lastFrame>(stageKey===1?15:100)){tick();lastFrame=ts}
+  if(!host.isConnected)return
+  if(ts>=nextDraw){
+   tick()
+   const interval=stageKey===1&&!motion.matches?(mobile.matches?1000/30:1000/60):100
+   nextDraw=Math.max(nextDraw+interval,ts+interval*.5)
+  }
   requestAnimationFrame(frame)
  }
- requestAnimationFrame(frame)
+ if(viewName==='roulette')requestAnimationFrame(frame)
  all('[data-value]').forEach(b=>b.onclick=()=>{
   $('#custom').value='';value=+b.dataset.value
   all('[data-value]').forEach(c=>c.classList.toggle('chosen',b===c))
  })
  $('#custom').oninput=e=>{value=e.target.valueAsNumber;all('[data-value]').forEach(c=>c.classList.remove('chosen'))}
  async function send(a){
-  if(!state||pending||state.locked||Date.now()+offset-state.start>=15000)return
+  if(!state||pending||state.locked||Date.now()-state.start>=15000)return
   if(a.type==='bet'&&(!Number.isSafeInteger(a.value)||a.value<10))return note('Минимальная ставка — 10 монет.')
   pending=true
   try{await sync({...a,round:state.round})}finally{pending=false}

@@ -186,3 +186,4 @@ dialog .bar{margin-bottom:14px}dialog p{margin:12px 0}dialog h3{margin:12px 0}di
 .d34 [role=status]:not(:empty){margin-top:8px}
 
 #maximum{color:var(--mint);text-align:left;height:auto;font-size:12px;padding:2px 0} .title{margin-top:8px} .wallet{margin-left:auto} #help{margin-left:8px} .bet b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .stage #round{white-space:nowrap}
+@media (pointer:coarse), (max-width:700px){#wheel{filter:none}}
