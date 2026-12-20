@@ -53,6 +53,7 @@ mod spotify;
 mod text;
 mod wagers;
 mod profile;
+mod rewards;
 mod weather;
 mod diagnostics;
 mod music_channels;

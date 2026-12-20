@@ -219,6 +219,7 @@ pub async fn money_leaderboard(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 fn credit_xp(
+    start: i64,
     database: &db::Database,
     guild: u64,
     user: u64,
@@ -243,6 +244,7 @@ fn credit_xp(
              name=excluded.name, xp=excluded.xp, last_xp_time=excluded.last_xp_time",
             params![key[0], key[1], name, total, last],
         )?;
+        crate::rewards::levels(tx, crate::db::Wallet{guild,user,name,start},old_xp,total)?;
         Ok(Some((old_xp, total)))
     })
 }
@@ -288,7 +290,7 @@ pub async fn message_xp(ctx: &serenity::Context, data: &Data, message: &serenity
     let amount = rand::rng().random_range(data.levels.xp_min..=data.levels.xp_max);
     // Имя на сервере (ник), а если ника нет — обычное имя
     let name = message.member.as_ref().and_then(|member| member.nick.clone()).unwrap_or_else(|| user_name(&message.author));
-    if let Some(total) = credit_xp(&data.db, guild.get(), user, &name, amount, Some((now, data.levels.cooldown)))? {
+    if let Some(total) = credit_xp(data.economy.start_balance, &data.db, guild.get(), user, &name, amount, Some((now, data.levels.cooldown)))? {
         notify_level(ctx, data, guild, &message.author, &name, total, message.channel_id).await?;
     }
     Ok(())
@@ -338,7 +340,7 @@ pub fn start_voice_xp_loop(ctx: serenity::Context, data: std::sync::Arc<Data>) {
                     None => continue,
                 };
                 for (user, name, channel) in listeners {
-                    let result = match credit_xp(&data.db, guild_id.get(), user.id.get(), &name, data.levels.voice_xp, None) {
+                    let result = match credit_xp(data.economy.start_balance, &data.db, guild_id.get(), user.id.get(), &name, data.levels.voice_xp, None) {
                         Ok(Some(total)) => notify_level(&ctx, &data, guild_id, &user, &name, total, channel).await,
                         Ok(None) => Ok(()),
                         Err(error) => Err(error.into()),
@@ -359,10 +361,10 @@ mod tests {
     #[test]
     fn voice_and_message_xp_keep_the_shared_total_and_cooldown() {
         let db = db::Database::in_memory().unwrap();
-        assert_eq!(credit_xp(&db, 1, 2, "Участник", 20, Some((120.0, 60))).unwrap(), Some((0, 20)));
-        assert_eq!(credit_xp(&db, 1, 2, "Участник", 10, None).unwrap(), Some((20, 30)));
-        assert_eq!(credit_xp(&db, 1, 2, "Участник", 20, Some((130.0, 60))).unwrap(), None);
-        assert_eq!(credit_xp(&db, 1, 2, "Участник", 20, Some((180.0, 60))).unwrap(), Some((30, 50)));
+        assert_eq!(credit_xp(500, &db, 1, 2, "Участник", 20, Some((120.0, 60))).unwrap(), Some((0, 20)));
+        assert_eq!(credit_xp(500, &db, 1, 2, "Участник", 10, None).unwrap(), Some((20, 30)));
+        assert_eq!(credit_xp(500, &db, 1, 2, "Участник", 20, Some((130.0, 60))).unwrap(), None);
+        assert_eq!(credit_xp(500, &db, 1, 2, "Участник", 20, Some((180.0, 60))).unwrap(), Some((30, 50)));
     }
 
     #[test]

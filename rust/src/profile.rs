@@ -4,6 +4,7 @@ use rusqlite::{params, Connection, Result, Transaction};
 use serde_json::{json, Value};
 
 pub fn prepare(c: &Connection) -> Result<()> {
+    crate::rewards::prepare(c)?;
     c.execute_batch("
     CREATE TABLE IF NOT EXISTS miniapp_feedback(
       guild INTEGER NOT NULL,user INTEGER NOT NULL,created INTEGER NOT NULL DEFAULT(unixepoch()),
