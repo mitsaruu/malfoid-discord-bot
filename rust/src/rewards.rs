@@ -171,7 +171,7 @@ fn once() {
         a["money"]
     );
 }
-fn tasks(db: &Database) -> Result<Vec<(u64, u64, usize, bool)>> {
+fn tasks(db: &Database) -> Result<Vec<(i64, i64, i64, bool)>> {
     let c = db.lock();
     let mut q=c.prepare("SELECT g,u,i,assigned FROM roles44 WHERE assigned!=(expiry=0 OR expiry>unixepoch()*1000) ORDER BY assigned DESC")?;
     let list = q
@@ -196,18 +196,18 @@ fn role_name(i: usize) -> Option<&'static str> {
 async fn grant(
     db: &Database,
     http: &discord::Http,
-    (g, u, i, remove): (u64, u64, usize, bool),
+    (g, u, i, remove): (i64, i64, i64, bool),
 ) -> std::result::Result<(), crate::Error> {
-    let guild = discord::GuildId::new(g);
-    let name = format!("Malfoid · {}", role_name(i).ok_or("Unknown title")?);
+    let guild = discord::GuildId::new(g as u64);
+    let name = format!("Malfoid · {}", role_name(i as usize).ok_or("Unknown title")?);
     let saved = db
         .lock()
         .query_row("SELECT r FROM honor_roles WHERE g=? AND i=?", (g, i), |r| {
-            r.get::<_, u64>(0)
+            r.get::<_, i64>(0)
         })
         .optional()?;
     let roles = guild.roles(http).await?;
-    let id = if let Some(role) = saved.and_then(|id| roles.get(&discord::RoleId::new(id))) {
+    let id = if let Some(role) = saved.and_then(|id| roles.get(&discord::RoleId::new(id as u64))) {
         if !role.permissions.is_empty() || role.name != name || role.managed {
             return Err("Modified role".into());
         }
@@ -225,12 +225,12 @@ async fn grant(
             .await?;
         db.lock().execute(
             "INSERT OR REPLACE INTO honor_roles VALUES(?,?,?)",
-            (g, i, role.id.get()),
+            (g, i, role.id.get() as i64),
         )?;
         Some(role.id)
     };
     if let Some(id) = id {
-        let user = discord::UserId::new(u);
+        let user = discord::UserId::new(u as u64);
         if remove {
             http.remove_member_role(guild, user, id, Some("Malfoid: retired or expired title"))
                 .await?;
