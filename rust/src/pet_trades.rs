@@ -77,6 +77,8 @@ pub fn create(db: &Database, wallet: Wallet<'_>, offered: i64, requested: i64) -
         let Some(want) = Database::own_pet_on(tx, requested, wallet.guild, recipient as u64)? else {
             return Ok(Err("Питомец больше недоступен."));
         };
+        if !crate::studio::eligible(tx,wallet.guild as i64,wallet.user as i64)?||!crate::studio::eligible(tx,wallet.guild as i64,recipient)? {return Ok(Err("Обоим нужен уровень 10 или 50 000 заработанных монет."))}
+        if crate::studio::busy(tx,offered)?||crate::studio::busy(tx,requested)?{return Ok(Err("Сначала сними лот с рынка."))}
         let (open, duplicate): (i64, bool) = tx.query_row(
             "SELECT COUNT(*), COALESCE(MAX(offered=?3 AND requested=?4 AND recipient=?5),0)
              FROM pet_trade_offers WHERE guild=?1 AND sender=?2 AND status='pending'",
@@ -116,6 +118,7 @@ pub fn resolve(db: &Database, wallet: Wallet<'_>, id: i64, action: &str) -> rusq
         if status == next { return Ok(Ok(())); }
         if status != "pending" { return Ok(Err("Предложение уже закрыто.")); }
         if next == "accepted" {
+            if crate::studio::busy(tx,give)?||crate::studio::busy(tx,want)?||!crate::studio::eligible(tx,wallet.guild as i64,sender)?||!crate::studio::eligible(tx,wallet.guild as i64,recipient)?{return Ok(Err("Проверь доступ к трейдам и активные лоты."))}
             let first = Database::own_pet_on(tx, give, wallet.guild, sender as u64)?;
             let second = Database::own_pet_on(tx, want, wallet.guild, recipient as u64)?;
             if first.is_none_or(|pet| pet.level != give_level)
@@ -139,6 +142,7 @@ mod tests {
         let db = Database::in_memory().unwrap();
         let a = Wallet { guild: 7, user: 1, name: "Оля", start: 500 };
         let b = Wallet { user: 2, name: "Иван", ..a };
+        db.lock().execute("INSERT INTO progress44(g,u,earned) VALUES(7,1,50000),(7,2,50000)",[]).unwrap();
         let give = db.add_pet(7, 1, "valera", 0.0, 0).unwrap();
         let want = db.add_pet(7, 2, "vasily", 0.0, 0).unwrap();
         create(&db, a, give, want).unwrap().unwrap();

@@ -145,6 +145,9 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
+        "v44.js" => file(&app,&name,"application/javascript; charset=utf-8").await,
+        "v44.css" => file(&app,&name,"text/css; charset=utf-8").await,
+        "stills.webp" => file(&app,&name,"image/webp").await,
         "v40.html" => file(&app,&name,"text/html; charset=utf-8").await,
         "v40-banner.png" | "v40-medals.png" => file(&app,&name,"image/png").await,
         "v38.html" => file(&app, &name, "text/html; charset=utf-8").await,
@@ -287,10 +290,8 @@ async fn feedback(State(app): State<App>, headers: HeaderMap, Json(body): Json<V
 
 async fn rewards(State(app):State<App>, headers:HeaderMap, Json(body):Json<Value>)->Reply {
  let (_,s)=app.authorized(&headers,Some("games"),false).await?;
- let mut out=crate::rewards::read(&app.data.db,s.wallet(&app.data),&body).map_err(failed)?;
- if let Some(i)=body["claim"].as_u64().filter(|i|*i<9 && out["claimed"].as_array().is_some_and(|v|v.contains(&json!(i)))) {
-    out["assigned"]=json!(crate::rewards::role(&app.data.db,&app.ctx.http,s.guild,s.user,i as usize).await.is_ok());
- }
+ let w=s.wallet(&app.data);
+ let out=if body["studio"].is_string(){crate::studio::run(&app.data.db,w,&body)}else{crate::rewards::read(&app.data.db,w,&body)}.map_err(failed)?;
  Ok(private_json(out))
 }
 

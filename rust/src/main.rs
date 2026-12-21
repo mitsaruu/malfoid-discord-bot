@@ -54,6 +54,7 @@ mod text;
 mod wagers;
 mod profile;
 mod rewards;
+mod studio;
 mod weather;
 mod diagnostics;
 mod music_channels;
@@ -618,6 +619,7 @@ async fn run() -> Result<(), Error> {
                 start_fast_loop(ctx.http.clone(), data.clone()); // напоминания и опросы
                 daily::start_loop(ctx.http.clone(), data.clone()); // утренние и вечерние сообщения
                 chat::start_chatter_loop(ctx.clone(), data.clone()); // случайные реплики по теме чата
+                rewards::start_loop(ctx.http.clone(), data.clone());
                 patchnotes::start_loop(ctx.http.clone(), data.clone());
                 roulette::register_guilds(&data, ready.guilds.iter().map(|guild| guild.id.get()));
                 match miniapp {

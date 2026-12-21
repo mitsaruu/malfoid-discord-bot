@@ -2,11 +2,11 @@ use crate::{
     db::{self, Database, Wallet},
     levels::level_info,
 };
-use poise::serenity_prelude as discord;
+
 use rusqlite::{params, Connection, OptionalExtension, Result, Transaction};
 use serde_json::{json, Value};
 
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 16] = [
     "Магнат",
     "Миллионер",
     "Космонавт",
@@ -16,12 +16,41 @@ const NAMES: [&str; 9] = [
     "Полиглот",
     "Ветеран",
     "Любимчик Малфоид",
+    "Первые шаги",
+    "Олигарх",
+    "Считаю карты",
+    "Сапёр",
+    "Волк с Уолл-стрит",
+    "Невероятная удача",
+    "Старожил",
 ];
-const CASH: [i64; 9] = [
-    150000, 25000, 30000, 50000, 100000, 5000, 25000, 15000, 50000,
+const CASH: [i64; 16] = [
+    150000, 25000, 30000, 50000, 100000, 5000, 25000, 15000, 1000000, 1000, 500000, 50000, 20000,
+    100000, 100000, 150000,
 ];
-const XP: [i64; 9] = [1500, 300, 500, 1200, 1000, 100, 350, 500, 1500];
+const XP: [i64; 16] = [
+    1500, 300, 500, 1200, 1000, 100, 350, 500, 2500, 100, 5000, 1200, 300, 1000, 1000, 1500,
+];
 
+use poise::serenity_prelude as discord;
+pub const TITLES: [&str; 16] = [
+    "Магнат",
+    "Миллионер",
+    "Космонавт",
+    "Покерфейс",
+    "Коллекционер",
+    "Постоянный гость",
+    "Полиглот",
+    "Ветеран",
+    "Любимчик Малфоид",
+    "",
+    "Олигарх",
+    "Картёжник",
+    "Сапёр",
+    "Трейдер",
+    "Избранный",
+    "Долгожитель",
+];
 pub fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS honors(g INTEGER,u INTEGER,i INTEGER,claimed INTEGER,assigned INTEGER DEFAULT 0,PRIMARY KEY(g,u,i));
  CREATE TABLE IF NOT EXISTS honor_roles(g INTEGER,i INTEGER,r INTEGER,PRIMARY KEY(g,i));
@@ -30,7 +59,16 @@ pub fn prepare(c: &Connection) -> Result<()> {
  CREATE INDEX IF NOT EXISTS coins40_user ON coins40(g,u,id);
  CREATE TRIGGER IF NOT EXISTS coins40_log AFTER UPDATE OF balance ON economy WHEN NEW.balance<>OLD.balance BEGIN
  INSERT INTO coins40(g,u,stamp,delta,total) VALUES(NEW.guild_id,NEW.user_id,unixepoch(),NEW.balance-OLD.balance,NEW.balance);
- END;")
+ END;
+ CREATE TABLE IF NOT EXISTS roles44(g INTEGER,u INTEGER,i INTEGER,expiry INTEGER,assigned INTEGER DEFAULT 0,PRIMARY KEY(g,u,i));
+ CREATE TABLE IF NOT EXISTS clue44(g INTEGER,u INTEGER,PRIMARY KEY(g,u));
+ SAVEPOINT migrate_role;
+ INSERT OR IGNORE INTO roles44 SELECT g,u,i,CASE WHEN i=8 THEN 1 ELSE 0 END,assigned FROM honors WHERE claimed IS NOT NULL AND i BETWEEN 0 AND 8 AND (i<>8 OR NOT EXISTS(SELECT 1 FROM sqlite_master WHERE name='migration44'));
+ CREATE TABLE IF NOT EXISTS migration44(done INTEGER PRIMARY KEY);
+ DELETE FROM honors WHERE i=8 AND NOT EXISTS(SELECT 1 FROM migration44);
+ INSERT OR IGNORE INTO migration44 VALUES(1);
+ RELEASE migrate_role;")?;
+    crate::studio::prepare(c)
 }
 pub fn levels(tx: &Transaction, w: Wallet, old: i64, new: i64) -> Result<i64> {
     let mut reward = 0;
@@ -74,99 +112,45 @@ pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let pets:i64=tx.query_row("SELECT count(*) FROM pet_album WHERE guild_id=? AND user_id=?",k,|r|r.get(0))?;
  let streak:i64=tx.query_row("SELECT COALESCE(streak,0) FROM daily_bonus WHERE guild_id=? AND user_id=?",k,|r|r.get(0)).optional()?.unwrap_or(0);
  let peak:i64=tx.query_row("SELECT COALESCE(max(total),0) FROM coins40 WHERE g=? AND u=?",k,|r|r.get(0))?;
- let goals=[10000000,1000000,100,100,crate::pets::SPECIES.len() as i64,7,7,100,30];
- let progress=[peak.max(money),peak.max(money),rocket,poker,pets,streak,days.values().filter(|x|**x==3).count() as i64,count,level_info(total).0];
+ tx.execute("INSERT INTO progress44(g,u,last,days) VALUES(?1,?2,?3,1) ON CONFLICT(g,u) DO UPDATE SET days=CASE WHEN last=excluded.last THEN days WHEN last=excluded.last-1 THEN days+1 ELSE 1 END,last=excluded.last",params![g as i64,u as i64,(db::now() as i64+10800)/86400])?;
+ let (mines,visits):(i64,i64)=tx.query_row("SELECT mines,days FROM progress44 WHERE g=? AND u=?",k,|r|Ok((r.get(0)?,r.get(1)?)))?;
+ let secret:i64=tx.query_row("SELECT count(*) FROM case_openings WHERE guild_id=? AND user_id=? AND species='stellochka' AND upgrade IS NULL",k,|r|r.get(0))?;
+ let profit:i64=if tx.table_exists(None,"btc_log")?{tx.query_row("SELECT coalesce(sum(pnl),0)/100 FROM btc_log WHERE g=? AND u=? AND kind IN ('sell','close','liquidation','take','stop')",k,|r|r.get(0))?}else{0};
+ let blackjack:i64=games.iter().filter(|x|x[0]=="blackjack"||x[0]=="table_blackjack").filter_map(|x|x[1].as_i64()).sum();
+ if b["discover"]==true{tx.execute("INSERT OR IGNORE INTO clue44 VALUES(?,?)",k)?;}
+ let clue:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM clue44 WHERE g=? AND u=?)",k,|r|r.get(0))?;
+ let mastered=clue && level_info(total).0>=50 && tx.query_row("SELECT count(*) FROM honors WHERE g=? AND u=? AND i BETWEEN 0 AND 15 AND i<>8 AND claimed IS NOT NULL",k,|r|r.get::<_,i64>(0))?==15;
+ let goals=[10000000,1000000,100,100,crate::pets::SPECIES.len() as i64,7,7,100,1,10,100000000,100,1000,1000000,1,100];
+ let progress=[peak.max(money),peak.max(money),rocket,poker,pets,streak,crate::wordstats::win_streaks(&days.iter().filter(|(_,n)|**n==3).map(|(d,_)|d.clone()).collect::<Vec<_>>(),"").1,count,i64::from(mastered),count,peak.max(money),blackjack,mines,profit.max(0),secret,visits];
  let mut bonus=0;
  let mut claimed=vec![];let mut pending=vec![];
- for i in 0..9{
+ for i in 0..NAMES.len(){
  if progress[i]>=goals[i]{tx.execute("INSERT OR IGNORE INTO honors(g,u,i) VALUES(?,?,?)",params![g as i64,u as i64,i as i64])?;}
  if b["claim"].as_u64()==Some(i as u64)&&tx.execute("UPDATE honors SET claimed=unixepoch() WHERE g=? AND u=? AND i=? AND claimed IS NULL",params![g as i64,u as i64,i as i64])?==1{
  tx.execute("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(?,?,?,?) ON CONFLICT(guild_id,user_id) DO UPDATE SET xp=excluded.xp",params![g as i64,u as i64,w.name,total+XP[i]])?;
  bonus=levels(tx,w,total,total+XP[i])?;
+ if !TITLES[i].is_empty(){tx.execute("INSERT OR REPLACE INTO roles44 VALUES(?,?,?,0,0)",[k[0],k[1],i as i64])?;}
  total+=XP[i];money=db::change_balance(tx,g,u,CASH[i])?;
  }
  }
  let mut unlocked=vec![];
  let mut q=tx.prepare("SELECT i,claimed,assigned FROM honors WHERE g=? AND u=? AND i>=0 ORDER BY i")?;
  for a in q.query_map(k,|r|Ok((r.get::<_,i64>(0)? as usize,r.get::<_,Option<i64>>(1)?,r.get::<_,bool>(2)?)))?{
- let (i,t,ok)=a?;unlocked.push(i);if t.is_some(){claimed.push(i);if !ok{pending.push(i)}}
+ let (i,t,ok)=a?;unlocked.push(i);if t.is_some(){claimed.push(i);if !ok&&i!=9{pending.push(i)}}
  }
  let valid=|id:&Value|id.as_u64().is_some_and(|x|claimed.contains(&(x as usize)));
  if let Some(pins)=b["pins"].as_array().filter(|v|v.len()<=3&&v.iter().all(valid)&&v.iter().enumerate().all(|(i,x)|!v[..i].contains(x))){
  if b["role"].is_null()||valid(&b["role"]){
  tx.execute("INSERT OR REPLACE INTO display40 VALUES(?,?,?)",params![g as i64,u as i64,json!({"pins":pins,"role":b["role"]}).to_string()])?;
  }}
- let style=tx.query_row("SELECT data FROM display40 WHERE g=? AND u=?",k,|r|r.get::<_,String>(0)).optional()?.and_then(|v|serde_json::from_str::<Value>(&v).ok());
- let mut q=tx.prepare("SELECT stamp,delta,total FROM coins40 WHERE g=? AND u=? ORDER BY id DESC LIMIT 100")?;
+ let mut style=tx.query_row("SELECT data FROM display40 WHERE g=? AND u=?",k,|r|r.get::<_,String>(0)).optional()?.and_then(|v|serde_json::from_str::<Value>(&v).ok());
+ if let Some(v)=style.as_mut(){if !valid(&v["role"])||v["role"]==9{v["role"]=Value::Null;}if let Some(a)=v["pins"].as_array_mut(){a.retain(valid);}}
+ let mut q=tx.prepare("SELECT stamp,delta,total FROM coins40 WHERE g=? AND u=? ORDER BY id DESC LIMIT 500")?;
  let history=q.query_map(k,|r|Ok([r.get::<_,i64>(0)?,r.get(1)?,r.get(2)?]))?.collect::<Result<Vec<_>>>()?;
  let mut q=tx.prepare("SELECT name,xp FROM levels WHERE guild_id=? AND user_id<>? AND xp>0 ORDER BY xp DESC LIMIT 10")?;
  let peers=q.query_map(k,|r|Ok((r.get::<_,String>(0)?,level_info(r.get(1)?).0)))?.collect::<Result<Vec<_>>>()?;
- Ok(json!({"level":level_info(total),"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"names":NAMES,"cash":CASH,"xp":XP}))
+ Ok(json!({"level":level_info(total),"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"titles":TITLES,"clue":if clue{Some("Достигни 50-го уровня и забери все остальные награды.")}else{None},"names":NAMES,"cash":CASH,"xp":XP}))
  })
-}
-pub async fn role(
-    db: &Database,
-    http: &discord::Http,
-    g: u64,
-    u: u64,
-    i: usize,
-) -> std::result::Result<(), crate::Error> {
-    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _guard = LOCK.lock().await;
-    let pending: bool = db.lock().query_row(
-        "SELECT assigned=0 FROM honors WHERE g=? AND u=? AND i=? AND claimed IS NOT NULL",
-        params![g as i64, u as i64, i as i64],
-        |r| r.get(0),
-    )?;
-    if !pending {
-        return Ok(());
-    }
-    let guild = discord::GuildId::new(g);
-    let saved = db
-        .lock()
-        .query_row(
-            "SELECT r FROM honor_roles WHERE g=? AND i=?",
-            params![g as i64, i as i64],
-            |r| r.get::<_, i64>(0),
-        )
-        .optional()?;
-    let name = format!("Malfoid · {}", NAMES[i]);
-    let id = if let Some(r) = saved {
-        let existing = guild.roles(http).await?;
-        let role = existing
-            .get(&discord::RoleId::new(r as u64))
-            .ok_or("Missing role")?;
-        if !role.permissions.is_empty() || role.name != name {
-            return Err("Modified role".into());
-        }
-        role.id
-    } else {
-        let role = guild
-            .create_role(
-                http,
-                discord::EditRole::new()
-                    .name(name)
-                    .permissions(discord::Permissions::empty()),
-            )
-            .await?;
-        db.lock().execute(
-            "INSERT INTO honor_roles VALUES(?,?,?)",
-            params![g as i64, i as i64, role.id.get() as i64],
-        )?;
-        role.id
-    };
-    http.add_member_role(
-        guild,
-        discord::UserId::new(u),
-        id,
-        Some("Malfoid achievement"),
-    )
-    .await?;
-    db.lock().execute(
-        "UPDATE honors SET assigned=1 WHERE g=? AND u=? AND i=?",
-        params![g as i64, u as i64, i as i64],
-    )?;
-    Ok(())
 }
 #[cfg(test)]
 #[test]
@@ -186,4 +170,103 @@ fn once() {
         read(&db, w, &json!({"claim":1})).unwrap()["money"],
         a["money"]
     );
+}
+fn tasks(db: &Database) -> Result<Vec<(u64, u64, usize, bool)>> {
+    let c = db.lock();
+    let mut q=c.prepare("SELECT g,u,i,assigned FROM roles44 WHERE assigned!=(expiry=0 OR expiry>unixepoch()*1000) ORDER BY assigned DESC")?;
+    let list = q
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<Vec<_>>>()?;
+    Ok(list)
+}
+fn role_name(i: usize) -> Option<&'static str> {
+    Some(match i {
+        31 => "Хранитель ключей",
+        32 => "Лунный странник",
+        33 => "Первая скрипка",
+        34 => "Звезда вечера",
+        40 => "Фантом",
+        41 => "Алхимик",
+        42 => "Грандмастер",
+        43 => "Виртуоз",
+        44 => "Астроном",
+        _ => *TITLES.get(i).filter(|n| !n.is_empty())?,
+    })
+}
+async fn grant(
+    db: &Database,
+    http: &discord::Http,
+    (g, u, i, remove): (u64, u64, usize, bool),
+) -> std::result::Result<(), crate::Error> {
+    let guild = discord::GuildId::new(g);
+    let name = format!("Malfoid · {}", role_name(i).ok_or("Unknown title")?);
+    let saved = db
+        .lock()
+        .query_row("SELECT r FROM honor_roles WHERE g=? AND i=?", (g, i), |r| {
+            r.get::<_, u64>(0)
+        })
+        .optional()?;
+    let roles = guild.roles(http).await?;
+    let id = if let Some(role) = saved.and_then(|id| roles.get(&discord::RoleId::new(id))) {
+        if !role.permissions.is_empty() || role.name != name || role.managed {
+            return Err("Modified role".into());
+        }
+        Some(role.id)
+    } else if remove {
+        None
+    } else {
+        let role = guild
+            .create_role(
+                http,
+                discord::EditRole::new()
+                    .name(name)
+                    .permissions(discord::Permissions::empty()),
+            )
+            .await?;
+        db.lock().execute(
+            "INSERT OR REPLACE INTO honor_roles VALUES(?,?,?)",
+            (g, i, role.id.get()),
+        )?;
+        Some(role.id)
+    };
+    if let Some(id) = id {
+        let user = discord::UserId::new(u);
+        if remove {
+            http.remove_member_role(guild, user, id, Some("Malfoid: retired or expired title"))
+                .await?;
+        } else {
+            http.add_member_role(guild, user, id, Some("Malfoid: title reward"))
+                .await?;
+        }
+    }
+    db.lock().execute(
+        "UPDATE roles44 SET assigned=? WHERE g=? AND u=? AND i=?",
+        (!remove, g, u, i),
+    )?;
+    if i < 16 && !remove {
+        db.lock().execute(
+            "UPDATE honors SET assigned=1 WHERE g=? AND u=? AND i=?",
+            (g, u, i),
+        )?;
+    }
+    Ok(())
+}
+pub fn start_loop(http: std::sync::Arc<discord::Http>, data: crate::Shared) {
+    tokio::spawn(async move {
+        loop {
+            let mut retry = false;
+            match tasks(&data.db) {
+                Ok(list) => {
+                    for task in list {
+                        if let Err(err) = grant(&data.db, &http, task).await {
+                            eprintln!("Title sync: {err}");
+                            retry = true;
+                        }
+                    }
+                }
+                Err(err) => eprintln!("Title queue: {err}"),
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(if retry { 90 } else { 6 })).await;
+        }
+    });
 }

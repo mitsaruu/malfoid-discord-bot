@@ -331,6 +331,7 @@ fn handle_mines(
                         )?;
                     }
                     round.revealed = revealed;
+                    data.db.lock().execute("INSERT INTO progress44(g,u,mines) VALUES(?,?,1) ON CONFLICT(g,u) DO UPDATE SET mines=mines+1",[wallet.guild as i64,wallet.user as i64])?;
                     round.expires_at = Instant::now() + MINES_IDLE;
                 }
             }

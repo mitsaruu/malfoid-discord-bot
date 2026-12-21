@@ -18,7 +18,7 @@ pub(crate) const ACTIVE_PET_LIMIT: i64 = 10;
 pub(crate) const MAX_PET_LIMIT: usize = 40;
 pub(crate) const MAX_PET_LEVEL: i64 = 5;
 pub(crate) const UPGRADE_SCALE: u32 = 10_000;
-const UPGRADE_CHANCE_SCALE: u32 = 9_000;
+const UPGRADE_CHANCE_SCALE: u32 = 7_500;
 const PET_VALUE_PER_HOUR: i64 = 30;
 const OLEG_FEED_COST: i64 = 1_000_000;
 const LEGACY_PET_LIMIT: i64 = 10;
@@ -405,7 +405,7 @@ pub(crate) fn upgrade_pet(
         if target.rarity == "secret" || source_value >= target_value {
             return Ok(Err("Выбери доступного питомца дороже ставки."));
         }
-        // На шкале из 10 000 исходов используем 90% от отношения стоимостей.
+        // На шкале из 10 000 исходов используем 75% от отношения стоимостей.
         let chance = (source_value * i128::from(UPGRADE_CHANCE_SCALE) / target_value) as u32;
         if chance == 0 {
             return Ok(Err("Разница в стоимости слишком велика."));
@@ -1011,7 +1011,7 @@ mod tests {
         assert!(upgrade(other, 1, target, 0).is_err());
         assert!(upgrade(first, 1, target, 0).is_err());
         assert!(upgrade(first, 2, kind("stellochka"), 0).is_err());
-        let chance = 3384;
+        let chance = 2820;
         let won = upgrade(first, 2, target, chance - 1).unwrap();
         assert!(won.won);
         assert_eq!(won.chance, chance);
@@ -1020,7 +1020,7 @@ mod tests {
         assert_eq!((only.len(), only[0].species.as_str(), only[0].level), (1, target.key, 1));
         let second = db.add_pet(7, 1, stake.key, db::now(), 500).unwrap();
         let lost = upgrade(second, 1, target, 2700).unwrap();
-        assert_eq!((lost.won, lost.chance), (false, 2700));
+        assert_eq!((lost.won, lost.chance), (false, 2250));
         assert!(db.own_pet(second, 7, 1).unwrap().is_none());
         assert!(db.own_pet(other, 7, 2).unwrap().is_some());
 
@@ -1053,7 +1053,7 @@ mod tests {
         assert_eq!(db.user_pets(7, 1).unwrap().len(), 2);
 
         let stakes = [(first, 2), (second, 1)].into();
-        let chance = 1320;
+        let chance = 1100;
         let result = upgrade_pet(&db, wallet, "", &stakes, target, 24, || chance - 1).unwrap().unwrap();
         assert_eq!((result.won, result.chance), (true, chance));
         assert!(upgrade_pet(&db, wallet, "", &stakes, target, 24, || 0).unwrap().is_err());

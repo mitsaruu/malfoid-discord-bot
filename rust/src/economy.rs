@@ -112,6 +112,7 @@ pub(crate) fn credit_regular_income(
     wallet.open(tx)?;
     let balance = db::change_balance(tx, wallet.guild, wallet.user, amount)?;
     if amount > 0 {
+        tx.execute("INSERT INTO progress44(g,u,earned) VALUES(?,?,?) ON CONFLICT(g,u) DO UPDATE SET earned=earned+excluded.earned",[wallet.guild as i64,wallet.user as i64,amount])?;
         let day = income_day(now);
         tx.execute(
             "INSERT INTO recent_income (guild_id, user_id, day, amount) VALUES (?1, ?2, ?3, ?4)
