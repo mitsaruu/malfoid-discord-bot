@@ -14,7 +14,7 @@ const NAMES: [&str; 16] = [
     "Коллекционер",
     "Постоянный гость",
     "Полиглот",
-    "Ветеран",
+    "Завсегдатай",
     "Любимчик Малфоид",
     "Первые шаги",
     "Олигарх",
@@ -41,7 +41,7 @@ pub const TITLES: [&str; 16] = [
     "Коллекционер",
     "Постоянный гость",
     "Полиглот",
-    "Ветеран",
+    "Завсегдатай",
     "Любимчик Малфоид",
     "",
     "Олигарх",
@@ -49,7 +49,7 @@ pub const TITLES: [&str; 16] = [
     "Сапёр",
     "Трейдер",
     "Избранный",
-    "Долгожитель",
+    "Ветеран",
 ];
 pub fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS honors(g INTEGER,u INTEGER,i INTEGER,claimed INTEGER,assigned INTEGER DEFAULT 0,PRIMARY KEY(g,u,i));
@@ -64,7 +64,7 @@ pub fn prepare(c: &Connection) -> Result<()> {
  CREATE TABLE IF NOT EXISTS clue44(g INTEGER,u INTEGER,PRIMARY KEY(g,u));
  SAVEPOINT migrate_role;
  CREATE TABLE IF NOT EXISTS migration44(done INTEGER PRIMARY KEY);
- INSERT OR IGNORE INTO roles44 SELECT g,u,i,CASE WHEN i=8 THEN 1 ELSE 0 END,assigned FROM honors WHERE claimed IS NOT NULL AND i BETWEEN 0 AND 8 AND (i<>8 OR NOT EXISTS(SELECT 1 FROM migration44));
+ INSERT OR IGNORE INTO roles44 SELECT g,u,i,CASE WHEN i=8 THEN 1 ELSE 0 END,CASE WHEN i=7 THEN 0 ELSE assigned END FROM honors WHERE claimed IS NOT NULL AND i BETWEEN 0 AND 8 AND (i<>8 OR NOT EXISTS(SELECT 1 FROM migration44));
 
  DELETE FROM honors WHERE i=8 AND NOT EXISTS(SELECT 1 FROM migration44);
  INSERT OR IGNORE INTO migration44 VALUES(1);
@@ -87,6 +87,10 @@ pub fn levels(tx: &Transaction, w: Wallet, old: i64, new: i64) -> Result<i64> {
         db::change_balance(tx, w.guild, w.user, reward)?;
     }
     Ok(reward)
+}
+pub fn visit(tx: &Transaction, g: i64, u: i64) -> Result<()> {
+    tx.execute("INSERT INTO progress44(g,u,last,days) VALUES(?1,?2,?3,1) ON CONFLICT(g,u) DO UPDATE SET days=CASE WHEN last=excluded.last THEN days WHEN last=excluded.last-1 THEN days+1 ELSE 1 END,last=excluded.last",params![g,u,(db::now() as i64+10800)/86400])?;
+    Ok(())
 }
 pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
     let (g, u) = (w.guild, w.user);
@@ -113,7 +117,7 @@ pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let pets:i64=tx.query_row("SELECT count(*) FROM pet_album WHERE guild_id=? AND user_id=?",k,|r|r.get(0))?;
  let streak:i64=tx.query_row("SELECT COALESCE(streak,0) FROM daily_bonus WHERE guild_id=? AND user_id=?",k,|r|r.get(0)).optional()?.unwrap_or(0);
  let peak:i64=tx.query_row("SELECT COALESCE(max(total),0) FROM coins40 WHERE g=? AND u=?",k,|r|r.get(0))?;
- tx.execute("INSERT INTO progress44(g,u,last,days) VALUES(?1,?2,?3,1) ON CONFLICT(g,u) DO UPDATE SET days=CASE WHEN last=excluded.last THEN days WHEN last=excluded.last-1 THEN days+1 ELSE 1 END,last=excluded.last",params![g as i64,u as i64,(db::now() as i64+10800)/86400])?;
+ visit(tx,g as i64,u as i64)?;
  let (mines,visits):(i64,i64)=tx.query_row("SELECT mines,days FROM progress44 WHERE g=? AND u=?",k,|r|Ok((r.get(0)?,r.get(1)?)))?;
  let secret:i64=tx.query_row("SELECT count(*) FROM case_openings WHERE guild_id=? AND user_id=? AND species='stellochka' AND upgrade IS NULL",k,|r|r.get(0))?;
  let profit:i64=if tx.table_exists(None,"btc_log")?{tx.query_row("SELECT coalesce(sum(pnl),0)/100 FROM btc_log WHERE g=? AND u=? AND kind IN ('sell','close','liquidation','take','stop')",k,|r|r.get(0))?}else{0};
@@ -200,7 +204,10 @@ async fn grant(
     (g, u, i, remove): (i64, i64, i64, bool),
 ) -> std::result::Result<(), crate::Error> {
     let guild = discord::GuildId::new(g as u64);
-    let name = format!("Malfoid · {}", role_name(i as usize).ok_or("Unknown title")?);
+    let name = format!(
+        "Malfoid · {}",
+        role_name(i as usize).ok_or("Unknown title")?
+    );
     let saved = db
         .lock()
         .query_row("SELECT r FROM honor_roles WHERE g=? AND i=?", (g, i), |r| {
@@ -209,7 +216,14 @@ async fn grant(
         .optional()?;
     let roles = guild.roles(http).await?;
     let id = if let Some(role) = saved.and_then(|id| roles.get(&discord::RoleId::new(id as u64))) {
-        if !role.permissions.is_empty() || role.name != name || role.managed {
+        if !role.permissions.is_empty() || role.managed {
+            return Err("Modified role".into());
+        }
+        if i == 7 && role.name == "Malfoid · Ветеран" {
+            guild
+                .edit_role(http, role.id, discord::EditRole::new().name(name.clone()))
+                .await?;
+        } else if role.name != name {
             return Err("Modified role".into());
         }
         Some(role.id)
@@ -274,19 +288,87 @@ pub fn start_loop(http: std::sync::Arc<discord::Http>, data: crate::Shared) {
 
 #[test]
 fn legacy_title_revoked_once() {
- let db=Database::in_memory().unwrap();
- let w=Wallet{guild:1,user:2,name:"A",start:500};
- {let c=db.lock();c.execute_batch("DELETE FROM migration44; INSERT INTO honors VALUES(1,2,8,1,1);").unwrap();prepare(&c).unwrap();}
- assert_eq!(tasks(&db).unwrap(),vec![(1,2,8,true)]);
- assert_eq!(read(&db,w,&json!({"claim":8})).unwrap()["money"],500);
- {let c=db.lock();c.execute_batch("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(1,2,'A',100000000);").unwrap();
- for i in 0..16{if i!=8{c.execute("INSERT OR REPLACE INTO honors VALUES(1,2,?,1,1)",[i]).unwrap();}}}
- let a=read(&db,w,&json!({"discover":true,"claim":8})).unwrap();
- assert!(a["money"].as_i64().unwrap()>=1000500);
- prepare(&db.lock()).unwrap();
- assert_eq!(read(&db,w,&json!({"claim":8})).unwrap()["money"],a["money"]);
- let profile=crate::studio::run(&db,w,&json!({})).unwrap();
- assert!(profile["closet"]["owned"].as_array().unwrap().contains(&json!(25)));
- let guest=crate::studio::run(&db,Wallet{user:3,..w},&json!({"studio":"visit","target":"2"})).unwrap();
- assert!(guest["cash"].is_null()&&guest["receipts"].is_null()&&guest["level"].as_i64().unwrap()>=50);
+    let db = Database::in_memory().unwrap();
+    let w = Wallet {
+        guild: 1,
+        user: 2,
+        name: "A",
+        start: 500,
+    };
+    {
+        let c = db.lock();
+        c.execute_batch("DELETE FROM migration44; INSERT INTO honors VALUES(1,2,8,1,1);")
+            .unwrap();
+        prepare(&c).unwrap();
+    }
+    assert_eq!(tasks(&db).unwrap(), vec![(1, 2, 8, true)]);
+    assert_eq!(read(&db, w, &json!({"claim":8})).unwrap()["money"], 500);
+    {
+        let c = db.lock();
+        c.execute_batch("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(1,2,'A',100000000);")
+            .unwrap();
+        for i in 0..16 {
+            if i != 8 {
+                c.execute("INSERT OR REPLACE INTO honors VALUES(1,2,?,1,1)", [i])
+                    .unwrap();
+            }
+        }
+    }
+    let a = read(&db, w, &json!({"discover":true,"claim":8})).unwrap();
+    assert!(a["money"].as_i64().unwrap() >= 1000500);
+    prepare(&db.lock()).unwrap();
+    assert_eq!(
+        read(&db, w, &json!({"claim":8})).unwrap()["money"],
+        a["money"]
+    );
+    let profile = crate::studio::run(&db, w, &json!({})).unwrap();
+    assert!(profile["closet"]["owned"]
+        .as_array()
+        .unwrap()
+        .contains(&json!(25)));
+    let guest = crate::studio::run(
+        &db,
+        Wallet { user: 3, ..w },
+        &json!({"studio":"visit","target":"2"}),
+    )
+    .unwrap();
+    assert!(
+        guest["cash"].is_null()
+            && guest["receipts"].is_null()
+            && guest["level"].as_i64().unwrap() >= 50
+    );
+}
+
+#[test]
+fn title_lease_and_gift() {
+    let db = Database::in_memory().unwrap();
+    let a = Wallet {
+        guild: 1,
+        user: 1,
+        name: "A",
+        start: 100000,
+    };
+    let b = Wallet {
+        user: 2,
+        name: "B",
+        ..a
+    };
+    let buy = json!({"studio":"buy","id":40,"price":8500,"rev":0});
+    assert_eq!(crate::studio::run(&db, a, &buy).unwrap()["cash"], 91500);
+    assert_eq!(tasks(&db).unwrap(), vec![(1, 1, 40, false)]);
+    db.lock()
+        .execute("UPDATE roles44 SET expiry=1,assigned=1", [])
+        .unwrap();
+    assert_eq!(tasks(&db).unwrap(), vec![(1, 1, 40, true)]);
+    let p = db.add_pet(1, 1, "valera", 0., 0).unwrap();
+    let gift = json!({"studio":"gift","id":p,"target":"2","price":0});
+    assert!(crate::studio::run(&db, a, &gift).unwrap()["error"].is_string());
+    db.lock().execute_batch("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(1,1,'A',1000000),(1,2,'B',1000000);").unwrap();
+    let r = crate::studio::run(&db, a, &gift).unwrap();
+    let accept = json!({"studio":"take","id":r["lots"][0]["id"],"price":0});
+    assert!(
+        crate::studio::run(&db, Wallet { user: 3, ..a }, &accept).unwrap()["error"].is_string()
+    );
+    assert_eq!(crate::studio::run(&db, b, &accept).unwrap()["cash"], 100000);
+    assert!(db.own_pet(p, 1, 2).unwrap().is_some());
 }

@@ -91,6 +91,7 @@ pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let price=b["price"].as_i64().unwrap_or(-1);
  let mut d=tx.query_row("SELECT data FROM closet44 WHERE g=? AND u=?",[g,u],|r|r.get::<_,String>(0)).optional()?.and_then(|v|serde_json::from_str::<Value>(&v).ok()).unwrap_or(json!({"owned":[0,10,20,30],"style":[0,10,20,30],"until":{},"presets":[],"rev":0}));
  if action=="ping"{
+ crate::rewards::visit(tx,g,u)?;
  let page=b["page"].as_str().unwrap_or("");
  if page.len()<=32&&page.bytes().all(|c|c.is_ascii_alphanumeric()||b"_-".contains(&c)){
  tx.execute("INSERT OR REPLACE INTO online44 VALUES(?,?,?,?)",params![g,u,page,t])?;
@@ -127,7 +128,7 @@ pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  if id<50{d["style"][(id/10).min(3) as usize]=json!(id)}
  } else if action=="wear"{
  let Some(a)=b["style"].as_array() else{return err("Нет стиля")};
- if a.len()!=4||!a.iter().enumerate().all(|(j,x)|x.as_i64().is_some_and(|n|(n/10).min(3)==j as i64&&owned(&d,n,ms))){return err("Оформление недоступно")}
+ if a.len()!=4||!a.iter().enumerate().all(|(j,x)|x.as_i64().is_some_and(|n|n<50&&(n/10).min(3)==j as i64&&owned(&d,n,ms))){return err("Оформление недоступно")}
  d["style"]=b["style"].clone();
  }else if action=="save"{
  let limit=if owned(&d,50,ms){5}else{1};
@@ -237,7 +238,7 @@ fn weekly(tx: &Transaction, g: i64, t: i64) -> Result<Vec<Value>> {
             forecast[id.to_string()] =
                 json!((old + old * rate / 100).clamp(v * 85 / 100, v * 115 / 100));
         }
-        if std::env::var("MALFOID_AUTO_PRICES").as_deref() == Ok("1") {
+        if std::env::var("MALFOID_AUTO_PRICES").as_deref() != Ok("0") {
             prices = forecast.clone();
         }
         let w = json!({"end":end,"users":users,"income":median,"mint":mint-turn+fee,"spent":spent-turn,"tax":tax+fee,"turn":turn,"demand":demand,"basket":basket,"prices":prices,"forecast":forecast,"rate":rate});
