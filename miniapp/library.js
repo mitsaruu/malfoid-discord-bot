@@ -415,7 +415,29 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }));
     history(box,prefs.log.slice(0,6));
   };
-  function openProfile(openJournal){
+  let profileFrame, online = {};
+  async function presence44(){
+    if(document.hidden)return;
+    const game=profileFrame?.isConnected?'profile':navLinks.find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.game||'lobby';
+    try{
+      online=Object.fromEntries((await api('api/rewards',{studio:'ping',page:game})).online);
+      for(const b of [...navLinks,document.querySelector(".pnav34")].filter(Boolean)){
+        const n=online[b.dataset.game||"profile"];
+        b.querySelector('.online44')?.remove();
+        if(n){
+          const dot=el('small','online44','● '+n);
+          dot.style.cssText='margin-left:auto;color:#62c893;font-size:11px;white-space:nowrap';
+          dot.title='Сейчас в разделе';b.append(dot)
+        }
+      }
+      profileFrame?.contentWindow?.refreshNav44?.()
+    }catch{}
+  }
+  window.setInterval(presence44,25000);
+  document.addEventListener('visibilitychange',presence44);
+  for(const b of navLinks)b.addEventListener('click',()=>setTimeout(presence44,350));
+  setTimeout(presence44,1500);
+  function openProfile(openJournal,initial=0){
     const sheet=el('dialog','');
     sheet.style.cssText='padding:0;border:none;width:100vw;max-width:none;height:100dvh;max-height:none;background:#0f1111';
     const frame=el('iframe','');
@@ -423,11 +445,14 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     frame.style.cssText='display:block;width:100%;height:100%;border:0';
     frame.rewards={who,avatar:()=>profile?.avatar?.(),read:body=>api('api/rewards',body),
       back:(legacy)=>{sheet.close();if(legacy)openJournal()}};
-    frame.src='static/v40.html?v=401';
+    profileFrame=frame;
+    Object.assign(frame.rewards,{initial,nav:()=>navLinks.filter(b=>!b.hidden).map(b=>[b.dataset.game,b.title||b.lastChild.textContent.trim(),online[b.dataset.game]||0,icon(b.dataset.game)]),
+      go:k=>{sheet.close();go(k)},trades:()=>{sheet.close();go('cases');document.getElementById('cases-trades-tab').click()}});
+    frame.src='static/v40.html?v=441';
     sheet.append(frame);
     document.body.append(sheet);
-    sheet.onclose=()=>{sheet.remove();pulse()};
-    sheet.showModal();
+    sheet.onclose=()=>{sheet.remove();profileFrame=null;pulse();presence44()};
+    sheet.showModal();presence44();
   };
   function deviceStats(){
     const box=dialog(who);
@@ -453,7 +478,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     const poly=days.some(k=>k.endsWith('/ru')&&prefs.days[k].won&&prefs.days[k.slice(0,-2)+'de']?.won);
     const best=days.reduce((a,k)=>Math.max(a,streak(k.slice(-2),k.slice(0,10))),0);
     const victories=prefs.log.filter(l=>l.k==='durak'&&l.win).length;
-    box.append(el('h3','','Достижения'));
+    box.append(el('h3','','Личные рекорды устройства'));
     for(const [name,n,target] of [['Коллекционер',prefs.collection||0,50],['Лингвист',best,30],['Стратег',victories,50],['Полиглот',Number(poly),1]]){
       const row=el('div','arc-line',name);
       row.append(el('strong','',n>=target?'Получено':n+' / '+target));box.append(row);
@@ -646,8 +671,11 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     }
     if(k==='lobby'||names[k])void pulse();
   }
-  return {openProfile,deviceStats,toggleRooms,enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
+  const library44={openProfile,deviceStats,toggleRooms,enter,observe,prefs,save,dialog,species,go,icon,picture,refresh,apply,openTable,
     get stats(){return stats},get incoming(){return incoming},get games(){return games}};
+  document.getElementById('market44')?.addEventListener('click',()=>openProfile(()=>library44.journal?.(),4));
+  document.getElementById('gifts44')?.addEventListener('click',()=>openProfile(()=>library44.journal?.(),7));
+  return library44;
 }
 
 function setupLibraryLayout(root,lib){

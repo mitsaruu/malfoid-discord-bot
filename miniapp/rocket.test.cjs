@@ -835,13 +835,6 @@ test('the Rocket form shows the additional stake limit and offers Stop while the
 });
 
 for (const [name, interrupt, resume] of [
-  ['tab is hidden', (f) => {
-    f.document.hidden = true;
-    f.document.dispatchEvent(new Event('visibilitychange'));
-  }, (f) => {
-    f.document.hidden = false;
-    f.document.dispatchEvent(new Event('visibilitychange'));
-  }],
   ['page is left', (f) => f.window.dispatchEvent(new Event('pagehide')),
     (f) => f.window.dispatchEvent(new Event('pageshow'))],
   ['browser goes offline', (f) => {
@@ -1006,4 +999,24 @@ test('a confirmed crash reveals the peak immediately while the ship eases into t
   assert.ok(f.drawing.marker[0] > approaching[0] && f.drawing.marker[1] < approaching[1]);
   assert.deepEqual(f.drawing.curve.at(-1), f.drawing.marker);
   assert.deepEqual(f.drawing.burst, f.drawing.marker);
+});
+
+test('Alt+Tab pauses automatic bets and restores the target after a fresh server snapshot', async () => {
+  const f = viewFixture();
+  f.view.show();
+  await f.reply(f.requests[0], snapshot(flight('flying',{auto:250})));
+  f.rounds.value='2';
+  f.rounds.dispatchEvent(new Event('change'));
+  f.start.dispatchEvent(new Event('click'));
+  const pending=f.requests.at(-1);
+  f.document.hidden=true;
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  await f.reply(pending,snapshot(emptyRound('missed')));
+  assert.deepEqual(f.starts(),[]);
+  f.document.hidden=false;
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  await f.reply(f.requests.at(-1),snapshot(emptyRound('next')));
+  assert.equal(f.starts().length,1);
+  assert.equal(f.starts()[0].expected_id,'next');
+  assert.equal(f.starts()[0].auto,'2.5');
 });

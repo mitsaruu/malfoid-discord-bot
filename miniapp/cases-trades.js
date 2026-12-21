@@ -88,7 +88,9 @@ function createCasesTrades({ root, request, avatar, onSettled }) {
     const shown = state.offers.filter(offer => {
       const { mine, incoming } = describe(offer);
       const pets = [offer.offered, offer.requested].filter(Boolean);
-      return (tab === "mine" ? mine : tab === "incoming" ? incoming : offer.status === "pending") &&
+      const pending = offer.status === "pending";
+      return (tab === "mine" ? mine : tab === "history" ? !pending && (mine || incoming)
+        : pending && (tab === "incoming" ? incoming : tab === "sent" ? mine : true)) &&
         (!query || pets.some(pet => pet.name.toLocaleLowerCase("ru").includes(query))) &&
         (!rarity.value || pets.some(pet => pet.rarity === rarity.value));
     });

@@ -467,6 +467,7 @@
           <nav class="cases-nav" aria-label="Разделы Зверушника">
             <a id="cases-home" href="#cases-title" aria-current="page"><span aria-hidden="true">⬡</span> Кейсы</a>
             <button type="button" id="cases-warehouse-tab" aria-controls="cases-warehouse"><span aria-hidden="true">▦</span> Склад</button>
+            <button type="button" id="market44">Рынок</button>
             <button type="button" id="cases-trades-tab" aria-controls="cases-trades"><span aria-hidden="true">⇄</span> Трейды</button>
             <button type="button" id="cases-upgrade" aria-controls="cases-upgrade-panel"><span aria-hidden="true">⇧</span> Апгрейд</button>
             <button type="button" id="cases-contract" aria-controls="cases-contract-panel"><span aria-hidden="true">▤</span> Контракт</button>
@@ -601,6 +602,7 @@
                   <label><input type="radio" name="upgrade-speed" value="fast" id="upgrade-fast"><span>Быстрый</span></label>
                 </fieldset>
                 <button class="case-open-button upgrade-submit" id="upgrade-submit" type="button" disabled>Улучшить</button>
+                <small>Шанс равен 75% от отношения стоимости ставки к цене цели. При неудаче ставка сгорает.</small>
                 <p id="upgrade-status" class="inventory-status" role="status"></p>
                 <button class="cases-retry" id="upgrade-retry" type="button" hidden>Обновить список</button>
               </div>
@@ -663,6 +665,9 @@
               <button type="button" data-trade-tab="all" aria-pressed="true">Все предложения</button>
               <button type="button" data-trade-tab="incoming" aria-pressed="false">Входящие</button>
               <button type="button" data-trade-tab="mine" aria-pressed="false">Мои трейды</button>
+              <button type="button" data-trade-tab="sent" aria-pressed="false">Исходящие</button>
+              <button type="button" data-trade-tab="history" aria-pressed="false">История</button>
+              <button type="button" id="gifts44">Подарки</button>
             </div>
             <div class="trade-filters">
               <input type="search" data-trade-search aria-label="Поиск питомца" placeholder="Поиск питомца">
@@ -943,7 +948,7 @@
   </div>
   <script src="static/audio.js?v=5"></script>
   <script src="static/game_avatars.js"></script>
-  <script src="static/rocket.js?v=9"></script>
+  <script src="static/rocket.js?v=441"></script>
   <script src="static/mines.js?v=36"></script>
   <script src="static/dealer.js?v=39"></script>
   <script src="static/poker.js?v=37"></script>
@@ -954,10 +959,10 @@
   <script src="static/durak_online.js?v=39"></script>
   <script src="static/durak.js?v=33"></script>
   <script src="static/cases-inventory.js?v=36"></script>
-  <script src="static/cases-upgrade.js?v=5"></script>
+  <script src="static/cases-upgrade.js?v=441"></script>
   <script src="static/cases-contract.js?v=2"></script>
   <script src="static/cases-leaderboard.js?v=4"></script>
-  <script src="static/cases-trades.js?v=1"></script>
+  <script src="static/cases-trades.js?v=441"></script>
   <script src="static/cases.js?v=36"></script>
   <script src="static/ai-chat.js?v=9"></script>
   <script src="static/libertify-player.js?v=2"></script>
@@ -966,9 +971,9 @@
   <script src="static/word-rating.js?v=3901"></script>
   <script src="static/exchange.js?v=2"></script>
   <script src="static/forecasts.js?v=1"></script>
-  <script src="static/library.js?v=401"></script>
+  <script src="static/library.js?v=441"></script>
   <script src="static/announcements.js?v=38"></script>
-  <script src="static/profile.js?v=401"></script>
+  <script src="static/profile.js?v=441"></script>
   <script src="static/app.js?v=3903"></script>
 </body>
 </html>

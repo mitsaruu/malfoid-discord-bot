@@ -13,12 +13,11 @@ body:has(dialog[open]){overflow:hidden}dialog{color:inherit;max-width:min(440px,
 .win{overflow:clip;overflow-clip-margin:8px}dialog{overflow-x:hidden}.particle{z-index:-1}.win{isolation:isolate}
 @media(max-width:640px){nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#171b19;margin:12px 0}nav button{font-size:13px;border-radius:10px;padding:8px 0;min-height:40px}nav button.active{background:#283d34}nav .active:after{display:none}.dot{width:5px;height:5px}nav button{gap:4px}}@media(max-width:359px){nav button{font-size:12px}}
 
-
 .study{margin-top:16px}.study .grid{margin-top:18px}.forecast{background:#121614;border-radius:16px;padding:18px}.slider{margin:8px 0}.slider b{color:var(--mint)}input[type=range]{padding:0;accent-color:var(--mint);cursor:pointer;min-height:29px}.forecast .money{margin-top:0;color:var(--mint)}.study h2{line-height:1.15}.study .link{flex-shrink:0}@media(max-width:440px){.slider .between{font-size:13px}.study .between{flex-wrap:wrap;gap:4px}}
 .avatar{display:grid;place-items:center;overflow:hidden}.item,.pin,.reward{overflow-wrap:anywhere}.avatar img{min-height:0}.money{font-size:clamp(19px,4vw,32px)}@media(max-width:370px){header .soft{font-size:11px;padding:7px}.brand{font-size:0}}</style></head>
-<body><main>
+<link rel="stylesheet" href="v44.css?v=441"><body><aside id="rail44"></aside><main>
 <header class="row"><b class="brand"><i>M</i>Malfoid</b><div class="grow"></div><button data-a="device" class="soft">Журнал игр</button><button data-a="compare" class="soft" aria-label="Сравнить"><i data-i="people"></i></button><button class="soft" data-a="back" aria-label="Закрыть профиль"><i data-i="close"></i></button></header>
-<section class="hero"><div class="person"><div class="avatar"></div><div style="min-width:0;overflow-wrap:anywhere"><h1></h1><button data-a="roles" class="title"><i data-i="crown"></i><span id="role">Титул</span><i data-i="down"></i></button></div></div>
+<section class="hero"><div class="person"><div class="avatar" role="button" tabindex="0" aria-label="Портрет"></div><div style="min-width:0;overflow-wrap:anywhere"><h1></h1><button data-a="roles" class="title"><i data-i="crown"></i><span id="role">Титул</span><i data-i="down"></i></button></div></div>
 <div class="xp"><div class="between"><strong id="level">Уровень</strong><small id="points"></small></div><div class="bar"><i id="progress"></i></div></div></section>
 <nav id="tabs"></nav><div id="page">Загружаем профиль…</div>
 <footer>За каждый новый уровень автоматически начисляется 500 монет.</footer>
@@ -39,24 +38,23 @@ edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',check:'M4 12l5 5L20 6',
 lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',up:'M5 18L18 5m-10 0h10v10',star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'}
 const icon=k=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(n=>n.outerHTML=icon(n.dataset.i))
-const medal=id=>'<i aria-hidden="true" class="medal" style="background-position:'+ [2.8,49.5,96.2][id%3]+'% '+[0.6,47.5,94.7][Math.floor(id/3)]+'%"></i>'
-const tabs=['Обзор','Достижения','Статистика','Финансы','Казна','История']
+
+const tabs=['Обзор','Достижения','Статистика','Оформление','Рынок','История','Игроки']
 const colors=['#8cdebb','#8dc4ff','#c6a4ff','#ff9d99','#8cdebb','#ecc37a','#8dc4ff','#8cdebb','#ff9ed6']
 const btn=(a,t,c='link')=>'<button class="'+c+'" data-a="'+a+'">'+t+'</button>'
 function menu(){
- $('#tabs').innerHTML=tabs.map((t,i)=>btn('tab:'+i,icon(['home','cup','stats','wallet','bank','time'][i])+t+(i===1&&s.unlocked.some(i=>!has(i))?'<b class="dot"></b>':''),i===tab?'active':'')).join('')
+ $('#tabs').innerHTML=tabs.map((t,i)=>btn('tab:'+i,icon(['home','cup','spark','frame','bank','time','people'][i])+t+(i===1&&s.unlocked.some(i=>!has(i))?'<b class="dot"></b>':''),i===tab?'active':'')).join('')
 }
 const title=(t,a='')=>'<div class="between"><h2>'+t+'</h2>'+a+'</div>'
 
 const bridge=window.frameElement.rewards
 $('h1').textContent=bridge.who
-$('.avatar').textContent=bridge.who[0]
-Promise.resolve(bridge.avatar()).then(blob=>{if(blob){const img=new Image();img.src=URL.createObjectURL(blob);img.onload=()=>URL.revokeObjectURL(img.src);$('.avatar').replaceChildren(img)}}).catch(()=>{})
+Promise.resolve(bridge.avatar()).then(blob=>{if(blob){const url=URL.createObjectURL(blob);document.body.style.setProperty('--portrait','url('+url+')');document.body.classList.add("photo44");addEventListener('unload',()=>URL.revokeObjectURL(url))}}).catch(()=>{})
 const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let s,tab=0,period=7,names,prizes,tier,loading=false
 const xp=i=>s.xp[i],has=i=>s.claimed.includes(i)
-const status=i=>has(i)?s.pending.includes(i)?'Получить роль':'Получено':tier[i]===100?'Забрать награду':tier[i]+'%'
-const conditions=['Накопить 10 млн монет','Накопить 1 млн монет','Забрать ×100 в «Ракетке»','Победить в покере 100 раз','Заполнить альбом питомцев','Забрать /daily семь дней подряд','Выиграть на трёх языках в 7 разных днях','Завершить 100 игровых раундов','Достичь 30 уровня']
+const status=i=>has(i)?s.pending.includes(i)?'Роль в очереди':'Получено':tier[i]===100?'Забрать награду':tier[i]+'%'
+const conditions=['Накопить 10 млн монет','Накопить 1 млн монет','Забрать ×100 в «Ракетке»','Победить в покере 100 раз','Заполнить альбом питомцев','Забрать /daily семь дней подряд','Выиграть на трёх языках 7 дней подряд','Завершить 100 игровых раундов','Секретное условие','Сыграть 10 партий','Накопить 100 млн монет','Выиграть 100 партий в блэкджек','Открыть 1 000 безопасных клеток','Получить миллион чистой прибыли на бирже','Открыть секретного питомца из кейса','Открывать Mini App 100 дней подряд']
 const rares=['Легендарное','Эпическое','Эпическое','Эпическое','Легендарное','Редкое','Эпическое','Редкое','Легендарное']
 const modal=$('#modal'),motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
 let filter=0,historyFilter=0,temp=[],timer
@@ -66,8 +64,8 @@ function chips(list,index,a){return '<div class="chips">'+list.map((v,i)=>btn(a+
 function toast(t){clearTimeout(timer);$('#notice').textContent=t;timer=setTimeout(()=>$('#notice').textContent='',2900)}
 function popup(t,html){modal.innerHTML='<div class="between"><h2 id="heading">'+t+'</h2><button class="soft" aria-label="Закрыть" data-a="close">'+icon('close')+'</button></div>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 function list(){
- const ids=[3,0,1,2,4,5,6,7,8].filter(i=>[true,has(i),tier[i]<100,!has(i)&&tier[i]===100][filter])
- return '<section>'+title('Достижения',s.claimed.length+' / 9')+bar(s.claimed.length*100/9)+chips(['Все','Получены','В процессе','К выдаче'],filter,'filter')+
+ const ids=[9,1,0,10,3,11,2,12,4,6,13,14,15,5,7,8].filter(i=>[true,has(i),tier[i]<100,!has(i)&&tier[i]===100][filter])
+ return '<section>'+title('Достижения',s.claimed.length+' / 16')+bar(s.claimed.length*100/16)+chips(['Все','Получены','В процессе','К выдаче'],filter,'filter')+
  '<div class="cards">'+ids.map(i=>btn('badge:'+i,medal(i)+'<div class="grow"><small style="color:'+colors[i]+'">'+rares[i]+'</small><h3>'+names[i]+'</h3><p>'+conditions[i]+'</p><div class="between"><strong>'+coin+' '+fmt(prizes[i])+'</strong><span class="mint">'+status(i)+'</span></div>'+(tier[i]<100?bar(tier[i]):'')+'</div>','card'+(tier[i]<100?' locked':has(i)?'':' ready'))).join('')+'</div>'+(!ids.length?'<p>Все доступные награды получены.</p>':'')+'</section>'
 }
 function count(el,n,from=0){
@@ -82,72 +80,25 @@ function balance(){
  const values=rows.length?[rows[0][2]-rows[0][1],...rows.map(r=>r[2])]:[]
  const min=Math.min(...values),range=Math.max(...values)-min||1
  const pts=values.map((v,i)=>400*i/(values.length-1)+','+(96-(v-min)/range*90)).join(' ')
- return '<section>'+title('Баланс',btn('period',period+' дн. '+icon('down'),'soft'))+'<div class="money">'+coin+fmt(s.money)+'</div><small>Последние 100 операций с v40</small>'+(rows.length?'<svg class="graph" viewBox="0 0 400 102" preserveAspectRatio="none"><polyline class="line" points="'+pts+'" stroke="#8ae3b6" fill="none" stroke-width="2.4" pathLength="1"/></svg>':'<p>График появится после изменения баланса.</p>')+'</section>'
+ return '<section>'+title('Баланс',btn('period',period+' дн. '+icon('down'),'soft'))+'<div class="money">'+coin+fmt(s.money)+'</div><small>До 500 операций с v40</small>'+(rows.length?'<svg class="graph" viewBox="0 0 400 102" preserveAspectRatio="none"><polyline class="line" points="'+pts+'" stroke="#8ae3b6" fill="none" stroke-width="2.4" pathLength="1"/></svg>':'<p>График появится после изменения баланса.</p>')+'</section>'
 }
 function log(n=100,f=0){
  return s.history.filter(r=>!f||(f===1?r[1]>0:r[1]<0)).slice(0,n).map(([time,v,total])=>'<div class="record row"><span class="grow">'+(v>0?'Начисление':'Списание')+'<small>'+new Date(time*1000).toLocaleString('ru-RU')+' · Баланс '+fmt(total)+'</small></span><b>'+(v>0?'+':'')+fmt(v)+' '+coin+'</b></div>').join('')||'<p>Операций пока нет.</p>'
 }
 function overview(){
  const a=s.unlocked.find(i=>!has(i))
- return '<div class="grid"><section>'+title('Витрина',btn('edit',icon('edit')+'Изменить'))+'<div class="shelf">'+[0,1,2].map(j=>{const i=s.pins[j];return i==null?btn('tab:1',icon('star')+'Открыть','pin'):btn('badge:'+i,medal(i)+'<strong>'+names[i]+'</strong>','pin m'+i)}).join('')+'</div><div class="reward row">'+(a==null?'<b class="grow">Достижения · '+s.claimed.length+' / 9</b>'+btn('tab:1','Все '+icon('right')):medal(a)+'<strong class="grow">'+names[a]+'</strong>'+btn('badge:'+a,'Забрать '+coin+fmt(prizes[a]),'primary'))+'</div></section>'+balance()+'<section>'+title('Последние операции',btn('tab:5','Все '+icon('right')))+log(3)+'</section><section>'+title('Налоги',btn('tab:3','Рассчитать '+icon('right')))+'<p>Калькулятор работает в учебном режиме. Списаний нет.</p>'+btn('tab:4','Казна и инфляция '+icon('right'),'link wide')+'</section></div>'
+ return '<div class="grid"><section>'+title('Витрина',btn('edit',icon('edit')+'Изменить'))+'<div class="shelf">'+[0,1,2].map(j=>{const i=s.pins[j];return i==null?btn('tab:1',icon('star')+'Открыть','pin'):btn('badge:'+i,medal(i)+'<strong>'+names[i]+'</strong>','pin m'+i)}).join('')+'</div><div class="reward row">'+(a==null?'<b class="grow">Достижения · '+s.claimed.length+' / 16</b>'+btn('tab:1','Все '+icon('right')):medal(a)+'<strong class="grow">'+names[a]+'</strong>'+btn('badge:'+a,'Забрать '+coin+fmt(prizes[a]),'primary'))+'</div></section>'+balance()+'<section>'+title('Последние операции',btn('tab:5','Все '+icon('right')))+log(3)+'</section><section>'+title('Профиль',btn('tab:6','Найти игрока'))+field('Титул',title44(active44()[3],s.role))+btn('tab:3','Оформление и Premium','soft wide')+'</section></div>'
 }
 function badge(i){
- popup('Достижение','<div class="center">'+medal(i)+'<h2>'+names[i]+'</h2><p>'+conditions[i]+'</p></div>'+bar(tier[i])+field('Прогресс',fmt(tier[i]===100?s.goals[i]:s.progress[i])+' / '+fmt(s.goals[i]))+field('Награда',coin+fmt(prizes[i])+' · '+xp(i)+' XP')+field('Роль Discord',names[i])+(tier[i]===100?(has(i)&&!s.pending.includes(i)?btn('edit','На витрину','primary wide'):btn('claim:'+i,status(i),'primary wide')):''))
+ popup('Достижение','<div class="center">'+medal(i)+'<h2>'+names[i]+'</h2><p>'+conditions[i]+'</p></div>'+bar(tier[i])+(i===8?'<p>'+safe(s.clue||'Внимательнее присмотрись к своему портрету.')+'</p>':field('Прогресс',fmt(tier[i]===100?s.goals[i]:s.progress[i])+' / '+fmt(s.goals[i])))+field('Награда',coin+fmt(prizes[i])+' · '+xp(i)+' XP')+field('Титул и роль Discord',s.titles[i]||'Нет')+extras44(i)+(tier[i]===100?(has(i)&&!s.pending.includes(i)?btn('edit','На витрину','primary wide'):btn('claim:'+i,status(i),'primary wide')):''))
 }
 function stats(){return '<section>'+title('Статистика',btn('compare','Сравнить'))+field('Игра','Победы / завершено')+s.games.map(([g,w,n])=>field(safe(({rocket:'Ракетка',poker:'Покер',blackjack:'Блэкджек',durak:'Дурак',slots:'Слоты',coinflip:'Орёл или решка',mines:'Минное поле',roulette:'Рулетка'})[g]||g),w+' / '+n)).join('')+'<p>По сохранённым раундам. Победа в играх со ставками — положительный итог раунда.</p></section>'}
-function compare(){popup('Уровни сервера',field('Вы',s.level[0])+s.peers.map(([n,x])=>field(safe(n),x)).join(''))}
-function treasury(){return '<section>'+title('Казна · проект')+'<p>Пример распределения будущих сборов. Налоги пока не удерживаются.</p><div class="split"></div>'+['Вывод из экономики','Турниры','События','Новичкам'].map((t,i)=>field('<i class="key k'+i+'"></i>'+t,[50,25,15,10][i]+'%')).join('')+'</section>'+simulator()}
+
 function edit(){
  popup('Изменить витрину','<p>Выбери до трёх наград в порядке показа.</p><div class="options">'+s.claimed.map(i=>btn('pin:'+i,medal(i)+'<b>'+names[i]+'</b>'+(temp.includes(i)?'<em>'+(temp.indexOf(i)+1)+'</em>':''),temp.includes(i)?'chosen':'')).join('')+'</div><button class="primary wide" data-a="save" >Сохранить · '+temp.length+' / 3</button>')
 }
-const riches=[0,100000,500000,1e6,5e6,10e6,25e6,50e6,100e6], earnings=[0,1e4,5e4,1e5,25e4,5e5,1e6,5e6],rates=[0,2,4,7,10,13,16,20,25]
-function calc(b,y,v,free=false){
- const r=free?0:rates[riches.findLastIndex(x=>b>=x)],d=free?0:rates[earnings.findLastIndex(x=>y>=x)],one=Math.floor(v*r/100),total=Math.floor(v*(r+d)/100)
- return {r,d,one,two:total-one,total,net:v-total}
-}
-function finance(){
- return '<div class="grid"><section>'+title('Калькулятор налогов',btn('scales','Ставки '+icon('right')))+
- '<label>Источник<select id="type"><option>Доход питомцев</option><option>Чистая прибыль в игре</option><option>Прибыль на бирже</option><option>Награда за достижение</option><option>Ежедневный бонус</option><option>Перевод</option></select></label>'+
- ['Баланс кошелька','Доход за предыдущие 24 часа','Новое начисление'].map((l,i)=>'<label>'+l+'<input id="v'+i+'" type="text" inputmode="numeric" maxlength="15" value="'+fmt([s.money,0,110000][i])+'"></label>').join('')+
- '<p>Введи прибыль без возврата ставки. Изменения здесь не влияют на профиль.</p></section><section id="result"></section></div>'
-}
-function calculate(){
- let vals=[0,1,2].map(i=>$('#v'+i).value.replace(/\s/g,''))
- if(vals.some(v=>!/^\d{1,12}$/.test(v))){$('#result').innerHTML='<p>Введи целые суммы от 0 до 999 999 999 999.</p>';return}
- let [b,y,v]=vals.map(Number),free=$('#type').selectedIndex>=3,{r,d,one,two,total,net}=calc(b,y,v,free)
- $('#result').innerHTML=title('К получению')+'<div class="money mint">'+coin+fmt(net)+'</div>'+field('Начислено',fmt(v))+field('Богатство · '+r+'%', '−'+fmt(one))+field('Доход · '+d+'%', '−'+fmt(two))+field('Всего · '+(r+d)+'%',fmt(total))+'<p>'+(free?'Источник освобождён от налогов.':'Ставки складываются. Расчёт идёт по балансу и доходу до этого начисления.')+'</p>'+btn('tab:4','Куда уходят налоги? '+icon('right'),'link wide')
-}
-function scales(){
- popup('Ставки до начисления','<div class="scale">'+[riches,earnings].map((arr,i)=>'<div><h3>'+(i?'Доход за 24 ч':'Кошелёк')+'</h3>'+arr.map((v,j)=>field('от '+fmt(v),rates[j]+'%')).join('')+'</div>').join('')+'</div><p>Максимальная общая ставка — 45%. Каждый порог включается с указанной суммы.</p>')
-}
-function historyPage(){return '<section>'+title('История операций')+chips(['Все','Доходы','Расходы'],historyFilter,'history')+log(99,historyFilter)+'</section>'}
-// Демонстрационные сценарии. Изолированы от кошелька и ставок пользователя.
-function simulator(){
- const sliders=[
- ['minted','Новые монеты',0,8000000,4000000,100000],
- ['spent','Покупки у системы',0,6000000,1800000,100000],
- ['tax','Собрано налогов',0,4000000,2000000,100000],
- ['demand','Спрос на товары, %',60,160,120,5]]
- return '<section class="study">'+title('Инфляция за неделю',btn('method','Как считаем?'))+
- '<p>Измени доходы и спрос в учебной модели. Начальный запас — 30 млн монет. Сделки между игроками и переводы не создают монет.</p><div class="grid"><div>'+
- sliders.map(([id,text,min,max,value,step])=>'<label class="slider"><span class="between">'+text+'<b id="'+id+'Out"></b></span><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" value="'+value+'" step="'+step+'"></label>').join('')+
- '</div><div class="forecast" id="model"></div></div></section>'
-}
-function project(){
- const read=id=>{let v=Number($('#'+id).value);$('#'+id+'Out').textContent=fmt(v);return v}
- const minted=read('minted'),spent=read('spent'),tax=read('tax'),demand=read('demand')
- const burned=tax/2,change=minted-spent-burned
- // Illustrative fixed basket priced independently from the quantity of coins.
- const basket=10000+10*(demand-100)+Math.round(change/3000)
- const pct=n=>(n>0?'+':'')+n.toLocaleString('ru-RU',{maximumFractionDigits:2})+'%'
- $('#model').innerHTML='<small>Изменение цены корзины · модель</small><h2 class="money">'+pct((basket-10000)/100)+'</h2>'+
- field('Корзина за 10 000',fmt(basket))+field('Уничтожено налогами',fmt(burned))+field('Запас монет',fmt(30000000+change))+field('Изменение запаса',pct(change/300000))+
- '<p>Половина налогов возвращается игрокам через казну. На рынке цену измеряем по сделкам. Здесь её показывает условный расчёт.</p>'
-}
-function method(){
- popup('Почему растут цены?', '<p>Выплаты создают монеты, покупки у системы их выводят. Из налогов навсегда уходит половина. Для простоты считаем, что остальное казна раздаёт в ту же неделю.</p><p>Для примера рост спроса на 10% добавляет 1% к цене, а рост запаса монет на 3% добавляет ещё 1%. Это учебные коэффициенты.</p><p>В игре сравним стоимость одной и той же корзины за две недели по медианным ценам сделок. Если продаж мало, укажем, что данных недостаточно.</p>')
-}
 
+function historyPage(){return '<section>'+title('История операций')+chips(['Все','Доходы','Расходы'],historyFilter,'history')+log(available44(50)?500:100,historyFilter)+'</section>'}
 
 async function update(b={}){
  if(loading)return false
@@ -156,7 +107,7 @@ async function update(b={}){
  const d=await bridge.read(b)
  s=d;names=d.names;prizes=d.cash
  s.pins=d.style?.pins??d.claimed.slice(0,3)
- s.role=d.style?.role??d.claimed[0]
+ s.role=d.style?.role??d.claimed.find(i=>s.titles[i]);state44=await request44('view');
  tier=d.progress.map((v,i)=>d.unlocked.includes(i)?100:Math.max(0,Math.min(99,Math.floor(v*100/d.goals[i]))))
  render();return true
  }catch(e){console.error(e);modal.close();if(!s)$('#page').innerHTML=btn('retry','Обновить профиль','primary');toast('Не удалось обновить профиль. Попробуй ещё раз.');return false}
@@ -166,15 +117,16 @@ function render(){
  menu();$('#role').textContent=names[s.role]||'Выбрать титул'
  const [level,x,max]=s.level
  $('#level').textContent='Уровень '+level;$('#points').textContent=fmt(x)+' / '+fmt(max)+' XP';$('#progress').style.width=x/max*100+'%'
- $('#page').innerHTML=[overview,list,stats,finance,treasury,historyPage][tab]()
- if(tab===3)calculate();if(tab===4)project()
+ $('#page').innerHTML=[overview,list,stats,shop44,market44,historyPage,people44][tab]()
+ dress44()
  if(motion)$('#page').animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:240})
 }
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-a]');if(!button)return
  const [a,p]=button.dataset.a.split(':'),i=Number(p)
  if(a==='back'||a==='device')return bridge.back(a==='device')
- if(loading)return
+ if(loading&&a!=='retry')return
+ if(!state44&&a!=='retry')return
  switch(a){
  case 'retry':await update();break
  case 'close':modal.close();break
@@ -184,22 +136,21 @@ document.addEventListener('click',async e=>{
  const retry=has(i)
  button.textContent='Получение…'
  if(!await update({claim:i})||!has(i))break
- popup(retry?'Роль Discord':'Награда получена','<div class="center win">'+medal(i)+'<h2>'+names[i]+'</h2>'+(retry?'':'<div class="money">'+coin+' +<span id="sum">'+fmt(prizes[i])+'</span></div><b class="mint">+'+xp(i)+' XP</b>'+(s.bonus?'<p>За повышение уровня +'+fmt(s.bonus)+'</p>':''))+'<p>'+(s.assigned?'Роль выдана':'Роль пока не выдана. Повтори запрос в достижениях. Повторного начисления не будет.')+'</p></div>'+btn('role:'+i,'Выбрать титул','primary wide')+btn('edit','На витрину','soft wide'))
+ popup(retry?'Роль Discord':'Награда получена','<div class="center win">'+medal(i)+'<h2>'+names[i]+'</h2>'+(retry?'':'<div class="money">'+coin+' +<span id="sum">'+fmt(prizes[i])+'</span></div><b class="mint">+'+xp(i)+' XP</b>'+(s.bonus?'<p>За повышение уровня +'+fmt(s.bonus)+'</p>':''))+'<p>'+(!s.titles[i]?'':s.pending.includes(i)?'Роль Discord в очереди. Бот выдаст её автоматически.':'Роль выдана')+'</p></div>'+(s.titles[i]?btn('role:'+i,'Выбрать титул','primary wide'):'')+btn('edit','На витрину','soft wide'))
  if(!retry)count($('#sum'),prizes[i])
  break}
  case 'filter':filter=i;render();break
  case 'history':historyFilter=i;render();break
- case 'compare':compare();break
- case 'method':method();break
- case 'scales':scales();break
+ case 'compare':tab=6;render();break
+
  case 'edit':temp=s.pins.slice();edit();break
  case 'pin':if(temp.includes(i))temp=temp.filter(x=>x!==i);else if(temp.length<3)temp.push(i);else {$('#modal p').textContent='Сначала сними один из трёх значков.';return}edit();break
  case 'save':if(await update({pins:temp,role:s.role})){modal.close();tab=0;render();toast('Витрина обновлена')}break
- case 'roles':popup('Титул профиля',s.claimed.map(n=>btn('role:'+n,medal(n)+names[n]+(n===s.role?icon('check'):''),'soft wide')).join('')||'<p>Получи первую награду, чтобы выбрать титул.</p>');break
- case 'role':if(has(i)&&await update({role:i,pins:s.pins})){modal.close();toast('Выбран титул «'+names[i]+'»')}break
+ case 'roles':tab=3;category44=3;render();break
+ case 'role':if(has(i)&&s.titles[i]&&await update({role:i,pins:s.pins})){await action44('wear',{style:[...active44().slice(0,3),30]});modal.close();toast('Выбран титул «'+s.titles[i]+'»')}break
  case 'period':period=period===7?30:7;render();break
  }
 })
-document.addEventListener('input',e=>{if(tab===4&&e.target.matches('input'))project();if(tab===3&&e.target.matches('input,select'))calculate()})
-update()
+
+</script><script src="v44.js?v=441"></script><script>tab=bridge.initial||0;if(tab===7){marketTab=2;tab=4}refreshNav44();update()
 </script></body></html>

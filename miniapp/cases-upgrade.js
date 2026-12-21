@@ -1,6 +1,6 @@
 "use strict";
 
-const UPGRADE_CHANCE_SCALE = 9_000n;
+const UPGRADE_CHANCE_SCALE = 7_500n;
 
 function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateAccount, canMutate, onSettled }) {
   const owned = root.querySelector("#upgrade-owned");

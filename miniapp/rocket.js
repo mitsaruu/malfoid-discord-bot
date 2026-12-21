@@ -213,11 +213,11 @@ function createRocketFeed({
       needsSync = true;
       sync();
     },
-    hide() {
+    hide(pause = false) {
       visible = false;
       clearPoll();
       read = null;
-      if (clearRepeat("stopped")) report();
+      if (!pause && clearRepeat("stopped")) report();
     },
     sync,
     startRepeat(rounds, stake = snapshot?.flight.stake, target = snapshot?.flight.auto ?? null) {
@@ -999,6 +999,11 @@ function createRocketView(request, requestAvatar, avatar) {
     clearFieldError();
   });
   auto.addEventListener("input", clearFieldError);
+  const targetKey = "malfoid.rocket.auto";
+  try { if (!auto.value) auto.value = sessionStorage.getItem(targetKey) || ""; } catch {}
+  auto.addEventListener("input", () => {
+    try { sessionStorage.setItem(targetKey, auto.value); } catch {}
+  });
   for (const shortcut of ["min", "max"]) {
     get(shortcut).addEventListener("click", () => {
       const data = current.snapshot;
@@ -1025,11 +1030,11 @@ function createRocketView(request, requestAvatar, avatar) {
     if (!repeatStart.disabled) repeatStart.focus();
   });
 
-  function suspend() {
+  function suspend(pause = false) {
     audioVisible = false;
     audioNeedsBaseline = true;
     stopFlightLoop();
-    feed.hide();
+    feed.hide(pause === true);
     cancelAnimationFrame(frame);
     frame = null;
     flightMotion = null;
@@ -1050,7 +1055,7 @@ function createRocketView(request, requestAvatar, avatar) {
 
   document.addEventListener("visibilitychange", () => {
     if (!shown) return;
-    if (document.hidden) suspend();
+    if (document.hidden) suspend(true);
     else resume();
   });
   window.addEventListener("pagehide", suspend);

@@ -50,8 +50,8 @@ function paint(){
  const tabs=['Обзор','История','Настройки'];
  const recent=kind==='Все'?all:all.filter(r=>r.type===kind);
  const dates=['Сегодня','7 дней','30 дней'];
- page.innerHTML=`<header class="phead34">${btn('home',ic('back'),'square34')}<h1>Мой профиль</h1>${btn('bell',ic('bell'),'square34')}${btn('settings',ic('gear'),'square34')}</header>
- <section class="forest34"><img src="${portrait}" alt=""><div><h2></h2><span></span></div><b>${coin} <span id="cash34">${lib.stats.balance==null?'—':signBalance(lib.stats.balance)}</span></b></section>
+ page.innerHTML=`<header class="phead34">${btn('home',ic('back'),'square34')}<h1>Журнал игр</h1>${btn('bell',ic('bell'),'square34')}${btn('settings',ic('gear'),'square34')}</header>
+ <section hidden style="display:none" class="forest34"><img src="${portrait}" alt=""><div><h2></h2><span></span></div><b>${coin} <span id="cash34">${lib.stats.balance==null?'—':signBalance(lib.stats.balance)}</span></b></section>
  <div class="ptabs34"><nav>${tabs.map((t,i)=>`<button aria-pressed="${tab===t}" data-p34="tab${i}">${t}</button>`).join('')}</nav>${tab!=='Настройки'?group('period',periods,periods[period]):''}</div>
  <div class="body34">${tab==='Обзор'?`<div class="col34"><article><div class="line34"><h3>Чистый результат</h3>${btn('flow',ic('wallet')+' Движение монет','link34')}</div>
  <div class="sum34 ${net<0?'loss':'gain'}">${sign(net)} ${coin}</div>
@@ -59,7 +59,7 @@ function paint(){
  <section class="metrics34">${stats.map(([label,n])=>`<div><small>${label}</small><strong>${n}</strong></div>`).join('')}</section></article>
  <article><div class="line34"><h3>Последние партии</h3>${btn('tab1','Вся история '+ic('chev'),'link34')}</div>${history(all.slice(0,4))}</article></div>
  <div class="col34"><article><div class="line34"><h3>Лимит на день</h3>${btn('limits',ic('shield'),'link34')}</div><div class="spent34"><b>${fmt(spent)}</b> <span>${budget?'из '+fmt(budget):'без лимита'}</span> ${coin}</div><div class="meter34"><i style="width:${progress}%"></i></div><div class="line34"><small>До 00:00 МСК</small>${btn('limits','Изменить','link34')}</div></article>
- <article><div class="line34"><h3>Достижения</h3>${btn('medals','Все '+ic('chev'),'link34')}</div>${medals().slice(0,3).join('')}</article>
+ <article><div class="line34"><h3>Отметки журнала</h3>${btn('medals','Все '+ic('chev'),'link34')}</div>${medals().slice(0,3).join('')}</article>
  <article><div class="line34"><h3>Избранное</h3>${btn('home',ic('chev'),'link34')}</div><div class="likes34">${lib.prefs.stars.slice(0,4).map(k=>btn('play:'+k,picture(k)+'<small>'+games[k]+'</small>')).join('')||'<small style="grid-column:1/-1">Выберите игру на главной</small>'}</div></article></div>`:
  tab==='История'?`<div class="col34"><article><div class="line34"><h3>Журнал партий</h3>${btn('flow','Движение монет '+ic('chev'),'link34')}</div>${group('kind',types,kind)}${history(recent.slice(0,maxRows))}${recent.length>maxRows?btn('more','Показать ещё','link34'):''}</article></div><div class="col34"><article>${ledger(all)}</article></div>`:settings()}</div>
  <p class="note34">${error||(since?'Учёт с '+since+' МСК · Последние 30 дней':'Загрузка журнала…')}</p>`;
@@ -95,6 +95,7 @@ function show(on=true){
  if(on){paint();void sync()}else if(document.body.dataset.game!=='lobby')nav.setAttribute('aria-pressed','false');window.scrollTo(0,0);
 }
 
+lib.journal=()=>screen(0);
 function openProfile(){
  activityMenu?.close(false);
  lib.openProfile(()=>screen(0));
@@ -250,7 +251,7 @@ async function route(a,b){
  if(a.startsWith('period')){period=i;paint()}
  if(a.startsWith('kind')){kind=types[i];paint()}
  if(a==='flow')modal(periods[period],ledger(gamesForPeriod()));
- if(a==='medals')modal('Достижения',medals().join('')+'<p>Галочкой отмечены полученные награды.</p>');
+ if(a==='medals')modal('Отметки журнала',medals().join('')+'<p>Личные рекорды прошлых версий. Награды доступны в профиле.</p>');
  if(a.startsWith('round:')){
  const r=rows.find(v=>v.id===a.slice(6));if(!r)return;
  const u=r.type==='Тренировка'?' фиш.':' '+coin;
