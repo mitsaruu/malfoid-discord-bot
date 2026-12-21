@@ -270,3 +270,22 @@ pub fn start_loop(http: std::sync::Arc<discord::Http>, data: crate::Shared) {
         }
     });
 }
+
+#[test]
+fn legacy_title_revoked_once() {
+ let db=Database::in_memory().unwrap();
+ let w=Wallet{guild:1,user:2,name:"A",start:500};
+ {let c=db.lock();c.execute_batch("DELETE FROM migration44; INSERT INTO honors VALUES(1,2,8,1,1);").unwrap();prepare(&c).unwrap();}
+ assert_eq!(tasks(&db).unwrap(),vec![(1,2,8,true)]);
+ assert_eq!(read(&db,w,&json!({"claim":8})).unwrap()["money"],500);
+ {let c=db.lock();c.execute_batch("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(1,2,'A',100000000);").unwrap();
+ for i in 0..16{if i!=8{c.execute("INSERT OR REPLACE INTO honors VALUES(1,2,?,1,1)",[i]).unwrap();}}}
+ let a=read(&db,w,&json!({"discover":true,"claim":8})).unwrap();
+ assert!(a["money"].as_i64().unwrap()>=1000500);
+ prepare(&db.lock()).unwrap();
+ assert_eq!(read(&db,w,&json!({"claim":8})).unwrap()["money"],a["money"]);
+ let profile=crate::studio::run(&db,w,&json!({})).unwrap();
+ assert!(profile["closet"]["owned"].as_array().unwrap().contains(&json!(25)));
+ let guest=crate::studio::run(&db,Wallet{user:3,..w},&json!({"studio":"visit","target":"2"})).unwrap();
+ assert!(guest["cash"].is_null()&&guest["receipts"].is_null()&&guest["level"].as_i64().unwrap()>=50);
+}

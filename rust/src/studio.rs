@@ -162,7 +162,7 @@ pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  tx.execute("UPDATE pets SET user_id=?,last_collect=?,inactive_since=? WHERE id=?",params![u,t,if active{None}else{Some(t)},pet])?;
  }
 
-let mut inventory=rows(tx,"SELECT json_array(id,species,level) FROM pets WHERE guild_id=? AND user_id=?",g,u)?;
+let mut inventory=rows(tx,"SELECT json_array(id,species,level,null) FROM pets WHERE guild_id=? AND user_id=?",g,u)?;
  for p in &mut inventory{if let Some(sp)=crate::pets::find_species(p[1].as_str().unwrap_or("")){p[3]=json!(sp.name)}}
  let mut lots=rows(tx,"SELECT json_object('id',l.id,'key',l.species,'level',l.lvl,'price',l.price,'mine',seller=?2,'seller',e.name,'buyer',b.name,'time',stamp,'fee',fee,'gift',target>0,'sold',status='sold','pet',CAST(l.pet AS TEXT)) FROM lots44 l LEFT JOIN economy e ON e.guild_id=g AND e.user_id=seller LEFT JOIN economy b ON b.guild_id=g AND b.user_id=coalesce(l.buyer,target) WHERE g=?1 AND ((status='open' AND (target=0 OR seller=?2 OR target=?2)) OR (status='sold' AND (seller=?2 OR buyer=?2))) ORDER BY l.id DESC",g,u)?;
  for l in &mut lots{if let Some(sp)=crate::pets::find_species(l["key"].as_str().unwrap_or("")){l["name"]=json!(if sp.rarity=="secret"{"Секретный питомец"}else{sp.name});l["rarity"]=json!(crate::pets::rarity_of(sp).name);}}
