@@ -34,6 +34,13 @@ mod miniapp;
 mod moderation;
 mod patchnotes;
 mod pets;
+mod pets46;
+mod recap46;
+mod v46;
+mod styles46;
+mod achievements;
+mod summon46;
+mod bank46;
 mod pet_trades;
 mod polls;
 mod qol;
@@ -336,6 +343,20 @@ async fn remove_retired_commands(ctx: &serenity::Context, ready: &serenity::Read
 
 /// Раз в 20 секунд: напоминания, у которых пришло время, и опросы, которые пора закрыть.
 fn start_fast_loop(http: std::sync::Arc<serenity::Http>, data: Shared) {
+    let bank = data.db.clone();
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(std::time::Duration::from_secs(30));
+        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            timer.tick().await;
+            let db = bank.clone();
+            match tokio::task::spawn_blocking(move || bank46::tick(&db, db::now() as i64)).await {
+                Ok(Ok(())) => (),
+                Ok(Err(err)) => eprintln!("Банк · {err}"),
+                Err(err) => eprintln!("Обработка платежей · {err}"),
+            }
+        }
+    });
     let (reminder_http, reminder_data) = (http.clone(), data.clone());
     tokio::spawn(async move {
         let mut timer = tokio::time::interval(std::time::Duration::from_secs(20));
@@ -500,6 +521,8 @@ async fn run() -> Result<(), Error> {
         }
     }
     let pet_settings = pets::PetSettings::load(&settings);
+    bank46::set_collect_cap_hours(pet_settings.collect_cap_hours);
+    pets46::set_storage_base(pet_settings.max_pets);
     let (pets_lowered, compensation, accrued) =
         pets::compensate_pet_levels(&database, pet_settings.collect_cap_hours, db::now())?;
     if pets_lowered > 0 {

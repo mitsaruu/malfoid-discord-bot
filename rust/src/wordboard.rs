@@ -115,12 +115,16 @@ pub struct BoardState {
     boards: tokio::sync::Mutex<HashMap<BoardKey, Board>>,
     delivery: [tokio::sync::Mutex<()>; 32],
     avatars: tokio::sync::Mutex<HashMap<String, (Instant, Option<Vec<u8>>)>>,
+    open_patch: tokio::sync::Mutex<HashMap<(u64,u64,u64),Instant>>,
     open_words: tokio::sync::Mutex<HashMap<(u64, u64, u64), (Instant, Lang)>>,
 }
 
 const WORD_LINK_TTL: Duration = Duration::from_secs(60);
 
 impl BoardState {
+    pub(crate) async fn take_patch(&self,g:u64,u:u64,ch:u64)->bool {
+        self.open_patch.lock().await.remove(&(g,u,ch)).is_some_and(|t|t.elapsed()<WORD_LINK_TTL)
+    }
     async fn remember_word_link(&self, guild: u64, user: u64, channel: u64, lang: Lang) {
         let mut links = self.open_words.lock().await;
         links.retain(|_, (opened, _)| opened.elapsed() < WORD_LINK_TTL);
@@ -333,6 +337,20 @@ pub async fn games(ctx: Context<'_>) -> Result<(), Error> {
 /// Нажатие кнопки «Играть!» под картинкой (работает и под старыми картинками, после перезапуска бота).
 /// Возвращает true, если это была наша кнопка.
 pub async fn play_pressed(ctx: &serenity::Context, data: &Data, press: &serenity::ComponentInteraction) -> bool {
+    if press.data.custom_id=="malfoid:patch46" {
+        if let Some(guild)=press.guild_id {
+            let key=(guild.get(),press.user.id.get(),press.channel_id.get());
+            {
+                let mut links=data.boards.open_patch.lock().await;
+                links.retain(|_,at|at.elapsed()<WORD_LINK_TTL);
+                links.insert(key,Instant::now());
+            }
+            if !matches!(open_miniapp(data,|response|press.create_response(ctx,response)).await,Ok(true)){
+                data.boards.open_patch.lock().await.remove(&key);
+            }
+        }
+        return true;
+    }
     let Some(lang) = Lang::ALL.into_iter().find(|lang| lang.button() == press.data.custom_id) else { return false };
     let user = press.user.id.get();
     let channel = press.channel_id.get();

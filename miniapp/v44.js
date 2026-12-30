@@ -16,11 +16,24 @@ const stamps={
  14:['#c57824','M30 22H70V28H30ZM30 72H70V78H30ZM34 31H66Q66 43 55 50Q66 57 66 69H34Q34 57 45 50Q34 43 34 31ZM40 35H60L58 40H42ZM50 54Q42 59 40 65L50 60L60 65Q58 59 50 54Z'],
  8:['#13b975','M50 76C45 70 22 55 22 41C22 23 42 21 50 34C58 21 78 23 78 41C78 55 55 70 50 76ZM50 38L53 48L63 51L53 54L50 64L47 54L37 51L47 48Z'],
  15:['#6080d5','M39 25H61V32L56 37L61 55H39L44 37L39 32ZM34 58H66V65H34ZM29 68H71V75H29ZM47 14H53V19H58V23H42V19H47Z'],
- 16:['#229b8a','M25 25H75V75H25ZM31 31V69H69V31ZM50 36L54 45L64 46L56 53L59 63L50 57L41 63L44 53L36 46L46 45Z'],
- 17:['#7678d7','M50 20L58 39L79 41L63 55L68 76L50 65L32 76L37 55L21 41L42 39Z'],
- 18:['#2690cb','M26 27H74V73H26ZM31 32V68H69V32ZM36 37H50V50H36ZM50 50H64V63H50Z'],
- 19:['#ea8946','M27 29H73Q76 29 76 32V71Q76 74 73 74H27Q24 74 24 71V32Q24 29 27 29ZM30 43V68H70V43ZM37 56L42 51L48 57L59 46L64 51L48 65ZM34 20H41V27H34ZM59 20H66V27H59Z'],
- 20:['#b97232','M22 28L50 43L78 28V41L50 56L22 41ZM25 49L50 62L75 49V61L50 76L25 61Z']
+ 116:['#229b8a','M25 25H75V75H25ZM31 31V69H69V31ZM50 36L54 45L64 46L56 53L59 63L50 57L41 63L44 53L36 46L46 45Z'],
+ 117:['#7678d7','M50 20L58 39L79 41L63 55L68 76L50 65L32 76L37 55L21 41L42 39Z'],
+ 118:['#2690cb','M26 27H74V73H26ZM31 32V68H69V32ZM36 37H50V50H36ZM50 50H64V63H50Z'],
+ 119:['#ea8946','M27 29H73Q76 29 76 32V71Q76 74 73 74H27Q24 74 24 71V32Q24 29 27 29ZM30 43V68H70V43ZM37 56L42 51L48 57L59 46L64 51L48 65ZM34 20H41V27H34ZM59 20H66V27H59Z'],
+ 120:['#b97232','M22 28L50 43L78 28V41L50 56L22 41ZM25 49L50 62L75 49V61L50 76L25 61Z']
+,
+ 16:['#6bd9a7', 'M22 35H78V68Q78 75 71 75H29Q22 75 22 68ZM34 35V25H66V35H59V31H41V35ZM27 41V49H44V46H56V49H73V41ZM47 51V60H53V51Z'],
+ 17:['#728cef', 'M19 34L50 20L81 34L50 48ZM19 40L46 53V79L19 65ZM54 53L81 40V65L54 79Z'],
+ 18:['#d79741', 'M21 74V44L40 33V45L55 33V46L63 43V22H75L79 74ZM29 55V65H38V55ZM45 55V65H54V55ZM61 55V65H70V55Z'],
+ 19:['#e49632', 'M50 16L60 37L82 39L65 55L70 78L50 65L30 78L35 55L18 39L40 37ZM50 32L43 50L50 57L57 50Z'],
+ 20:['#50bd56', 'M49 16Q64 31 62 47L73 33Q94 69 55 80Q68 63 48 53Q33 74 47 80Q9 72 26 38L36 54Q31 32 49 16Z'],
+ 21:['#a4ed6c', 'M21 31H79V68H21ZM28 38V61H72V38ZM49 50A9 9 0 1 1 31 50A9 9 0 1 1 49 50ZM54 43H68V47H54ZM54 52H66V56H54ZM30 69H61V75H30Z'],
+ 22:['#6cabb5', 'M18 27Q35 20 48 32V76Q34 65 18 72ZM52 32Q65 20 82 27V72Q66 65 52 76ZM24 35V39L42 42V38ZM76 35L58 38V42L76 39Z'],
+ 23:['#b78dda', 'M22 64Q23 54 37 47Q47 27 60 47Q80 57 73 70Q66 80 51 72Q24 82 22 64ZM34 31A8 11 0 1 0 50 31A8 11 0 1 0 34 31ZM55 31A8 11 0 1 0 71 31A8 11 0 1 0 55 31ZM13 44A7 9 0 1 0 27 44A7 9 0 1 0 13 44ZM74 44A7 9 0 1 0 88 44A7 9 0 1 0 74 44Z'],
+ 24:['#5ab5ce', 'M53 16Q54 46 79 50Q54 54 53 84Q48 54 24 50Q48 46 53 16ZM26 16L29 26L39 29L29 32L26 42L23 32L14 29L23 26Z'],
+ 25:['#63ba94', 'M30 38L45 18H58L70 38L77 34L73 54L54 47L61 43L50 28L38 44ZM75 55L82 68L76 78H52V86L38 72L52 58V66H70L66 59ZM33 74H19L13 63L25 44L18 40L37 35L42 54L35 50L26 65H33Z'],
+ 26:['#ae7ee0', 'M18 40L33 23H67L82 40L50 78ZM30 40H45L37 30ZM55 40H70L63 30ZM39 46L50 65L61 46Z'],
+ 27:['#d39b55', 'M22 22H78V62L50 82L22 62ZM30 31V58L50 72L70 58V31ZM50 34L55 44L66 46L58 54L60 64L50 59L40 64L42 54L34 46L45 44Z']
 }
 
 // Transparent SVG artwork, 100 × 100 local coordinates. Shared light from upper left.
@@ -71,6 +84,11 @@ const items={
 }
 const catalog=Object.entries(items).map(([id,[name,price,hue,days=0]])=>({id:+id,cat:Math.floor(+id/10),name,base:price,get price(){return state44?.weeks?.[0]?.prices?.[id]??price},hue,days}))
 const product=id=>catalog.find(a=>a.id===id)
+function importStyles46(rows=[]){
+ for(const [id,name,hue] of rows){
+   if(!product(id))catalog.push({id,cat:Math.floor(id/100)-1,name:safe(name),hue,days:0,base:0,price:0})
+ }
+}
 const mirror=x=>x+'<g transform="translate(120 0) scale(-1 1)">'+x+'</g>'
 const starAt=(x,y,n)=>'<path transform="translate('+x+' '+y+') scale('+n+')" d="M0 -9Q1 -1 7 0Q1 1 0 9Q-1 1 -7 0Q-1 -1 0 -9" fill="#ffffec"/>'
 function ringArt(id){
@@ -89,11 +107,28 @@ function ringArt(id){
  if(id===5)trim=mirror([0,24,46,74,95].map((r,i)=>'<g transform="rotate('+r+' 60 60) translate(10 60) scale('+(i%2?.65:1)+')">'+[0,72,144,216,288].map(a=>'<ellipse rx="3.5" ry="5.6" cy="-4" fill="#ffb5d1" stroke="#bd507a" stroke-width=".8" transform="rotate('+a+')"/>').join('')+'<circle r="2.6" fill="#fff0a5"/></g>').join(''))+starAt(60,10,1)
  if(id===6)trim=mirror('<path d="M52 111Q2 104 8 50Q11 69 21 78L7 34L24 45L17 24Q7 31 1 73L10 68L12 89Z" fill="#ee6043" stroke="#ffd28c" stroke-width="1"/>')+jewel(60,10)+jewel(60,109)
  if(id===7)trim='<g class="orbit44">'+ring(56,1.6,'#fffada','stroke-linecap="round" stroke-dasharray="22 6 3 145"')+starAt(60,4,1)+starAt(60,116,1)+'</g>'+ring(53,.9,gold)+circle(0,(_,i)=>i%2?starAt(60,6,.83):jewel(60,8,.82),12)+mirror('<path d="M52 106Q24 96 14 64L1 64L23 99Z" fill="#bb98ff" stroke="'+gold+'"/>')+starAt(60,109,1.1)
+ if(id>=100){
+  const count=4+(id%5)*2
+  trim=ring(54,1.3,color,'stroke-dasharray="'+(id%2?'3 3':'16 2')+'"')+circle(52,(_,j)=>j%2?jewel(60,8,.64):starAt(60,7,1),count)
+  if(id===101)trim='<g class="orbit44"><ellipse cx="60" cy="60" rx="59" ry="46" stroke="#90cfff" fill="none"/>'+jewel(1,60,.55)+'</g>'+starAt(60,7,1)
+  if(id===102)trim=circle(0,()=>'<path fill="#ffc48e" d="M56 11Q60 2 64 11Q64 14 60 13Q56 14 56 11M55 5a1.5 2 0 1 0 .1 0M59 3a1.5 2 0 1 0 .1 0M63 4a1.5 2 0 1 0 .1 0"/>',10)
+  if(id===103)trim=circle(0,()=>jewel(60,7,.68),16)
+  if(id===104)trim=circle(0,(_,i)=>'<path class="candle46" style="animation-delay:-'+i*.27+'s" stroke="'+(i%3?'#7ee7b6':'#ff8585')+'" d="M60 0V15M58 4H62V11H58Z"/>',24)
+  if(id===105)trim=ring(54,5,gold,'stroke-dasharray="1 4.65"')+'<g class="orbit44"><path stroke="#ffdc96" stroke-width="2" d="M60 61V7"/></g><g class="orbit44" style="animation-duration:120s"><path stroke="#fff1bc" stroke-width="3" d="M60 62H25"/></g>'
+  if(id===106)trim=circle(0,(_,i)=>'<path fill="'+(i%2?'#0c0d13':'#9ff477')+'" stroke="#63ba73" d="M54 12Q53 5 64 0L60 6L68 3L65 12Z"/>',22)
+  if(id===114||id===115)trim+= '<path d="M37 9L50 15L60 1L70 15L83 9L77 21Q60 15 43 21Z" fill="'+gold+'"/>'+jewel(60,10,.78)
+ }
  if(id===8)trim=ring(54,1,gold)+mirror('<path d="M56 7 Q29 6 14 38 Q34 11 56 13 M12 79 Q20 106 54 113 L30 97" fill="url(#frameAlloy)"/>')+'<g class="orbit44">'+ring(55,1.8,'#e1fff6','stroke-dasharray="4 21 5 142.8"')+starAt(60,5,1.3)+starAt(60,115,1.3)+'</g>'+jewel(60,10,1.25)+jewel(60,110,1.1)
  return '<svg class="rim'+(id===8?' relic':id===7?' starRim':'')+'" viewBox="0 0 120 120" aria-hidden="true" style="color:'+color+'">'+ring(47,id===0?2:5,id===3?gold:color)+(id?ring(44,1,'#fff6db')+ring(50,1.6,id===4?'white':gold)+trim+'<g class="twinkle42">'+starAt(26,26,.8)+starAt(97,90,.66)+'</g>':'')+'</svg>'
 }
 const framed=id=>'<span class="framed" style="--shine:'+product(id).hue+'"><span class="portrait"></span>'+ringArt(id)+'</span>'
 function art44(id){
+ if(id>=200){
+  const sheet=({200:['night46',0],202:['town46',2],203:['town46',3],204:['night46',3],206:['campus46',3],207:['night46',2],208:['library46',1],209:['stills',0],210:['library46',3],211:['library46',2],213:['campus46',1],214:['night46',2],215:['night46',1]})[id]
+  if(sheet)return '<span class="art44" aria-hidden="true"><span style="--atlas44:url('+sheet[0]+'.webp);--row:'+(sheet[1]*100/3)+'%"></span></span>'
+  const cover=id===201?'pet-cases':null
+  return '<span class="styleHero46 cover'+id+'" style="--art46:'+(cover?'url('+cover+'.webp)':'none')+';--tone46:'+product(id).hue+'"></span>'
+ }
  if(id===15)return '<span class=academy44></span>'
  if(id===10)return ''
  const lights=id===14?[[31,23],[43,34],[54,14],[69,32],[86,19],[91,28]].map(([x,y],i)=>'<i style="left:'+x+'%;top:'+y+'%;animation-delay:-'+i*.77+'s"></i>').join('')+'<u></u><b></b>':''
@@ -111,6 +146,10 @@ function shower44(){
  }).join('')+'</span>'
 }
 function fx(id){
+ if(id>=300){
+   const shape=['✦','╱','·','❧','✧','∿','✧','★'][id-300]
+   return '<span class="fx extraFX46 motion'+id+'" style="color:'+product(id).hue+'">'+Array.from({length:18},(_,i)=>'<i style="left:'+(i*29%97)+'%;top:'+(i*17%94)+'%;animation-delay:-'+i*.67+'s">'+shape+'</i>').join('')+'</span>'
+ }
  if(id===24)return shower44()
  if(!id||id===20)return ''
  let html=''
@@ -128,27 +167,61 @@ document.body.style.setProperty("--initial",JSON.stringify(bridge.who.slice(0,1)
 let state44, category44=0, mine44=0, marketTab=0, busy44=false, taps44=0, lastTap44=0;
 rares.splice(8,1,'Секретный','Обычное','Легендарное','Эпическое','Редкое','Легендарное','Секретное','Легендарное')
 colors.push('#a6e6c6','#ffe2a4','#ffa3bb','#ffd788','#a6e6c6','#b193ff','#ffdf84')
-const extras44=i=>({2:'Светлячки',6:'Снегопад',10:'Солнечная корона',8:'Академия · Тайное крыло · Северное сияние'}[i]?field('Оформление',({2:'Светлячки',6:'Снегопад',10:'Солнечная корона',8:'Академия · Тайное крыло · Северное сияние'})[i]):'')
+rares.push("Редкое","Эпическое","Легендарное","Редкое","Легендарное","Секретное","Легендарное","Легендарное","Редкое","Эпическое","Легендарное","Легендарное")
+colors.push(...Array.from({length:12},(_,i)=>stamps[i+16][0]))
+const perksList46=i=>[...(s.extras[i]||[]),...(i===4?["+5 мест на складе"]:[])]
+const extras44=i=>perksList46(i).length?field("Дополнительно",perksList46(i).map(safe).join(" · ")):""
+const perks46=i=>perksList46(i).length?'<p class="perks46">'+perksList46(i).map(safe).join(" · ")+'</p>':""
 const available44=id=>state44.closet.owned.includes(id)||state44.closet.until[[7,14,24,34].includes(id)?50:id]>Date.now()+state44.offset
 const active44=()=>state44.closet.style.map((n,j)=>available44(n)?n:10*j)
 const title44=(id,role)=>id===30?s.titles[role]||'Выбрать титул':product(id)?.name
 const date44=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})
-const name44=(tag,role)=>tag===34?'aurora':tag===30&&role===8?'aurora gold44':''
+const name44=(tag,role,color)=>color?'custom46':tag===34||tag===404?'aurora':tag===30?({8:'aurora emerald46',10:'aurora gold44',21:'acid46'}[role]||''):''
+const pinLimit46=()=>available44(50)?6:3
+let expiryTimer46
+function watchPremium46(){
+ clearTimeout(expiryTimer46)
+ if(!state44.profile)return
+ const remaining=state44.profile.until-Date.now()-state44.offset
+ expiryTimer46=setTimeout(()=>{
+   if(available44(50))return watchPremium46()
+   state44.profile=null
+   s.pins=s.pins.slice(0,3)
+   modal.close()
+   render()
+ },Math.max(1,Math.min(remaining+10,2147483647)))
+}
+const marks46=v=>(v.profile?'<span class="active46" title="Активная подписка">◆ Premium</span>':'')+(v.months||v.souvenir?'<span class="memory46" title="Памятный значок «Премиум»">✦</span>':'')
+function details46(v,self=false){
+ const p=v.profile
+ if(!p)return ''
+ return (p.bio?'<p class="bio46">'+safe(p.bio)+'</p>':'')+(p.pet?field('Любимый питомец',safe(p.pet)):'')+
+ (self?field('Premium до',date44(p.until))+field('Просмотры за время подписки',fmt(v.visits))+btn('personal46','Изменить профиль','soft wide'):'')
+}
+function personal46(){
+ const p=state44.profile
+ if(!p)return toast('Нужен Premium')
+ popup('Мой профиль','<div class="personal46"><label>О себе<textarea id="bio46" maxlength="160" rows="3">'+safe(p.bio||'')+'</textarea></label><label>Любимый питомец<select id="pet46"><option value="0">Не показывать</option>'+state44.inventory.map(([id,key,lvl,name])=>'<option value="'+id+'" '+(state44.closet.favorite===id?'selected':'')+'>'+safe(name||key)+' · ур. '+lvl+'</option>').join('')+'</select></label><label><input id="custom46" type="checkbox" '+(p.color?'checked':'')+'> Свой цвет ника <input type="color" id="color46" value="'+(p.color||'#cfaaff')+'"></label>'+btn('savePersonal46','Сохранить','primary wide')+'</div>')
+}
 const tint44=(tag,role)=>tag===30?colors[role]||'#fff':product(tag)?.hue
 function refreshNav44(){
  $('#rail44').innerHTML='<b>Malfoid</b>'+btn('tab:0',icon('people')+'Мой профиль','here')+bridge.nav().map(([k,name,n,svg])=>btn('go44:'+k,svg+safe(name)+(n?'<small>● '+n+'</small>':''),'')).join('')
 }
 function dress44(){
+ watchPremium46()
  const [frame,banner,effect,tag]=active44(), hero=$('.hero')
+ document.body.classList.toggle('smirk46',state44.closet.portrait===500)
  hero.className='hero landscape sc'+banner
  hero.querySelector('.back44')?.remove()
  hero.insertAdjacentHTML('afterbegin','<div class="back44">'+art44(banner)+fx(effect)+'</div>')
  $('.avatar').innerHTML=framed(frame)
  $('#role').textContent=title44(tag,s.role)
  const h=$('h1')
- h.className=name44(tag,s.role)
- h.style.setProperty('--tone',tint44(tag,s.role))
- h.classList.toggle('glow44',tag!==30||s.role!=null)
+ const color=state44.profile?.color
+ h.innerHTML=safe(bridge.who)+marks46(state44)
+ h.className=name44(tag,s.role,color)
+ h.style.setProperty('--tone',color||tint44(tag,s.role))
+ h.classList.toggle('glow44',!!color||tag!==30||s.role!=null)
  $('#wallet44').textContent=fmt(state44.cash)
 }
 $('.hero').insertAdjacentHTML('beforeend','<b id="wallet44"></b>')
@@ -162,6 +235,7 @@ $('.avatar').onclick=async()=>{
 async function request44(studio,params={}){
  const data=await bridge.read({studio,...params})
  if(data.error)throw new Error(data.error)
+ importStyles46(data.cosmetics?.items||data.visible)
  data.offset=data.now-Date.now()
  return data
 }
@@ -172,10 +246,11 @@ async function action44(action,params={}){
  state44=await request44(action,{rev:state44.closet.rev,...params})
  s.money=state44.cash
  modal.close()
- if(['buy','take'].includes(action))await update()
+ if(['buy','take','spark_buy','showcase'].includes(action)){if(!await update())return false}
  else render()
  toast(({wear:'Стиль применён',save:'Стиль сохранён',list:'Лот выставлен',gift:'Подарок предложен',take:'Питомец на складе',buy:params.id>=31?'Покупка сохранена. Бот синхронизирует роль Discord.':'Покупка сохранена'})[action]||'Обновлено')
- }catch(e){modal.close();toast(e.message);await update()}
+ return true
+ }catch(e){modal.close();toast(e.message);await update();return false}
  finally{busy44=false}
 }
 function shop44(){
@@ -187,23 +262,26 @@ function shop44(){
  const tag=style.includes(id)?'Выбрано':own?'В коллекции':days<0?'Premium':price?coin+' '+fmt(price)+(days?' · '+days+' дн.':''):'Любимчик Малфоид'
  return btn('look44:'+id,'<span class="artBox44 sc'+id+'" style="--shine:'+hue+'">'+art+'</span><b>'+name+'</b><small>'+tag+'</small>','tile44'+(style.includes(id)?' equipped':''))
  }
- const group=cat=>catalog.filter(a=>a.cat===cat&&(!mine44||available44(a.id)))
+ const group=cat=>catalog.filter(a=>a.cat===cat&&(a.id<100||available44(a.id))&&(!mine44||available44(a.id)))
  let body=tiles(group(category44).map(card))
+ if(category44===5)body='<h3>Баланс · ✦ '+fmt(state44.sparks)+'</h3>'+tiles(state44.cosmetics.shop.map(v=>btn('spark46:'+v.id,'<span class="artBox44">'+icon(v.id===27?'cup':'spark')+'</span><b>'+safe(v.name)+'</b><small>'+(v.owned?'В коллекции':'✦ '+fmt(v.price))+'</small>','tile44'+(v.owned?' equipped':''))))
+ if(category44===6)body=tiles([btn("portrait46:0","Аватар Discord","tile44"),...(available44(500)?[btn('portrait46:500','<img width="80" height="80" style="border-radius:50%" src="smirk46.webp" alt="">Полуулыбка','tile44')]:[])])
  if(category44===3){
  const titles=s.titles.map((v,i)=>!v||mine44&&!has(i)?'':btn((has(i)?'role:':'badge:')+i,'<span class="artBox44">'+medal(i)+'</span><b style="color:'+colors[i]+'">'+v+'</b><small>'+names[i]+' · '+(has(i)?style[3]===30&&s.role===i?'Выбрано':'Применить':status(i))+'</small>','tile44'+(style[3]===30&&s.role===i?' equipped':''))).filter(Boolean)
- body='<p>Бот создаёт и выдаёт роль в Discord при покупке или получении награды. В профиле показывается один титул.</p><h3>За достижения</h3>'+tiles(titles)+'<h3>Покупные</h3>'+tiles([...group(3),...group(4)].filter(a=>a.base).map(card))+'<h3>Premium</h3>'+tiles(group(3).filter(a=>a.id===34).map(card))
+ body='<p>Бот создаёт и выдаёт роль в Discord при покупке или получении награды. В профиле показывается один титул.</p><h3>За достижения</h3>'+tiles(titles)+tiles(group(3).filter(a=>a.id>=400).map(card))+'<h3>Покупные</h3>'+tiles([...group(3),...group(4)].filter(a=>a.base).map(card))+'<h3>Premium</h3>'+tiles(group(3).filter(a=>a.id===34).map(card))
  }
- if(category44===4)body='<h2>Malfoid Premium</h2><p>30 дней без автопродления. Анимированные рамка, баннер и метеоры, переливающийся титул и пять слотов стилей. История до 500 операций. Шансы в играх не меняются.</p>'+tiles([7,14,24,34].map(id=>card(product(id))))+(available44(50)?'<p>Активен до '+date44(owned.until[50])+'</p>':'')+btn('look44:50',(available44(50)?'Продлить':'Подключить')+' · '+fmt(product(50).price)+' '+coin,'primary')
- return '<section>'+title('Оформление',btn('styles44','Мои стили'))+chips(['Рамки','Баннеры','Эффекты','Титулы','Premium'],category44,'category44')+(category44===4?'':chips(['Каталог','Мои'],mine44,'mine44'))+body+'</section>'
+ if(category44===4)body=details46(state44,true)+'<h2>Malfoid Premium</h2><p>30 дней без автопродления. Анимированные рамка, баннер и метеоры, переливающийся титул и пять слотов стилей. До 500 операций и 6 наград на витрине. Описание, любимый питомец, цвет ника и счётчик просмотров. Шансы в играх не меняются.</p>'+tiles([7,14,24,34].map(id=>card(product(id))))+(available44(50)?'<p>Активен до '+date44(owned.until[50])+'</p>':'')+btn('look44:50',(available44(50)?'Продлить':'Подключить')+' · '+fmt(product(50).price)+' '+coin,'primary')+'<h3>Навсегда · оплачено месяцев — '+state44.months+'</h3>'+[[1,'Памятный значок «Премиум»'],[3,'Аметистовая корона'],[6,'Лунный дворец'],[9,'Космическая пыль'],[12,'Легенда Malfoid и комплект']].map(([n,label])=>field(n+' мес.',(state44.months>=n?'✓ ':'')+label)).join('')
+ return '<section>'+title('Магазин',btn('styles44','Мои стили')+btn('category44:4','◆ Premium','soft'))+chips(['Рамки','Баннеры','Эффекты','Титулы','Premium','За Искры','Аватары'],category44,'category44')+(category44>=4?'':chips(['Каталог','Мои'],mine44,'mine44'))+body+'</section>'
 }
 function preview44(id){
  const a=product(id),style=active44(),own=available44(id)
  if(id===50)style.splice(0,4,7,14,24,34)
  else style[Math.min(a.cat,3)]=id
  const [f,b,e,t]=style
+ const color=state44.profile?.color
  const note=a.days>0?' · '+a.days+' дн.':''
  const action=id!==50&&own?btn('apply44:'+id,'Применить','primary'):a.days<0?btn('category44:4','Входит в Premium','primary'):a.price?btn('buy44:'+id,'Купить за '+fmt(a.price)+note,'primary'):btn('badge:8','Секретная награда','soft')
- popup(a.name,'<div class="peek44 sc'+b+'">'+art44(b)+fx(e)+framed(f)+'<b class="'+name44(t,s.role)+' glow44" style="--tone:'+tint44(t,s.role)+'">'+safe(bridge.who)+'<small>'+title44(t,s.role)+'</small></b></div><p>'+(own&&a.days>0?'До '+date44(state44.closet.until[id])+' · ':'')+'Баланс '+fmt(state44.cash)+'</p>'+action)
+ popup(a.name,'<div class="peek44 sc'+b+'">'+art44(b)+fx(e)+framed(f)+'<b class="'+name44(t,s.role,color)+' glow44" style="--tone:'+(color||tint44(t,s.role))+'">'+safe(bridge.who)+'<small>'+title44(t,s.role)+'</small></b></div><p>'+(own&&a.days>0?'До '+date44(state44.closet.until[id])+' · ':'')+'Баланс '+fmt(state44.cash)+'</p>'+action)
 }
 
 function people44(){
@@ -216,8 +294,8 @@ document.addEventListener('input',e=>{
 async function visit44(target){
  const v=await request44('visit',{target})
  const [f,b,e,t]=v.look||[0,10,20,30],role=v.awards.includes(v.role)?v.role:null
- const pins=(v.pins||v.awards).filter(i=>v.awards.includes(i)).slice(0,3)
- popup('Профиль игрока','<div class="peek44 sc'+b+'">'+art44(b)+fx(e)+framed(f).replace('class="portrait"','class="portrait guest44"').replace('></span>', '>'+safe(v.name.slice(0,1))+'</span>')+'<b class="'+name44(t,role)+' glow44" style="--tone:'+tint44(t,role)+'">'+safe(v.name)+'<small>'+(role==null&&t===30?'Без титула':title44(t,role))+'</small></b></div>'+field('Уровень',v.level)+field('Достижения',v.awards.length+' / '+names.length)+'<div class="shelf">'+pins.map(i=>'<div class="pin">'+medal(i)+names[i]+'</div>').join('')+'</div><h3>Победы и партии</h3>'+v.games.map(([g,n,w])=>field(safe(({rocket:'Ракетка',poker:'Покер',blackjack:'Блэкджек',durak:'Дурак',slots:'Слоты',words:'Слово дня',coinflip:'Орёл или решка',mines:'Минное поле',roulette:'Рулетка'})[g]||g),w+' / '+n)).join(''))
+ const pins=(v.pins||v.awards).filter(i=>v.awards.includes(i)).slice(0,v.profile?6:3)
+ popup('Профиль игрока','<div class="peek44 sc'+b+'">'+art44(b)+fx(e)+framed(f).replace('class="portrait"','class="portrait guest44'+(v.portrait===500?' smirkGuest46':'')+'"').replace('></span>', '>'+(v.portrait===500?'':safe(v.name.slice(0,1)))+'</span>')+'<b class="'+name44(t,role,v.profile?.color)+' glow44" style="--tone:'+(v.profile?.color||tint44(t,role))+'">'+safe(v.name)+marks46(v)+'<small>'+(role==null&&t===30?'Без титула':title44(t,role))+'</small></b></div>'+details46(v)+field('Уровень',v.level)+field('Достижения',v.awards.length+' / '+names.length)+'<div class="shelf">'+pins.map(i=>'<div class="pin">'+medal(i)+names[i]+'</div>').join('')+'</div><h3>Победы и партии</h3>'+v.games.map(([g,n,w])=>field(safe(({rocket:'Ракетка',poker:'Покер',blackjack:'Блэкджек',durak:'Дурак',slots:'Слоты',words:'Слово дня',coinflip:'Орёл или решка',mines:'Минное поле',roulette:'Рулетка'})[g]||g),w+' / '+n)).join(''))
 }
 function review44(){
  const [a,b]=state44.weeks,[turn,fees,vat]=state44.totals
@@ -246,10 +324,18 @@ document.addEventListener('click',async e=>{
  case 'visit44':await visit44(p);return
  case 'category44':category44=id;mine44=0;modal.close();break
  case 'mine44':mine44=id;break
+ case 'personal46':personal46();return
+ case 'savePersonal46':await action44('profile',{bio:$('#bio46').value,favorite:Number($('#pet46').value),color:$('#custom46').checked?$('#color46').value:''});return
+ case 'portrait46':await action44('portrait',{id});return
+ case 'spark46':{
+  const v=state44.cosmetics.shop.find(p=>p.id===id)
+  if(v.owned)return toast('Уже в коллекции')
+  popup('Покупка за Искры','<h3>'+safe(v.name)+'</h3>'+(id===27?'<p>Комплект включает «Полевые записи», «Янтарь», «Оранжерею», «Светлячки» и титул. Цена фиксирована, даже если часть предметов у тебя уже есть.</p>':'')+field('Баланс',fmt(state44.sparks))+btn('sparkPay46:'+id,'Купить · ✦ '+fmt(v.price),'primary wide'));return}
+ case 'sparkPay46':await action44('spark_buy',{id,price:state44.cosmetics.shop.find(p=>p.id===id).price});return
  case 'look44':preview44(id);return
  case 'apply44':{const style=active44();style[Math.min(product(id).cat,3)]=id;await action44('wear',{style});return}
  case 'buy44':await action44('buy',{id,price:product(id).price});return
- case 'styles44':popup('Мои стили',btn('save44','Сохранить текущий','primary wide')+state44.closet.presets.map((a,i)=>field(btn('load44:'+i,a.map(n=>product(n).name).join(' · ')),btn('remove44:'+i,'Удалить'))).join('')+'<h3>Покупки</h3>'+state44.receipts.map(x=>field(product(x.id).name+' · '+date44(x.time),fmt(x.price))).join(''));return
+ case 'styles44':popup('Мои стили',btn('save44','Сохранить текущий','primary wide')+state44.closet.presets.slice(0,available44(50)?5:1).map((a,i)=>field(btn('load44:'+i,a.map(n=>product(n).name).join(' · ')),btn('remove44:'+i,'Удалить'))).join('')+'<h3>Покупки</h3>'+state44.receipts.map(x=>field(product(x.id).name+' · '+date44(x.time),fmt(x.price))).join(''));return
  case 'load44':await action44('wear',{style:state44.closet.presets[id]});return
  case 'save44':case 'remove44':await action44(a.slice(0,-2),{id:id||0});return
  case 'marketTab':marketTab=id;break

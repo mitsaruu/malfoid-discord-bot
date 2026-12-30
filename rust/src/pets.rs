@@ -27,8 +27,10 @@ const LEGACY_PET_LIMIT: i64 = 10;
 pub struct PetSettings {
     pub max_pets: i64,
     pub collect_cap_hours: i64,
-    pub case_prices: [i64; 4], // дешёвый, средний, дорогой, секретный
+    pub case_prices: [i64; 5],
 }
+
+pub(crate) const CASE_PRICES: [i64; 5] = [1500, 5000, 15000, 50000, 250000];
 
 impl PetSettings {
     pub fn load(settings: &crate::config::Settings) -> Self {
@@ -38,12 +40,13 @@ impl PetSettings {
             // Existing servers can keep the previous default in their settings file.
             max_pets: if configured_limit == LEGACY_PET_LIMIT { capacity } else { configured_limit.clamp(1, capacity) },
             collect_cap_hours: settings.int("pets", "collect_cap_hours", 24).max(1),
-            case_prices: [
-                settings.int("pets", "cheap_case_price", 1000).max(1),
-                settings.int("pets", "medium_case_price", 3000).max(1),
-                settings.int("pets", "expensive_case_price", 9000).max(1),
-                settings.int("pets", "secret_case_price", 30000).max(1),
-            ],
+            // Старые значения по умолчанию в settings.ini не должны давать скидку в старом клиенте.
+            case_prices: std::array::from_fn(|i| {
+                let key = ["cheap_case_price", "medium_case_price", "expensive_case_price",
+                    "secret_case_price", "archive_case_price"][i];
+                let price = settings.int("pets", key, CASE_PRICES[i]);
+                if price == [1000, 3000, 9000, 30000, 0][i] { CASE_PRICES[i] } else { price.max(1) }
+            }),
         }
     }
 }
@@ -54,10 +57,11 @@ pub enum Case {
     Medium,
     Expensive,
     Secret,
+    Archive,
 }
 
 impl Case {
-    pub(crate) const ALL: [Case; 4] = [Case::Cheap, Case::Medium, Case::Expensive, Case::Secret];
+    pub(crate) const ALL: [Case; 5] = [Case::Cheap, Case::Medium, Case::Expensive, Case::Secret, Case::Archive];
     pub(crate) fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|case| case.key() == key)
     }
@@ -69,11 +73,12 @@ impl Case {
             Self::Medium => "medium",
             Self::Expensive => "expensive",
             Self::Secret => "secret",
+            Self::Archive => "archive",
         }
     }
 
     pub(crate) fn title(self) -> &'static str {
-        ["Дешёвый", "Средний", "Дорогой", "Секретный"][self as usize]
+        ["Дешёвый", "Средний", "Дорогой", "Секретный", "Запретный архив"][self as usize]
     }
 
     pub(crate) fn species(self) -> impl Iterator<Item = &'static Species> {
@@ -86,16 +91,17 @@ impl Case {
 pub struct Rarity {
     pub key: &'static str,
     pub name: &'static str,
-    pub chances: [f64; 4], // дешёвый, средний, дорогой, секретный
+    pub chances: [f64; 5],
 }
 
-pub const RARITIES: [Rarity; 6] = [
-    Rarity { key: "common", name: "Обычный", chances: [75.0, 40.0, 0.0, 0.0] },
-    Rarity { key: "rare", name: "Редкий", chances: [20.0, 38.0, 40.0, 0.0] },
-    Rarity { key: "epic", name: "Эпический", chances: [4.5, 17.0, 40.0, 60.0] },
-    Rarity { key: "legendary", name: "Легендарный", chances: [0.49, 4.8, 18.5, 34.95] },
-    Rarity { key: "mythic", name: "Мифический", chances: [0.01, 0.2, 1.5, 4.95] },
-    Rarity { key: "secret", name: "Секретный", chances: [0.0, 0.0, 0.0, 0.1] },
+pub const RARITIES: [Rarity; 7] = [
+    Rarity { key: "common", name: "Обычный", chances: [70.0, 32.0, 0.0, 0.0, 0.0] },
+    Rarity { key: "rare", name: "Редкий", chances: [24.0, 41.0, 30.0, 5.0, 0.0] },
+    Rarity { key: "epic", name: "Эпический", chances: [5.4, 20.0, 45.0, 40.0, 0.0] },
+    Rarity { key: "legendary", name: "Легендарный", chances: [0.58, 6.7, 22.95, 44.75, 35.0] },
+    Rarity { key: "mythic", name: "Мифический", chances: [0.02, 0.3, 2.0, 10.0, 63.9] },
+    Rarity { key: "secret", name: "Секретный", chances: [0.0, 0.0, 0.05, 0.25, 1.0] },
+    Rarity { key: "beyond", name: "Запредельный", chances: [0.0, 0.0, 0.0, 0.0, 0.1] },
 ];
 
 /// Вид питомца: ключ из базы, эмодзи, название, редкость и базовый доход.
@@ -114,7 +120,7 @@ const fn species(
 }
 
 // Средняя цена продажи выпавшего питомца ниже стандартной цены каждого кейса.
-pub const SPECIES: [Species; 19] = [
+pub const SPECIES: [Species; 23] = [
     species("valera", "🐱", "котик", "common", 10),
     species("gena", "🐹", "хомяк", "common", 12),
     species("tolik", "🐦", "голубь", "common", 8),
@@ -134,12 +140,25 @@ pub const SPECIES: [Species; 19] = [
     species("foidka_romana", "🧚", "Фоидка романа", "mythic", 550),
     species("fat_oleg", "👤", "Жирный Олег", "mythic", 533),
     species("stellochka", "🌟", "Стеллочка", "secret", 2000),
+    species("green", "💀", "Зелёный череп", "rare", 35),
+    species("shorts", "🩳", "Трусы Дани", "mythic", 650),
+    species("onyx", "💀", "Чёрный череп", "secret", 2500),
+    species("huang", "🌀", "Игорь Хуанг", "beyond", 5000),
 ];
 
 const STAGES: [(i64, &str); 4] = [(1, "малыш"), (5, "подросток"), (10, "взрослый"), (15, "легенда района")];
 
 pub fn find_species(key: &str) -> Option<&'static Species> {
     SPECIES.iter().find(|species| species.key == key)
+}
+
+impl Species {
+    pub(crate) fn special(&self) -> bool {
+        matches!(self.rarity, "secret" | "beyond")
+    }
+    pub(crate) fn tier(&self) -> usize {
+        RARITIES.iter().position(|r| r.key == self.rarity).unwrap()
+    }
 }
 
 pub(crate) fn rarity_of(species: &Species) -> &'static Rarity {
@@ -241,11 +260,11 @@ pub fn pending(species: &Species, level: i64, last_collect: f64, now: f64, cap_h
     (income(species, level) as f64 * hours) as i64
 }
 
-fn income_clock(pet: &Pet, now: f64) -> f64 {
+pub(crate) fn income_clock(pet: &Pet, now: f64) -> f64 {
     pet.inactive_since.map_or(now, |paused| now.min(paused))
 }
 
-fn owned_pending(pet: &Pet, species: &Species, now: f64, cap_hours: i64) -> i64 {
+pub(crate) fn owned_pending(pet: &Pet, species: &Species, now: f64, cap_hours: i64) -> i64 {
     pending(species, pet.level, pet.last_collect, income_clock(pet, now), cap_hours)
 }
 
@@ -283,6 +302,7 @@ fn buy_pet(
     max_pets: i64,
 ) -> rusqlite::Result<Result<(i64, i64), String>> {
     let count = Database::pet_count_on(tx, wallet.guild, wallet.user)?;
+    let max_pets=crate::pets46::capacity(tx,wallet.guild,wallet.user,max_pets)?;
     if count >= max_pets {
         return Ok(Err(format!(
             "🏠 У тебя уже {max_pets} питомцев — больше не поместится. Продай питомца на складе.")));
@@ -293,7 +313,7 @@ fn buy_pet(
     }
     let balance = db::change_balance(tx, wallet.guild, wallet.user, -price)?;
     let now = db::now();
-    let active = Database::active_pet_count_on(tx, wallet.guild, wallet.user)? < ACTIVE_PET_LIMIT;
+    let active = Database::active_pet_count_on(tx, wallet.guild, wallet.user)? < ACTIVE_PET_LIMIT && crate::pets46::active(tx,wallet.guild,wallet.user,species.key,-1)?;
     insert_owned_pet(tx, wallet, (species, 1), now, price, active)?;
     tx.execute(
         "INSERT INTO case_openings (guild_id, user_id, name, face, species, case_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -302,7 +322,7 @@ fn buy_pet(
     Ok(Ok((tx.last_insert_rowid(), balance)))
 }
 
-fn insert_owned_pet(
+pub(crate) fn insert_owned_pet(
     tx: &Transaction<'_>, wallet: Wallet<'_>, (species, level): (&Species, i64), now: f64, spent: i64, active: bool,
 ) -> rusqlite::Result<()> {
     tx.execute(
@@ -323,10 +343,16 @@ pub(crate) fn move_pet(
         if active == pet.inactive_since.is_none() {
             return Ok(if replace.is_none() { Ok(()) } else { Err("Состав уже изменился. Обнови склад.") });
         }
+        if active && !crate::pets46::active(tx,wallet.guild,wallet.user,&pet.species,replace.unwrap_or(-1))?{
+            return Ok(Err("В команде до трёх секретных, двух Чёрных черепов и одного запредельного."));
+        }
         if let Some(other_id) = replace {
             let Some(other) = find(other_id)? else { return Ok(Err(missing)); };
             if other.inactive_since.is_none() != active {
                 return Ok(Err("Для замены выбери питомца из другой группы."));
+            }
+            if !active && !crate::pets46::active(tx,wallet.guild,wallet.user,&other.species,id)? {
+                return Ok(Err("В команде уже максимум этой редкости."));
             }
             Database::set_pet_activity_on(tx, &other, !active, now)?;
         } else if active && Database::active_pet_count_on(tx, wallet.guild, wallet.user)? >= ACTIVE_PET_LIMIT {
@@ -357,6 +383,12 @@ fn owned_stakes(
         let Some((pet, species)) = found else {
             return Ok(Err("Один из питомцев уже недоступен. Обнови список."));
         };
+        if species.special() {
+            return Ok(Err("Секретные и запредельные питомцы не участвуют в обмене."));
+        }
+        if crate::pets46::locked(connection, wallet.guild, wallet.user, id)? {
+            return Ok(Err("Питомец занят, защищён или привязан."));
+        }
         if pet.level.max(1) != level {
             return Ok(Err("Уровень изменился. Выбери питомцев заново."));
         }
@@ -372,12 +404,16 @@ fn stake_value(selected: &[(Pet, &Species)]) -> i128 {
 fn consume_stakes(
     tx: &Transaction<'_>, wallet: Wallet<'_>, selected: &[(Pet, &Species)], now: f64, cap_hours: i64,
 ) -> rusqlite::Result<(i64, bool)> {
+    let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,cap_hours)?;
     let earned = selected.iter().try_fold(0_i64, |sum, (pet, species)| {
         sum.checked_add(owned_pending(pet, species, now, cap_hours))
             .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, sum))
     })?;
+    let earned = perks.income(earned);
     let balance = if earned > 0 {
-        crate::economy::credit_regular_income(tx, wallet, earned, now)?
+        crate::economy::credit_regular_income(tx, wallet, earned, now)?;
+        crate::v46::log(tx,wallet,"coins",earned,"Доход питомцев")?;
+        wallet.open(tx)?.0
     } else {
         wallet.open(tx)?.0
     };
@@ -402,11 +438,11 @@ pub(crate) fn upgrade_pet(
         };
         let source_value = stake_value(&selected);
         let target_value = i128::from(value(target, 1));
-        if target.rarity == "secret" || source_value >= target_value {
+        if target.special() || source_value >= target_value {
             return Ok(Err("Выбери доступного питомца дороже ставки."));
         }
         // На шкале из 10 000 исходов используем 75% от отношения стоимостей.
-        let chance = (source_value * i128::from(UPGRADE_CHANCE_SCALE) / target_value) as u32;
+        let chance = (source_value * i128::from(UPGRADE_CHANCE_SCALE) / target_value).min(7000) as u32;
         if chance == 0 {
             return Ok(Err("Разница в стоимости слишком велика."));
         }
@@ -464,11 +500,12 @@ pub(crate) fn buy_case(
         }
 
         let mut rng = rand::rng();
-        let species = roll_pet(kind, rng.random_range(0.0..100.0), rng.random_range(0..usize::MAX));
-        let (opening_id, balance) = match buy_pet(tx, wallet, face, kind, species, price, settings.max_pets)? {
+        let species = crate::pets46::roll(tx,wallet,kind, rng.random_range(0.0..100.0), rng.random_range(0..usize::MAX))?;
+        let (opening_id, _) = match buy_pet(tx, wallet, face, kind, species, price, settings.max_pets)? {
             Ok(opening) => opening,
             Err(reason) => return Ok(Err(reason)),
         };
+        crate::pets46::record(tx,wallet,kind,species)?;
         if let Some(request) = request {
             tx.execute(
                 "INSERT INTO case_opening_requests (guild_id, user_id, request_id, case_key, opening_id)
@@ -476,7 +513,8 @@ pub(crate) fn buy_case(
                 params![wallet.guild as i64, wallet.user as i64, request.id, kind.key(), opening_id],
             )?;
         }
-        Ok(Ok((species, balance)))
+        crate::pets46::settle_discoveries(tx,wallet)?;
+        Ok(Ok((species, wallet.open(tx)?.0)))
     })
 }
 
@@ -555,21 +593,27 @@ pub(crate) fn collect_pets(
         if pets.is_empty() {
             return Ok(Err("🐾 Питомцев пока нет. Открой кейс в «Зверушнике» через /games."));
         }
+        let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,cap_hours)?;
         let total = pets.iter().try_fold(0_i64, |total, (pet, species)| {
             total.checked_add(owned_pending(pet, species, now, cap_hours))
                 .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, total))
         })?;
+        let total=perks.income(total);
         if total <= 0 {
             return Ok(Err("⏳ Питомцы ещё ничего не накопили — загляни попозже."));
         }
-        let balance = crate::economy::credit_regular_income(tx, wallet, total, now)?;
+        let before = wallet.open(tx)?.0;
+        crate::economy::credit_regular_income(tx, wallet, total, now)?;
         for (pet, _) in &pets {
             tx.execute(
                 "UPDATE pets SET last_collect = ?2 WHERE id = ?1 AND COALESCE(last_collect, 0) < ?2",
                 params![pet.id, income_clock(pet, now)],
             )?;
         }
-        Ok(Ok((total, balance)))
+        crate::v46::log(tx,wallet,"coins",total,"Доход питомцев")?;
+        let credited = wallet.open(tx)?.0 - before;
+        crate::v46::quests::record(tx,wallet,now as i64,"income","pets")?;
+        Ok(Ok((credited, wallet.open(tx)?.0)))
     })
 }
 
@@ -599,17 +643,18 @@ pub(crate) fn feed_owned_pet(
         if pet.level >= MAX_PET_LEVEL {
             return Ok(Err(format!("{} уже вырос до максимума!", title(species, pet.level))));
         }
-        let cost = feed_cost(species, pet.level);
+        let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,settings.collect_cap_hours)?;
+        let cost = perks.feed(feed_cost(species, pet.level));
         let (balance, _) = wallet.open(tx)?;
         if balance < cost {
             return Ok(Err(insufficient_money(balance, cost, "корм")));
         }
         let spent = pet.spent.checked_add(cost).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, pet.spent))?;
         let now = income_clock(&pet, db::now());
-        let saved = pending(species, pet.level, pet.last_collect, now, settings.collect_cap_hours);
+        let saved = pending(species, pet.level, pet.last_collect, now, cap_hours);
         let new_level = pet.level.max(1) + 1;
         let mut last_collect = now - saved as f64 / income(species, new_level) as f64 * 3600.0;
-        if pending(species, new_level, last_collect, now, settings.collect_cap_hours) < saved {
+        if pending(species, new_level, last_collect, now, cap_hours) < saved {
             // The timestamp conversion can round up by one float step.
             last_collect = last_collect.next_down();
         }
@@ -652,22 +697,35 @@ fn commit_pet_sale<'a>(
     cap_hours: i64,
     now: f64,
 ) -> rusqlite::Result<PetSale> {
+    let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,cap_hours)?;
     let mut earned = 0_i64;
     let mut payout = 0_i64;
+    let mut profit = 0_i64;
     for (pet, species) in pets {
+        profit=profit.checked_add(value(species,pet.level).saturating_sub(pet.spent).max(0))
+            .ok_or(rusqlite::Error::IntegralValueOutOfRange(0,profit))?;
         let saved = owned_pending(pet, species, now, cap_hours);
         earned = earned.checked_add(saved).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, earned))?;
         payout = payout.checked_add(value(species, pet.level)).and_then(|amount| amount.checked_add(saved))
             .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, payout))?;
         tx.execute("DELETE FROM pets WHERE id = ?1", [pet.id])?;
     }
-    let balance = crate::economy::credit_regular_income(tx, wallet, earned, now)?;
-    let balance = if payout > earned {
-        db::change_balance(tx, wallet.guild, wallet.user, payout - earned)?
-    } else {
-        balance
-    };
-    Ok(PetSale { earned, payout, balance })
+    let boosted=perks.income(earned);
+    payout=payout.checked_add(boosted-earned).ok_or(rusqlite::Error::IntegralValueOutOfRange(0,payout))?;
+    earned=boosted;
+    let before=wallet.open(tx)?.0;
+    crate::economy::credit_regular_income(tx, wallet, earned, now)?;
+    if earned>0 {crate::v46::log(tx,wallet,"coins",earned,"Доход питомцев")?;}
+    let net_earned=wallet.open(tx)?.0-before;
+    let sale=payout-earned;
+    if sale>0 {
+        db::change_balance(tx,wallet.guild,wallet.user,sale)?;
+        crate::v46::log(tx,wallet,"coins",sale,"Продажа питомца")?;
+        tx.execute("INSERT INTO b46_post VALUES(?,?,?,'Продажа питомца',?,?,0,0,NULL)",
+          params![wallet.guild as i64,wallet.user as i64,now as i64,sale,profit])?;
+    }
+    let balance=wallet.open(tx)?.0;
+    Ok(PetSale { earned:net_earned, payout:balance-before, balance })
 }
 
 pub(crate) fn sell_inventory_pets(
@@ -778,16 +836,17 @@ mod tests {
         let wallet = Wallet { guild: 7, user: 1, name: "Алиса", start: 2000 };
         let mut settings = PetSettings::load(&crate::config::Settings::default());
         settings.max_pets = 1;
-        let request = CaseRequest { id: "first", price: 1000 };
+        let request = CaseRequest { id: "first", price: 1500 };
         let (pet, balance) = buy_case(&db, wallet, "alice.png", &settings, Case::Cheap, Some(request))
             .unwrap().unwrap();
-        assert_eq!(balance, 1000);
+        let expected = 500 + crate::pets46::FIRST[pet.tier()].0;
+        assert_eq!(balance, expected);
         assert!(Case::Cheap.species().any(|allowed| allowed.key == pet.key));
 
         settings.case_prices[Case::Cheap as usize] = 1100;
         let (replayed, balance) = buy_case(&db, wallet, "alice.png", &settings, Case::Cheap, Some(request))
             .unwrap().unwrap();
-        assert_eq!((replayed.key, balance), (pet.key, 1000));
+        assert_eq!((replayed.key, balance), (pet.key, expected));
         assert!(buy_case(&db, wallet, "alice.png", &settings, Case::Medium, Some(request)).unwrap().is_err());
         let second = Some(CaseRequest { id: "second", price: 1100 });
         assert!(buy_case(&db, wallet, "alice.png", &settings, Case::Cheap, second).unwrap().is_err());
@@ -800,33 +859,29 @@ mod tests {
         let openings = case_history(&db, 7).unwrap();
         assert_eq!(openings.len(), 1);
         assert_eq!(openings[0].kind, Some(Case::Cheap));
-        assert_eq!(wallet.open(&db.lock()).unwrap().0, 1000);
+        assert_eq!(wallet.open(&db.lock()).unwrap().0, expected);
     }
 
     #[test]
     fn secret_case_price_is_configurable() {
         let defaults = PetSettings::load(&crate::config::Settings::default());
-        assert_eq!(defaults.case_prices, [1000, 3000, 9000, 30000]);
+        assert_eq!(defaults.case_prices, [1500, 5000, 15000, 50000, 250000]);
         let custom = PetSettings::load(&crate::config::Settings::parse("[pets]\nsecret_case_price = 35000\n"));
         assert_eq!(custom.case_prices[Case::Secret as usize], 35000);
     }
 
     #[test]
-    fn secret_case_boundaries_and_exclusivity() {
-        assert_eq!(roll_pet(Case::Secret, 0.0, 0).rarity, "epic");
-        assert_eq!(roll_pet(Case::Secret, 59.999, 0).rarity, "epic");
-        assert_eq!(roll_pet(Case::Secret, 60.0, 0).rarity, "legendary");
-        assert_eq!(roll_pet(Case::Secret, 94.949, 0).rarity, "legendary");
-        assert_eq!(roll_pet(Case::Secret, 94.95, 0).rarity, "mythic");
-        assert_eq!(roll_pet(Case::Secret, 99.899, 0).rarity, "mythic");
-        for pick in 0..25 { assert_eq!(roll_pet(Case::Secret, 99.9, pick).key, "stellochka"); }
-        assert_eq!(roll_pet(Case::Secret, 99.99999, 3).key, "stellochka");
-        let secret = RARITIES.iter().find(|rarity| rarity.key == "secret").unwrap();
-        assert_eq!(secret.chances, [0.0, 0.0, 0.0, 0.1]);
-        assert_eq!(SPECIES.iter().filter(|species| species.rarity == "secret").count(), 1);
-        for case in [Case::Cheap, Case::Medium, Case::Expensive] {
-            for step in 0..10000 { assert_ne!(roll_pet(case, step as f64 / 100.0, step).rarity, "secret"); }
+    fn case_boundaries_and_shared_species_pools() {
+        for (roll, rarity) in [(0.0, "rare"), (4.999, "rare"), (5.0, "epic"), (45.0, "legendary"),
+            (89.75, "mythic"), (99.75, "secret")] {
+            assert_eq!(roll_pet(Case::Secret, roll, 0).rarity, rarity);
         }
+        for case in [Case::Expensive, Case::Secret, Case::Archive] {
+            let at = if case == Case::Archive { 99.0 } else { 99.99 };
+            assert_eq!(roll_pet(case, at, 0).key, "stellochka");
+            assert_eq!(roll_pet(case, at, 1).key, "onyx");
+        }
+        assert_eq!(roll_pet(Case::Archive, 99.99, 0).key, "huang");
     }
 
     #[test]
@@ -868,7 +923,7 @@ mod tests {
     fn case_contents_are_ordered_from_the_rarest_available_pets() {
         for case in Case::ALL {
             let eligible: Vec<_> = case.species().collect();
-            assert_eq!(eligible.len(), [18, 18, 14, 12][case as usize]);
+            assert_eq!(eligible.len(), [20, 20, 18, 18, 11][case as usize]);
             assert!(eligible.windows(2).all(|pair| {
                 let rank = |species: &Species| RARITIES.iter().position(|rarity| rarity.key == species.rarity);
                 rank(pair[0]) >= rank(pair[1])
@@ -1203,8 +1258,8 @@ mod tests {
     #[test]
     fn rolls() {
         assert_eq!(roll_pet(Case::Cheap, 0.0, 0).rarity, "common");
-        assert_eq!(roll_pet(Case::Cheap, 74.9, 0).rarity, "common");
-        assert_eq!(roll_pet(Case::Cheap, 75.0, 0).rarity, "rare");
+        assert_eq!(roll_pet(Case::Cheap, 69.9, 0).rarity, "common");
+        assert_eq!(roll_pet(Case::Cheap, 70.0, 0).rarity, "rare");
         assert_eq!(roll_pet(Case::Cheap, 95.1, 3).key, "hermes");
         assert_eq!(roll_pet(Case::Cheap, 99.995, 0).key, "sergey");
         assert_eq!(roll_pet(Case::Cheap, 99.995, 2).key, "fat_oleg");

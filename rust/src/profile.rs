@@ -17,6 +17,9 @@ pub fn prepare(c: &Connection) -> Result<()> {
       collection INTEGER DEFAULT 0,PRIMARY KEY(guild,user));
     CREATE TABLE IF NOT EXISTS game_favorites(
       guild INTEGER,user INTEGER,kind TEXT,item TEXT, UNIQUE(guild,user,kind,item));
+    CREATE TABLE IF NOT EXISTS poker_private(g INTEGER,u INTEGER,hand TEXT,net INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(g,u));
+    CREATE TABLE IF NOT EXISTS poker_review46(g INTEGER NOT NULL,u INTEGER NOT NULL,hand_id TEXT NOT NULL,at INTEGER NOT NULL,detail TEXT NOT NULL,PRIMARY KEY(g,u,hand_id));
+    CREATE INDEX IF NOT EXISTS poker_review46_time ON poker_review46(g,u,at);
     CREATE TABLE IF NOT EXISTS game_journal(
       id INTEGER PRIMARY KEY,guild INTEGER NOT NULL,user INTEGER NOT NULL,game TEXT NOT NULL,
       round_key TEXT NOT NULL,ticket INTEGER,stake INTEGER NOT NULL,paid INTEGER,

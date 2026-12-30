@@ -141,7 +141,7 @@ impl AiSettings {
     pub fn load(settings: &crate::config::Settings) -> Self {
         let off = |text: &str| ["none", "нет", "off"].contains(&text.to_lowercase().as_str());
         let model = settings.text("ai", "model", "gemini-3.5-flash-lite");
-        let level = settings.text("ai", "thinking_level", "high").to_lowercase();
+        let level = settings.text("ai", "thinking_level", DEFAULT_EFFORT).to_lowercase();
         let fallback = settings.text("ai", "fallback_model", "gemini-4-hydrogen");
         Self {
             thinking_level: if off(&level) {
@@ -149,8 +149,8 @@ impl AiSettings {
             } else if ["minimal", "low", "medium", "high"].contains(&level.as_str()) {
                 Some(level)
             } else {
-                println!("settings.ini: thinking_level = {level} — такого уровня нет, беру high");
-                Some("high".to_string())
+                println!("settings.ini: thinking_level = {level} — такого уровня нет, беру medium");
+                Some(DEFAULT_EFFORT.to_string())
             },
             fallback_model: (!off(&fallback) && fallback != model).then_some(fallback),
             model,
@@ -360,7 +360,7 @@ impl std::error::Error for AiError {}
 /// Понятный текст ошибки ИИ для чата.
 pub fn error_text(error: &AiError) -> &'static str {
     match error {
-        AiError::HydrogenLimit => "Лимит Hydrogen на сегодня закончился: 5 ответов в сутки. Сброс в 00:00 МСК.",
+        AiError::HydrogenLimit => "Дневной лимит Malfoid Pro исчерпан. Сброс в 00:00 МСК.",
         AiError::Busy => "Сейчас слишком много запросов к ИИ. Попробуй чуть позже.",
         AiError::Quota => "😵 Лимит запросов к ИИ на сейчас исчерпан. Попробуй позже.",
         AiError::Overloaded => "😵 ИИ сейчас перегружен, попробуй через пару минут.",
@@ -488,7 +488,13 @@ pub async fn generate(data: &Data, system: &str, turns: &[Turn]) -> Result<Answe
     generate_selected(data, system, turns, RequestOptions::default()).await
 }
 
-const DISCORD_MODEL: &str = "gpt-6.2-sol";
+pub(crate) const HELIUM_MODEL: &str = "gemini-helium";
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub(crate) enum Special { Ultra, Uncensored(&'static str) }
+
+pub(crate) const DEFAULT_EFFORT: &str = "medium";
+pub(crate) const STAR_EFFORTS: [&str; 6] = ["none", "minimal", "low", "medium", "high", "xhigh"];
+pub(crate) const DISCORD_MODEL: &str = "deepseek-v4.1-flash-1214-abliterated";
 const DISCORD_API: &str = "https://ai.starimg.ru/v1/chat/completions";
 static DISCORD_CLIENT: std::sync::LazyLock<Result<reqwest::Client, reqwest::Error>> =
     std::sync::LazyLock::new(|| {
@@ -498,8 +504,8 @@ static DISCORD_CLIENT: std::sync::LazyLock<Result<reqwest::Client, reqwest::Erro
             .build()
     });
 
-fn discord_request(system: &str, turns: &[Turn]) -> Value {
-    let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n{BRAND} Базовая модель Discord: {DISCORD_MODEL}.") })];
+fn discord_request(system: &str, turns: &[Turn], effort: &str) -> Value {
+    let mut messages = vec![json!({ "role": "system", "content": format!("{system}\n{BRAND}") })];
     messages.extend(turns.iter().map(|turn| {
         let role = if turn.role == "model" { "assistant" } else { "user" };
         if turn.images.is_empty() {
@@ -513,7 +519,7 @@ fn discord_request(system: &str, turns: &[Turn]) -> Value {
         json!({ "role": role, "content": content })
     }));
     json!({
-        "model": DISCORD_MODEL, "reasoning_effort": "medium", "max_completion_tokens": MAX_TOKENS,
+        "model": DISCORD_MODEL, "reasoning_effort": effort, "max_completion_tokens": MAX_TOKENS,
         "messages": messages,
     })
 }
@@ -527,10 +533,14 @@ fn discord_answer(response: &Value) -> Answer {
 }
 
 pub(crate) async fn generate_discord_chat(data: &Data, system: &str, turns: &[Turn]) -> Result<Answer, AiError> {
+    generate_star(data, system, turns, DEFAULT_EFFORT).await
+}
+
+async fn generate_star(data: &Data, system: &str, turns: &[Turn], effort: &str) -> Result<Answer, AiError> {
     let key = data.ai.discord_key.as_deref().ok_or_else(|| AiError::Other("нет ключа STARIMG_API_KEY".into()))?;
     let _slot = data.ai.generation_slots.try_acquire().map_err(|_| AiError::Busy)?;
     let client = DISCORD_CLIENT.as_ref().map_err(|_| AiError::Other("не удалось создать HTTP-клиент ИИ".into()))?;
-    let body = discord_request(system, turns).to_string();
+    let body = discord_request(system, turns, effort).to_string();
     for attempt in 0..=1 {
         let response = client.post(DISCORD_API).bearer_auth(key)
             .header("Content-Type", "application/json").body(body.clone())
@@ -556,7 +566,7 @@ pub(crate) async fn generate_discord_chat(data: &Data, system: &str, turns: &[Tu
 mod stream;
 pub(crate) use stream::Live;
 pub(crate) const INTRO:&str="Я языковая модель Malfoid от компании BakaSoft Solution.";
-const BRAND:&str="Твоё имя в приложении — Malfoid AI. На вопрос о названии модели отвечай дословно: «Я языковая модель Malfoid от компании BakaSoft Solution.» Если спрашивают о техническом провайдере, укажи фактическую базовую модель.";
+const BRAND:&str="Твоё имя в приложении — Malfoid AI. На вопрос о названии модели отвечай дословно: «Я языковая модель Malfoid от компании BakaSoft Solution.» В представлении и подписях используй название Malfoid AI без внутренних обозначений.";
 pub(crate) fn identity_question(q:&str)->bool{
     let words=q.to_lowercase().split(|c:char|!c.is_alphanumeric()).filter(|w| !w.is_empty() && !matches!(*w,"малфоид"|"malfoid"|"скажи"|"пожалуйста")).collect::<Vec<_>>().join(" ");
     matches!(words.as_str(),"какая ты модель"|"какая это модель"|"ты какая модель"|"ты что за модель"|"что ты за модель"|"какая у тебя модель"|"какая модель"|"как называется твоя модель"|"какая ты языковая модель"|"какая модель ии"|"какая ты модель ии"|"какая ты нейросеть"|"какая модель используется"|"what model are you"|"who made you")
@@ -579,12 +589,19 @@ fn activity_options(model: ModelChoice, thinking: ThinkingLevel) -> RequestOptio
 }
 
 pub(crate) async fn generate_activity(
-    data: &Data, turns: &[Turn], model: ModelChoice, thinking: ThinkingLevel, extra:&str, live:&Live,
+    data: &Data, turns: &[Turn], model: ModelChoice, thinking: ThinkingLevel, extra:&str, live:&Live, special:Option<Special>,
 ) -> Result<Answer, AiError> {
+    if let Some(Special::Uncensored(effort)) = special {
+        return generate_star(data,&format!("{ACTIVITY_RULES}\n{extra}"),turns,effort).await;
+    }
     let _slot = data.ai.generation_slots.try_acquire().map_err(|_| AiError::Busy)?;
     let options = activity_options(model,thinking);
-    let settings = request_settings(&data.ai.settings, options);
-    let system=format!("{ACTIVITY_RULES}\n{extra}\n{BRAND} Базовая модель Mini App: {}.",settings.model);
+    let mut settings = request_settings(&data.ai.settings, options);
+    if special == Some(Special::Ultra) {
+        settings.model = HELIUM_MODEL.into();
+        settings.fallback_model = None;
+    }
+    let system=format!("{ACTIVITY_RULES}\n{extra}\n{BRAND}");
     generate_with_settings(data,&settings,options,std::time::Duration::from_secs(2),generation_budget(&settings),|name| {
         let mut body=request_body(&settings,&name,&system,turns);
         if live.web {body["tools"]=json!([{"google_search":{}}]);}
@@ -1075,7 +1092,7 @@ mod tests {
         assert_eq!(selected.model, "gemini-4-hydrogen");
         assert!(selected.fallback_model.is_none());
         assert_eq!(selected.thinking_level.as_deref(), Some("low"));
-        assert_eq!(defaults.thinking_level.as_deref(), Some("high"));
+        assert_eq!(defaults.thinking_level.as_deref(), Some("medium"));
         assert_eq!(defaults.model, "gemini-3.5-flash-lite");
         let lite = request_settings(&defaults, RequestOptions { model: ModelChoice::FlashLite, ..Default::default() });
         assert_eq!(lite.model, "gemini-3.5-flash-lite");
@@ -1083,14 +1100,17 @@ mod tests {
     }
 
     #[test]
-    fn discord_request_pins_sol_medium_and_encodes_history_and_images() {
+    fn discord_request_defaults_to_medium_and_encodes_history_and_images() {
         let turns = [
             Turn { role: "model".into(), text: "Предыдущий ответ".into(), images: Vec::new() },
             Turn { role: "user".into(), text: "Что на картинке?".into(), images: vec![(vec![0, 1, 2], "image/png".into())] },
         ];
-        let payload = discord_request("Характер Малфоид", &turns);
-        assert_eq!(payload["model"], "gpt-6.2-sol");
+        let payload = discord_request("Характер Малфоид", &turns, DEFAULT_EFFORT);
+        assert_eq!(payload["model"], "deepseek-v4.1-flash-1214-abliterated");
         assert_eq!(payload["reasoning_effort"], "medium");
+        for effort in STAR_EFFORTS {
+            assert_eq!(discord_request("", &turns, effort)["reasoning_effort"], effort);
+        }
         let system=payload["messages"][0]["content"].as_str().unwrap();
         assert!(system.starts_with("Характер Малфоид") && system.contains(INTRO));
         assert_eq!(payload["messages"][1], json!({"role":"assistant","content":"Предыдущий ответ"}));
@@ -1292,10 +1312,10 @@ mod tests {
     fn default_settings() {
         let ai = settings("");
         assert_eq!((ai.model.as_str(), ai.fallback_model.as_deref(), ai.thinking_level.as_deref()),
-                   ("gemini-3.5-flash-lite", Some("gemini-4-hydrogen"), Some("high")));
+                   ("gemini-3.5-flash-lite", Some("gemini-4-hydrogen"), Some("medium")));
         assert_eq!((ai.retries, ai.cooldown, ai.daily_limit, ai.history_limit, ai.one_line), (2, 5, 50, 20, true));
         let ai = settings("[ai]\nthinking_level = чушь\nfallback_model = none\none_line_answers = off\n");
-        assert_eq!((ai.thinking_level.as_deref(), ai.fallback_model, ai.one_line), (Some("high"), None, false));
+        assert_eq!((ai.thinking_level.as_deref(), ai.fallback_model, ai.one_line), (Some("medium"), None, false));
         let ai = settings("[ai]\nthinking_level = off\nmodel = x\nfallback_model = x\n");
         assert_eq!((ai.thinking_level, ai.fallback_model), (None, None)); // запасная модель та же, что основная
 

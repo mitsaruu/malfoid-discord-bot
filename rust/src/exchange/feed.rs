@@ -57,21 +57,30 @@ async fn public(web: &reqwest::Client, query: &str) -> Result<Value, Error> {
     }
     Ok(v["result"].take())
 }
+// Preserve the original time + OHLC tuple. Append BTC volume and VWAP in cents
+// from the same Kraken response. A missing volume is distinct from a quiet bar.
+fn chart_row(r: &Value) -> Option<Value> {
+    let volume = r[6]
+        .as_f64()
+        .or_else(|| r[6].as_str()?.parse().ok())
+        .filter(|v| v.is_finite() && *v >= 0.);
+    Some(json!([
+        r[0].as_i64()?,
+        price(&r[1])?,
+        price(&r[2])?,
+        price(&r[3])?,
+        price(&r[4])?,
+        volume,
+        price(&r[5])
+    ]))
+}
 async fn candles(web: &reqwest::Client, n: i64) -> Result<Value, Error> {
     let v = public(web, &format!("OHLC?pair=XBTUSD&interval={n}")).await?;
     let rows = v["XXBTZUSD"]
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|r| {
-            Some([
-                r[0].as_i64()?,
-                price(&r[1])?,
-                price(&r[2])?,
-                price(&r[3])?,
-                price(&r[4])?,
-            ])
-        })
+        .filter_map(chart_row)
         .collect::<Vec<_>>();
     if rows.is_empty() {
         return Err("Нет свечей BTC/USD".into());
@@ -100,7 +109,7 @@ fn parse_ws(r: &Value) -> Option<Tick> {
 fn cursor(db: &db::Database) -> rusqlite::Result<Option<Tick>> {
     db.lock()
         .query_row(
-            "SELECT seq,ms FROM btc_cursor WHERE EXISTS (SELECT 1 FROM btc_position)",
+            "SELECT seq,ms FROM btc_cursor WHERE EXISTS (SELECT 1 FROM btc_position) OR EXISTS (SELECT 1 FROM btc_alert WHERE hit IS NULL)",
             [],
             |r| {
                 Ok(Tick {
@@ -250,6 +259,22 @@ pub(crate) fn start(data: Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chart_metadata_preserves_prices_and_missing_volume() {
+        let mut row = json!([60, "100", "106", "99", "103", "101.27", "0.025", 8]);
+        assert_eq!(
+            chart_row(&row).unwrap(),
+            json!([60, 10000, 10600, 9900, 10300, 0.025, 10127])
+        );
+        row[6] = json!("NaN");
+        assert!(chart_row(&row).unwrap()[5].is_null());
+        row[6] = json!("0");
+        row[5] = json!("0");
+        assert_eq!(chart_row(&row).unwrap()[5], 0.0);
+        assert!(chart_row(&row).unwrap()[6].is_null());
+        row[4] = Value::Null;
+        assert!(chart_row(&row).is_none());
+    }
     #[tokio::test]
     #[ignore = "live public market data"]
     async fn kraken() {

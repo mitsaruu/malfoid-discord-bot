@@ -185,12 +185,14 @@ test('switching games hides the previous view and stops refreshing word data', a
       .map(id => [id, { hidden: true }]),
   );
   const calls = [];
+  const exits = [];
   const mount = (game) => ({ request }) => ({
     show() { request('state'); },
     hide() { calls.push(`hide ${game}`); },
   });
   const document = { body: { dataset: { game: 'lobby' } }, documentElement: {}, getElementById: id => panels[id] };
   const context = vm.createContext({
+    crypto: require("node:crypto").webcrypto,
     document, activeGame: null, session: 'test', lang: 'ru', reloadWords: false, gameAvatar: () => null,
     casinoViews: new Map(),
     helpEl: {}, playersEl: {}, gameLobby: { hidden: false }, gameSwitch: { querySelectorAll: () => [] }, navLinks: [],
@@ -203,7 +205,15 @@ test('switching games hides the previous view and stops refreshing word data', a
     casesView: { show() { calls.push('show cases'); }, hide() { calls.push('hide cases'); } },
     aiChat: { show() { calls.push('show ai'); }, hide() { calls.push('hide ai'); } },
     window: { CasinoGames: { roulette: mount('roulette'), coinflip: mount('coinflip') } },
-    api: (path) => { calls.push(path); return Promise.resolve({}); },
+    api: (path, body) => {
+      if (path === "api/edition46") {
+        assert.equal(body.section,"session");
+        assert.equal(body.action,"leave");
+        assert.match(body.request_id,/^[0-9a-f-]{36}$/);
+        exits.push(body.request_id);
+      } else calls.push(path);
+      return Promise.resolve({});
+    },
   });
   vm.runInContext(polling, context);
   vm.runInContext(app.slice(app.indexOf('const casinoTitles'), app.indexOf('const casinoViews')), context);
@@ -211,6 +221,7 @@ test('switching games hides the previous view and stops refreshing word data', a
   await vm.runInContext('refreshPlayers()', context);
   vm.runInContext('openGame("rocket"); openGame("roulette"); openGame("coinflip"); openGame("rocket");', context);
   await vm.runInContext('refreshPlayers()', context);
+  assert.equal(exits.length,3);
   assert.deepEqual(calls, ['show rocket', 'hide rocket', 'api/games/roulette/state', 'hide roulette',
     'api/games/coinflip/state', 'hide coinflip', 'show rocket']);
   assert.equal(panels.roulette.hidden, true);
@@ -243,6 +254,8 @@ test('switching games hides the previous view and stops refreshing word data', a
   assert.equal(panels.libertify.hidden, true);
   assert.equal(panels.weather.hidden, false);
   assert.deepEqual(calls.slice(-3), ['show libertify', 'hide libertify', 'show weather']);
+  assert.equal(exits.length,4);
+  assert.equal(new Set(exits).size,4);
 });
 
 test('Word progress from a second device refreshes once and preserves a draft on unchanged polls',async()=>{

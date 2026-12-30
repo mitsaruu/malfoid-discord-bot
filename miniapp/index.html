@@ -5,18 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Игры Malfoid</title>
   <link rel="stylesheet" href="static/style.css?v=7">
-  <link rel="stylesheet" href="static/cases.css?v=32">
+  <link rel="stylesheet" href="static/cases.css?v=4603">
   <link rel="stylesheet" href="static/cases-trades.css?v=1">
   <link rel="stylesheet" href="static/word-rating.css?v=3902">
   <link rel="stylesheet" href="static/rocket.css?v=11">
   <link rel="stylesheet" href="static/forecasts.css?v=1">
-  <link rel="stylesheet" href="static/exchange.css?v=1">
+  <link rel="stylesheet" href="static/exchange.css?v=4612">
   <link rel="stylesheet" href="static/casino.css?v=39">
+  <link rel="stylesheet" href="static/poker.css?v=4616">
   <link rel="stylesheet" href="static/roulette.css?v=5">
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=37">
-  <link rel="stylesheet" href="static/ai-chat.css?v=9">
+  <link rel="stylesheet" href="static/winter46.css?v=4605">
+  <link rel="stylesheet" href="static/edition46.css?v=4612">
+  <link rel="stylesheet" href="static/recap46.css?v=4618">
+  <link rel="stylesheet" href="static/ai-chat.css?v=4612">
   <link rel="stylesheet" href="static/libertify.css?v=5">
   <link rel="stylesheet" href="static/weather.css?v=2">
   <link rel="stylesheet" href="static/library.css?v=38">
@@ -302,13 +306,13 @@
                   <option value="music">Libertify · любимые треки</option><option value="web">Google Поиск · с источниками</option>
                 </select>
               </label>
-              <small>Выбранные данные получит Gemini. Поиск может передать запрос Google. Для приватных тем используйте отдельный чат.</small>
+              <small>Выбранные данные и историю получит провайдер модели. Uncensored использует StarIMG, остальные модели — Google. Поиск может передать запрос Google. Для приватных тем используйте отдельный чат.</small>
               <label>Память во всех моих чатах
                 <textarea id="ai-memory" maxlength="1500" rows="3" placeholder="Как ко мне обращаться, что учитывать в ответах"></textarea>
               </label>
-              <small>Эти заметки получает Gemini, кроме запросов с поиском. Чтобы удалить их, очистите поле и сохраните.</small>
-              <section><strong>100 энергии в сутки</strong>
-                <small>Malfoid Air · Gemini 3.5 Flash-Lite · 2<br>Malfoid Pro · Gemini 4 Hydrogen · 20</small>
+              <small>Эти заметки получает выбранная модель, кроме запросов с поиском. Чтобы удалить их, очистите поле и сохраните.</small>
+              <section><strong>40 энергии в сутки · 80 с Premium</strong>
+                <small>Malfoid Air · 2<br>Malfoid Pro · 20<br>Malfoid Ultra · 40<br>Malfoid Uncensored · 40</small>
                 <small>Авто сначала пробует обычную модель, при сбое может перейти на Pro. Списание только за сохранённый ответ. Сброс в 00:00 МСК.</small>
               </section>
               <small role="alert" id="ai-settings-error"></small>
@@ -321,20 +325,26 @@
               <option value="auto" selected>Авто</option>
               <option value="flash_lite">Malfoid Air</option>
               <option id="ai-model-hydrogen" value="hydrogen">Malfoid Pro</option>
+              <option value="ultra">Malfoid Ultra</option>
+              <option value="uncensored">Malfoid Uncensored</option>
             </select>
             <div class="ai-models">
               <button type="button" data-choice="auto"><b>Авто</b><small>Air, при сбое — Pro</small><span>2 или 20</span></button>
               <button type="button" data-choice="flash_lite"><b>Malfoid Air</b><small>Быстрые ответы</small><span>2</span></button>
               <button type="button" data-choice="hydrogen"><b>Malfoid Pro</b><small>Сложные задачи</small><span>20</span></button>
+              <button type="button" data-choice="ultra"><b>Malfoid Ultra</b><small>Флагман для глубокого анализа</small><span>40</span></button>
+              <button type="button" data-choice="uncensored"><b>Malfoid Uncensored</b><small>Текстовый диалог без веб-поиска и файлов</small><span>40</span></button>
             </div>
             <div class="ai-choices">
                 <label for="ai-thinking">
                   <span>Уровень рассуждений</span>
                   <select id="ai-thinking" name="thinking">
+                    <option id="ai-thinking-none" value="none" disabled hidden>Без рассуждений</option>
                     <option id="ai-thinking-minimal" value="minimal" disabled>Минимум</option>
-                    <option value="low">Низкое</option>
-                    <option value="medium" selected>Среднее</option>
-                    <option value="high">Высокое</option>
+                    <option value="low">Низкий</option>
+                    <option value="medium" selected>Средний</option>
+                    <option value="high">Высокий</option>
+                    <option id="ai-thinking-xhigh" value="xhigh" disabled hidden>Максимальный</option>
                   </select>
                 </label>
             </div>
@@ -395,9 +405,9 @@
       <main class="game-lobby" id="game-lobby" hidden>
         <h1 tabindex="-1">Все игры</h1>
         <div class="game-catalog">
-          <button type="button" class="game-card game-card-feature" data-game="rocket">
+          <button type="button" class="game-card game-card-feature" data-game="blackjack">
             <span class="game-cover" aria-hidden="true"></span>
-            <span class="game-card-info"><strong>Ракетка</strong><small>Заберите монеты, пока растёт коэффициент.</small><span class="play-label">Играть <span aria-hidden="true">↗</span></span></span>
+            <span class="game-card-info"><strong>Блэкджек</strong><small>За 3D-столом с Малфоид.</small><span class="play-label">Играть <span aria-hidden="true">↗</span></span></span>
           </button>
           <button type="button" class="game-card game-card-cases" data-game="cases">
             <span class="game-cover" aria-hidden="true"></span>
@@ -787,6 +797,7 @@
 
             <section class="case-contents" aria-labelledby="cases-contents-title">
               <h2 id="cases-contents-title">Содержимое кейса</h2>
+              <p id="cases-pity46" aria-live="polite" hidden></p>
               <ul class="case-pets" id="cases-pets" role="list"></ul>
               <template id="cases-pet-template">
                 <li class="case-pet">
@@ -946,34 +957,40 @@
       <button class="mode" id="help-close">Понятно</button>
     </div>
   </div>
-  <script src="static/audio.js?v=5"></script>
+  <script src="static/audio.js?v=7"></script>
   <script src="static/game_avatars.js"></script>
   <script src="static/rocket.js?v=441"></script>
-  <script src="static/mines.js?v=36"></script>
-  <script src="static/dealer.js?v=39"></script>
-  <script src="static/poker.js?v=37"></script>
+  <script src="static/mines.js?v=4612"></script>
+  <script src="static/dealer.js?v=4617"></script>
+  <script src="static/poker.js?v=4616"></script>
   <script src="static/casino_slots.js?v=3"></script>
   <script src="static/table_blackjack.js?v=39"></script>
   <script src="static/roulette.js?v=40"></script>
   <script src="static/coinflip.js?v=36"></script>
   <script src="static/durak_online.js?v=39"></script>
   <script src="static/durak.js?v=33"></script>
-  <script src="static/cases-inventory.js?v=36"></script>
+  <script src="static/cases-inventory.js?v=4603"></script>
   <script src="static/cases-upgrade.js?v=441"></script>
   <script src="static/cases-contract.js?v=2"></script>
   <script src="static/cases-leaderboard.js?v=4"></script>
   <script src="static/cases-trades.js?v=441"></script>
-  <script src="static/cases.js?v=36"></script>
-  <script src="static/ai-chat.js?v=9"></script>
+  <script src="static/cases.js?v=4609"></script>
+  <script src="static/ai-chat.js?v=4612"></script>
   <script src="static/libertify-player.js?v=2"></script>
-  <script src="static/libertify.js?v=5"></script>
+  <script src="static/libertify.js?v=4604"></script>
   <script src="static/weather.js?v=1"></script>
   <script src="static/word-rating.js?v=3901"></script>
-  <script src="static/exchange.js?v=2"></script>
+  <script src="static/lightweight-charts-5.0.9.js"></script>
+  <script src="static/terminal46.js?v=4612"></script>
+  <script src="static/exchange.js?v=4614"></script>
   <script src="static/forecasts.js?v=1"></script>
-  <script src="static/library.js?v=441"></script>
-  <script src="static/announcements.js?v=38"></script>
-  <script src="static/profile.js?v=441"></script>
-  <script src="static/app.js?v=3903"></script>
+  <script src="static/library.js?v=4606"></script>
+  <script src="static/announcements.js?v=4616"></script>
+  <script src="static/profile.js?v=4616"></script>
+  <script src="static/winter46.js?v=4605"></script>
+  <script src="static/bank-extra46.js?v=4612"></script>
+  <script src="static/edition46.js?v=4612"></script>
+  <script src="static/recap46.js?v=4618"></script>
+  <script src="static/app.js?v=4612"></script>
 </body>
 </html>

@@ -119,3 +119,33 @@
   .ex-quote i { display: none; }
   #exchange .ex-tools button { padding-inline: 3px; min-width: 27px; }
 }
+
+#exchange [hidden]{display:none!important}
+#exchange .ex-housing{position:relative;overflow:hidden;border-radius:10px;height:clamp(295px,46vh,550px);margin-top:8px;isolation:isolate}
+#ex-tv{position:absolute;inset:0}
+#ex-marks{position:absolute;top:0;left:0;z-index:5;pointer-events:none;overflow:hidden}
+#ex-marks.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}
+.ex-analysis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:8px}
+#exchange .ex-analysis :is(button,select){min-height:34px;padding:6px 10px;font-size:13px;font-weight:600}
+#exchange .ex-analysis select{background:#19221e;color:#b5edcd;font-family:inherit;border:1px solid var(--line);border-radius:8px}
+#ex-hint{flex:1 1 152px}
+#ex-terminal-btn,#ex-undo{margin-left:auto}
+#ex-terminal{border-block:1px solid var(--line)}
+#ex-attribution{display:block;margin-top:8px;font-size:10px;opacity:.85}
+#ex-attribution a{color:inherit}
+#exchange .ex-expanded{position:fixed;inset:0;z-index:2000;overflow:auto;background:#111915;border-radius:0;display:flex;flex-direction:column}
+#exchange .ex-expanded .ex-housing{flex:1 0 270px;height:auto}
+#ex-interval{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+#exchange #ex-interval button{flex-shrink:0}
+@media(max-width:580px){#exchange .ex-analysis button{font-size:12px;padding:6px 8px}#ex-ohlc{min-height:36px;font-size:11px}}
+
+#ex-list {max-height:230px;overflow:auto}
+#ex-list button {min-width:94px;text-align:left}
+#ex-alert input,#ex-catalog input {flex:1 1 124px;width:124px}
+#ex-allocation,#ex-summary,#ex-alert {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#ex-summary details {max-height:185px;overflow:auto}
+#ex-summary button,#ex-allocation:not(:empty) {display:block;margin-block:10px}
+#ex-filters select {max-width:100%}
+
+#ex-panels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:8px}
+#ex-panels > div {min-width:0}

@@ -83,17 +83,27 @@
     const stake=r?r.stake:Number(bet.value);
     const valid=s&&Number.isSafeInteger(stake)&&stake>=s.min_bet&&stake<=s.max_bet;
     if(!valid||opened>=25-mines){outlook.replaceChildren();return}
+    const limit=s.limits?.[mines-1]??s.max_bet;
+    if(!r&&stake>limit){
+      outlook.replaceChildren(element("small","","Максимальная ставка"),element("strong","",number.format(limit)+" мон."));
+      return;
+    }
     const safe=25-mines-opened;
     const combinations=(n,k)=>{
       let v=1n;
       for(let j=1;j<=k;j++)v=v*BigInt(n-j+1)/BigInt(j);
       return v;
     };
-    const factor=BigInt(10000-s.house_edge_bps)*combinations(25,opened+1)/(100n*combinations(25-mines,opened+1));
+    const at=k=>BigInt(10000-s.house_edge_bps)*combinations(25,k)/(100n*combinations(25-mines,k));
+    const factor=at(opened+1);
+    let last=opened+1;
+    while(last<25-mines&&BigInt(stake)*at(last+1)/100n<=BigInt(s.max_payout??10000000))last++;
     outlook.replaceChildren(element("small","","Шанс безопасного хода"),
       element("strong","",multiplier.format(100*safe/(25-opened))+"%"),
       element("small","","После следующего кристалла"),
-      element("strong","",number.format(BigInt(stake)*factor/100n)+" мон."));
+      element("strong","",number.format(BigInt(stake)*factor/100n)+" мон."),
+      element("small","","Автовывод после "+last+" из "+(25-mines)+" безопасных клеток"),
+      element("strong","",number.format(BigInt(stake)*at(last)/100n)+" мон."));
   }
   for(const field of [bet,mineCount])field.addEventListener("input",forecast);
   layout.append(panel, field);
@@ -127,7 +137,8 @@
     const r = result.round;
     if (r && r.status !== "active" && snapshot?.round?.status === "active") {
       unlock = performance.now() + 900;
-      journal?.(r, r.status === "lost" ? "✹ Мина" : r.status === "paid" ? "◆ Выплата" : "↩ Возврат");
+      const outcome=r.status==="lost"?"✹ Мина":r.status==="paid"?"◆ Выплата":"↩ Возврат";
+      journal?.(r,outcome+" · мин "+r.mine_count+" · открыто "+r.safe_count+" · ×"+multiplier.format(r.multiplier/100)+" · итог "+number.format(r.payout-r.stake));
     }
     snapshot = result;
     expiresAt = performance.now() + (result.round?.remaining_ms ?? 0);
@@ -137,7 +148,7 @@
     setText(rules, `Нажатие на клетку вне раунда запускает новую ставку. Открывай клетки и забирай монеты после любого удачного хода. ` +
       `Через ${result.idle_seconds / 60} мин бездействия сервер выплатит выигрыш. Если ни одной клетки не открыто, ставка вернётся. ` +
       `Теоретическое преимущество игры — ${number.format(result.house_edge_bps / 100)}%. ` +
-      `Коэффициент округляется вниз до сотых, выплата — до целой монеты.`);
+      `Предел выплаты 10 000 000 монет. Сервер заберёт выигрыш до хода, который превысил бы предел. Коэффициент округляется вниз до сотых, выплата — до целой монеты.`);
   }
 
   function updateClock() {
@@ -272,7 +283,7 @@
     mutate("start", { expected_round: snapshot.revision, bet: bet.value, mine_count: Number(mineCount.value) });
   });
   maximum.addEventListener("click", () => {
-    bet.value = String(Math.max(0, Math.min(snapshot.balance, snapshot.max_bet)));
+    bet.value = String(Math.max(0, Math.min(snapshot.balance, snapshot.limits?.[Number(mineCount.value)-1]??snapshot.max_bet)));
     forecast();
   });
   cashout.addEventListener("click", () => {

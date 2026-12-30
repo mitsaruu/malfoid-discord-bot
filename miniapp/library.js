@@ -291,8 +291,8 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     else if(now==='lobby')checkTables();
   });
   function renderSpotlight(){
-    const active=games[0],room=!active&&rooms[0];
-    const target=active?.game||room?.game||prefs.stars[0]||'blackjack';
+    const active=games.find(x=>x.game==='blackjack'),room=null;
+    const target='blackjack';
     const details=active?.details||room?.price||(['blackjack','poker'].includes(target)?'За 3D-столом с Малфоид':cards[target].querySelector('button').title);
     const key=[target,details,active?.turn,active?.mode,active?.id,room?.id].join('/');
     if(heroKey!==key){
@@ -448,7 +448,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     profileFrame=frame;
     Object.assign(frame.rewards,{initial,nav:()=>navLinks.filter(b=>!b.hidden).map(b=>[b.dataset.game,b.title||b.lastChild.textContent.trim(),online[b.dataset.game]||0,icon(b.dataset.game)]),
       go:k=>{sheet.close();go(k)},trades:()=>{sheet.close();go('cases');document.getElementById('cases-trades-tab').click()}});
-    frame.src='static/v40.html?v=441';
+    frame.src='static/v40.html?v=4606';
     sheet.append(frame);
     document.body.append(sheet);
     sheet.onclose=()=>{sheet.remove();profileFrame=null;pulse();presence44()};
@@ -739,7 +739,7 @@ function setupLibraryLayout(root,lib){
     const idx=Math.round(events.scrollLeft/(events.clientWidth||1));
     [...dots.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===idx)))
   }
-  events.addEventListener('scroll',mark);mark();
+  events.addEventListener('scroll',mark);mark();dots.hidden=slides.length<2;
   function layout(){
     const dense=!!prefs.compact;
     root.classList.toggle('dense341',dense);
@@ -752,6 +752,7 @@ function setupLibraryLayout(root,lib){
     lib.toggleRooms(prefs.showRooms??(!dense&&!small.matches));
   }
   small.addEventListener('change',layout);layout();
+  if(slides.length<2)return;
   setInterval(()=>{
     if(document.hidden||window.gameReduced||matchMedia('(prefers-reduced-motion: reduce)').matches||
        !events.offsetWidth||deck.matches(':hover,:focus-within')||!matchMedia('(hover:hover)').matches)return;

@@ -505,6 +505,13 @@ pub async fn make_guess_for_day(data: &Data, guild: u64, user: u64, name: &str, 
             score: if won {1} else {-1},
         })?;
     }
+    let wallet = db::Wallet { guild, user, name, start: data.economy.start_balance };
+    let now = db::now() as i64;
+    let attempt = format!("{}:{}",lang.key(),game.guesses.len());
+    crate::v46::quests::record(&tx,wallet,now,"attempt",&attempt)?;
+    if game.finished() {
+        crate::v46::quests::record(&tx,wallet,now,"word",lang.key())?;
+    }
     tx.commit()?;
     Ok((game, None))
 }

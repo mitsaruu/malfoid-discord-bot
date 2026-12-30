@@ -1,5 +1,34 @@
 (() => {
 "use strict";
+const markets=[
+  ["Криптовалюты","BTC ETH SOL BNB XRP DOGE TON ADA LTC TRX AVAX LINK DOT SHIB PEPE"],
+  ["Акции США","NVDA AAPL MSFT GOOGL TSLA AMZN META AMD INTC NFLX KO MCD RBLX TTWO DIS"],
+  ["Акции США · кандидаты","JPM V MA WMT COST NKE PEP SBUX ORCL CRM QCOM AVGO UBER ABNB F"],
+  ["Мосбиржа · кандидаты","SBER VTBR GAZP LKOH ROSN NVTK TATN YDEX GMKN PLZL"]
+].flatMap(([sector,list])=>list.split(" ").map(symbol=>({symbol,sector})));
+const closed=new Set(["sell","close","take","stop","liquidation"]);
+function report(rows){
+  let start=null,held=0,count=0,wins=0,total=0,peak=0,drawdown=0,fees=0,best=null,worst=null,trades=0;
+  const days=new Map(),lines=["UTC,Symbol,Action,USD,BalanceChange,Fee,NetPnL,HeldSeconds"];
+  for(const [ts,kind,price,amount,fee,pnl] of rows){
+    const stamp=new Date(ts*1000).toISOString();
+    let duration="";
+    fees+=Math.round(fee*100);
+    if(kind==="long"||kind==="short")start=ts;
+    if(closed.has(kind)){
+      if(kind!=="sell"&&start!==null){
+        duration=Math.max(0,ts-start);held+=duration;count++;start=null;
+      }
+      const cents=Math.round(pnl*100),day=stamp.slice(0,10);
+      trades++;wins+=cents>0;total+=cents;peak=Math.max(peak,total);drawdown=Math.max(drawdown,peak-total);
+      best=Math.max(best??pnl,pnl);worst=Math.min(worst??pnl,pnl);
+      days.set(day,(days.get(day)||0)+cents);
+    }
+    lines.push([stamp,"BTC/USD",kind,(price/100).toFixed(2),amount,fee,closed.has(kind)?pnl:"",duration].join(","));
+  }
+  return {trades,wins,total:total/100,fees:fees/100,best,worst,drawdown:drawdown/100,seconds:count?Math.round(held/count):null,days,csv:lines.join("\r\n")};
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={markets,report};return}
 function chartView(canvas, label) {
   const ctx=canvas.getContext("2d");
   let rows=[], interval=5, count=0, offset=0, cursor, drag, state;
@@ -104,11 +133,43 @@ function mount({root,request}) {
       <section class="ex-chart">
         <div class="ex-quote"><i>₿</i><div><h2>BTC / USD</h2><small>Kraken <span id="ex-change"></span></small></div>
           <div class="ex-current"><strong id="ex-price">—</strong><small id="ex-live">Подключение…</small></div></div>
+        <details id="ex-catalog"><summary>Активы и избранное</summary>
+          <div class="ex-analysis"><input type="search" id="ex-search" aria-label="Поиск по тикеру" placeholder="Тикер"><button id="ex-stars" aria-pressed="false">★ Избранное</button></div>
+          <small>Торги открыты только для BTC/USD. Остальные активы ожидают проверки котировок.</small>
+          <div id="ex-list"></div>
+        </details>
         <div class="ex-tools">
-          ${group("interval",[[1,"1м"],[5,"5м"],[15,"15м"],[60,"1ч"],[240,"4ч"],[1440,"1д"]])}
+          ${group("interval",[[1,"1м"],[5,"5м"],[15,"15м"],[30,"30м"],[60,"1ч"],[240,"4ч"],[1440,"1д"],[10080,"1н"],[43200,"1М"]])}
           <div><button id="ex-minus" aria-label="Отдалить">−</button><button id="ex-plus" aria-label="Приблизить">+</button><button id="ex-latest" title="К последней свече" aria-label="К последней свече">⇥</button></div>
         </div>
+        <div id="ex-tv-group" hidden>
+          <div class="ex-analysis">
+            <button id="ex-style" title="Переключить между свечами и линией">Свечи</button>
+            <button id="ex-volume">Объём</button>
+            <button id="ex-full">На весь экран</button>
+            <button id="ex-terminal-btn" hidden>TradingView</button>
+          </div>
+          <div id="ex-terminal" hidden>
+            <div class="ex-analysis">
+              <select id="ex-indicator" aria-label="Технический индикатор"></select>
+              <small id="ex-legend"></small>
+              <button id="ex-draw" aria-expanded="false">Рисовать</button>
+              <button id="ex-csv">CSV</button>
+              <select id="ex-layout" aria-label="Количество графиков BTC"><option value="1">1 график</option><option value="2">2 графика</option><option value="3">3 графика</option><option value="4">4 графика</option></select>
+            </div>
+            <div id="ex-drawing" hidden>
+              <div id="ex-pens" class="ex-analysis"></div>
+              <div class="ex-analysis">
+                <input id="ex-note" aria-label="Текст заметки" placeholder="Текст заметки" maxlength="40" hidden>
+                <small id="ex-hint" aria-live="polite"></small><button id="ex-undo">Отменить</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <small id="ex-ohlc"></small>
+        <div class="ex-housing" data-ai-no-swipe hidden><div id="ex-tv"></div><svg id="ex-marks" aria-hidden="true"></svg></div>
+        <div id="ex-panels" hidden></div>
+        <small id="ex-attribution" hidden><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> © 2025 TradingView, Inc. · <a href="static/lightweight-charts-LICENSE.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a></small>
         <canvas id="ex-plot" data-ai-no-swipe aria-label="Свечи BTC/USD"></canvas>
       </section>
       <section class="ex-ticket">
@@ -119,7 +180,7 @@ function mount({root,request}) {
           <div class="ex-field"><input id="ex-amount" autocomplete="off" inputmode="decimal" placeholder="От 100" required><span id="ex-unit">монет</span></div>
           ${group("pct",[25,50,75,100].map(n=>[n,n+"%"]))}
           <div id="ex-lever"><small>Изолированное плечо</small>
-            ${group("leverage",[1,2,3,5,10,20].map(n=>[n,"×"+n]))}
+            ${group("leverage",[1,2,3,5,10].map(n=>[n,"×"+n]))}
           </div>
           <div id="ex-levels">
             <label>Стоп-лосс<input inputmode="decimal" placeholder="Цена, USD" id="ex-sl"></label>
@@ -137,14 +198,25 @@ function mount({root,request}) {
       </section>
       <section class="ex-assets">
         ${group("tab",[["portfolio","Портфель"],["history","История"],["top","Рейтинг"]])}
+        <div id="ex-alert" hidden>
+          <div class="ex-analysis"><input id="ex-target" inputmode="decimal" placeholder="Уровень BTC в USD" aria-label="Цена оповещения в USD">
+          <button id="ex-watch">Оповестить</button><button id="ex-cancel">Снять</button></div>
+          <small id="ex-signal" role="status"></small>
+        </div>
         <div id="ex-portfolio">
+          <div id="ex-allocation"></div><div id="ex-realized"></div>
           <div class="ex-asset"><b>Bitcoin <small>Спот</small></b><span id="ex-hold"></span></div>
           <div id="ex-position"></div>
         </div>
+        <div id="ex-filters" hidden><div class="ex-analysis">
+          <select id="ex-kind" aria-label="Тип операции"><option value="">Все операции</option>${Object.entries(names).map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select>
+          <button id="ex-report" hidden>Аналитика и CSV</button></div><div id="ex-summary"></div></div>
         <div id="ex-table" hidden></div>
       </section>
     </div>`;
-  const chart=chartView($("plot"),$("ohlc"));
+  const chart=window.LightweightCharts&&window.marketChart46?window.marketChart46(root,request):chartView($("plot"),$("ohlc"));
+  $("attribution").hidden=!chart.sourceInterval;
+  if(!chart.sourceInterval)for(const b of $("interval").children)b.hidden=[30,10080,43200].includes(+b.value);
   let dayOpen=0,lastDayRead=0;
   let s,active=false,busy=false,polling=false,timer,chartTimer,chartToken=0,serial=0;
   let mode="spot",side=1,leverage=2,interval=5,tab="portfolio",editing=0,pending=null;
@@ -177,6 +249,35 @@ function mount({root,request}) {
     }
     $("submit").disabled=busy||!s?.live||(!editing&&!valid)||(margin&&!!s?.position&&!editing);
   }
+  let scope="",favorites=new Set(),onlyStars=false,tableToken=0,reportToken=0;
+  function catalog(){
+    const query=value("search").toUpperCase();
+    $("list").replaceChildren();
+    for(const {symbol,sector} of markets){
+      const star=favorites.has(symbol);
+      if((onlyStars&&!star)||!symbol.includes(query))continue;
+      const row=document.createElement("div"),button=document.createElement("button");
+      row.className="ex-asset";button.textContent=(star?"★ ":"☆ ")+symbol;
+      button.setAttribute("aria-pressed",String(star));
+      button.onclick=()=>{
+        if(!scope)return;
+        star?favorites.delete(symbol):favorites.add(symbol);
+        try{localStorage.setItem(scope,JSON.stringify([...favorites]))}catch{msg("Избранное сохранено только до закрытия страницы.",true)}
+        catalog();
+      };
+      row.append(button,symbol==="BTC"?"Bitcoin · Kraken":sector+" · недоступно");
+      $("list").append(row);
+    }
+    if(!$("list").childElementCount)$("list").textContent="Нет активов";
+  }
+  $("search").oninput=catalog;
+  $("stars").onclick=()=>{onlyStars=!onlyStars;$("stars").setAttribute("aria-pressed",String(onlyStars));catalog()};
+  async function watch(target){
+    try{await request("alert",{target});$("target").value="";await refresh()}
+    catch(e){msg(e.message,true)}
+  }
+  $("watch").onclick=()=>level("target")>0?watch(level("target")):msg("Введите цену в USD.",true);
+  $("cancel").onclick=()=>watch(0);
   function render(){
     const margin=mode==="margin",sell=isSell(),a=s?.position;
     if(editing && editing!==a?.id){editing=0;$("form").reset();}
@@ -194,6 +295,24 @@ function mount({root,request}) {
     $("submit").classList.toggle("ex-red",side<0&&!editing);
     estimate();
     if(!s)return;
+    const key="malfoid:stars:"+s.chartScope;
+    if(scope!==key){
+      scope=key;
+      try{favorites=new Set(JSON.parse(localStorage.getItem(scope)))}catch{favorites=new Set()}
+      catalog();
+    }
+    $("alert").hidden=!s.premium&&!s.alert;
+    $("target").hidden=$("watch").hidden=$("report").hidden=!s.premium;
+    $("cancel").hidden=!s.alert;
+    $("watch").disabled=!s.live;
+    const alert=s.alert;
+    const signal=alert?.hit?`BTC достиг ${usd(alert.hit)} USD · ${new Date(alert.time).toLocaleString("ru-RU")}`:
+      alert?`BTC ${alert.up?"≥":"≤"} ${usd(alert.target)} USD · уведомление здесь`:"Одно оповещение внутри биржи";
+    if($("signal").textContent!==signal)$("signal").textContent=signal;
+    const marginValue=a?a.stake+a.pnl:0,assets=s.net+marginValue;
+    $("allocation").textContent=s.live&&assets>0?`После закрытия · ${num(assets)} мон. · Спот ${num(s.net*100/assets)}% · Позиция ${num(marginValue*100/assets)}%`:"";
+    $("realized").innerHTML=Number.isFinite(s.realizedDay)
+      ? "Закрыто за 24 ч · "+s.closedDay+"<br>Результат с учётом комиссий · "+pnl(s.realizedDay) : "";
     $("balance").textContent=num(s.balance);$("price").textContent=usd(s.price);
     if(dayOpen && s.price){
       const change=100*(s.price/dayOpen-1);
@@ -202,7 +321,7 @@ function mount({root,request}) {
     }
     $("live").textContent=s.live?"● В эфире · "+new Date(s.time).toLocaleTimeString("ru-RU"):"Торги приостановлены";
     $("live").className=s.live?"ex-gain":"ex-loss";
-    $("hold").innerHTML=btc(s.sats)+" BTC"+(s.sats&&s.price?`<small>После продажи ${num(s.net)} мон. · ${pnl(s.net-s.cost)}</small>`:"");
+    $("hold").innerHTML=btc(s.sats)+" BTC"+(s.sats&&s.price?`<small>Себестоимость ${num(s.cost)} · После продажи ${num(s.net)} мон. · ${pnl(s.net-s.cost)}</small>`:"");
     $("position").innerHTML=a?`
       <div class="ex-asset"><b>${a.leverage>0?"Лонг":"Шорт"} ×${Math.abs(a.leverage)} <small>Залог ${num(a.margin)} · Вход ${num(a.entryFee)} · Выход ≈ ${num(a.exitFee)}</small></b>
         <strong>${s.price?pnl(a.pnl):"—"}</strong></div>
@@ -217,15 +336,22 @@ function mount({root,request}) {
     chart.tick(s);
   }
   function pnl(n){return `<span class="${n>=0?"ex-gain":"ex-loss"}">${signed(n)} мон.</span>`;}
-  async function table(){
+  async function table(cursors=[]){
+    if(!Array.isArray(cursors))cursors=[];
+    const token=++tableToken;
+    reportToken++;$("summary").replaceChildren();$("report").disabled=false;
+    $("filters").hidden=tab!=="history";
     const view=tab;select("tab",tab);
     $("portfolio").hidden=tab!=="portfolio";$("table").hidden=tab==="portfolio";
     if(tab==="portfolio")return;
     $("table").textContent="Загружаем…";
     try{
-      const data=await request(view);
-      if(view!==tab)return;
-      $("table").textContent=data.length?(view==="history"?"Последние операции · изменение баланса":"Прибыль по закрытым сделкам на сервере"):"Здесь пока нет сделок.";
+      const history=view==="history";
+      let data=await request(view,history?{kind:$("kind").value,before:cursors.at(-1)}:{});
+      if(token!==tableToken)return;
+      const more=history&&data.length>50;
+      if(more)data=data.slice(0,50);
+      $("table").textContent=data.length?(history?"Страница "+(cursors.length+1)+" · изменение баланса":"Прибыль по закрытым сделкам на сервере"):"Здесь пока нет сделок.";
       data.forEach((row,i)=>{
         const el=document.createElement("div");el.className="ex-asset";
         const title=document.createElement("b"),info=document.createElement("span");
@@ -235,20 +361,71 @@ function mount({root,request}) {
           const sub=document.createElement("small");
           sub.textContent=`${new Date(ts*1000).toLocaleString("ru-RU")} · ${usd(p)} USD`;
           title.append(sub);
-          info.innerHTML=`${signed(amount)}<small>Ком. ${num(fee)}${result?" · "+pnl(result):""}</small>`;
+          info.innerHTML=`${signed(amount)}<small>Ком. ${num(fee)}${closed.has(kind)?" · "+pnl(result):""}</small>`;
         }else{
           title.textContent=`${i+1}. ${row[0]}${row[2]?" · Вы":""}`;info.innerHTML=pnl(row[1]);
         }
         el.append(title,info);$("table").append(el);
       });
-    }catch(e){$("table").textContent=e.message;}
+      if(history&&(more||cursors.length)){
+        const nav=document.createElement("div");nav.className="ex-actions";
+        const page=(label,next)=>{
+          const button=document.createElement("button");
+          button.textContent=label;button.onclick=()=>{
+            table(next);
+            $("filters").scrollIntoView({block:"nearest"});
+          };
+          nav.append(button);
+        };
+        if(cursors.length)page("← Новее",cursors.slice(0,-1));
+        if(more)page("Ранее →",[...cursors,data.at(-1)[6]]);
+        $("table").append(nav);
+      }
+    }catch(e){if(token===tableToken)$("table").textContent=e.message;}
   }
+  $("kind").onchange=table;
+  $("report").onclick=async()=>{
+    if(!s?.premium)return;
+    const token=++reportToken,box=$("summary"),rows=[];
+    $("report").disabled=true;box.textContent="Собираем все операции…";
+    try{
+      for(;;){
+        const page=await request("report",rows.length?{before:rows.at(-1)[6]}:{});
+        if(token!==reportToken)return;
+        rows.push(...page);
+        if(page.length<500)break;
+      }
+      if(!rows.length){box.textContent="Нет операций";return}
+      const r=report(rows.reverse());
+      box.textContent=`За всё время · Комиссии ${num(r.fees)} мон.`;
+      if(r.trades){
+        const summary=document.createElement("p");
+        summary.textContent=`Закрыто ${r.trades} · прибыльных ${num(100*r.wins/r.trades)}% · итог ${signed(r.total)} мон. · лучшая ${signed(r.best)} · худшая ${signed(r.worst)} · максимальная просадка ${num(r.drawdown)} мон.`+
+          (r.seconds===null?"":` · среднее удержание с плечом ${num(r.seconds)} с`);
+        const calendar=document.createElement("details");
+        calendar.innerHTML="<summary>Результат по дням · UTC</summary>";
+        for(const [day,cents] of [...r.days].reverse()){
+          const line=document.createElement("div");line.innerHTML=day+" · "+pnl(cents/100);calendar.append(line);
+        }
+        box.append(summary,calendar);
+      }
+      const save=document.createElement("button");save.textContent="Скачать все операции CSV";
+      save.onclick=()=>{
+        if(!s?.premium||token!==reportToken)return;
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(new Blob([r.csv],{type:"text/csv;charset=utf-8"}));
+        a.download="BTC-USD-trades.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+      };
+      box.append(save);
+    }catch(e){if(token===reportToken)box.textContent=e.message}
+    finally{if(token===reportToken)$("report").disabled=false}
+  };
   async function refresh(){
     const n=++serial;
     try{
       const data=await request("state");
       if(n!==serial||!active)return;
-      const settled=s?.position&&!data.position;
+      const settled=s&&(s.position&&!data.position||s.premium!==data.premium||s.chartScope!==data.chartScope);
       s=data;render();if(settled)table();
     }catch(e){
       if(n!==serial)return;
@@ -264,7 +441,7 @@ function mount({root,request}) {
     const token=++chartToken;
     let retry=false;
     try{
-      const rows=await request("chart",{interval});
+      const rows=await request("chart",{interval:chart.sourceInterval?.(interval)??interval});
       if(token!==chartToken)return;
       chart.load(rows);
       if(Date.now()-lastDayRead>300000){
@@ -328,7 +505,7 @@ function mount({root,request}) {
   };
   return {
     show(){active=true;select("interval",interval);chart.reset(interval);render();table();poll();candles();timer=setInterval(poll,2000);},
-    hide(){active=false;serial++;chartToken++;clearTimeout(chartTimer);clearInterval(timer);if(s)s.live=false;}
+    hide(){reportToken++;tableToken++;chart.hide?.();active=false;serial++;chartToken++;clearTimeout(chartTimer);clearInterval(timer);if(s)s.live=false;}
   };
 }
 

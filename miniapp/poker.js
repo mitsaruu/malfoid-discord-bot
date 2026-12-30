@@ -92,8 +92,8 @@
   const modeBar = node("div", "", "casino-toolbar casino-modes");
   modeBar.setAttribute("role", "group");
   modeBar.setAttribute("aria-label", "Режим покера");
-  const onlineTab = button("Игра на сервере", () => select("online"));
-  const soloTab = button("Против Malfoid", () => select("solo"));
+  const onlineTab = button("Онлайн", () => select("online"));
+  const soloTab = button("Против ботов", () => select("solo"));
   modeBar.append(onlineTab, soloTab);
 
   const account = node("p", "", "casino-balance");
@@ -132,8 +132,55 @@
   const lobbyControls = node("div", "", "casino-toolbar");
   const start = button("Начать раздачу", () => act("start"), "casino-button");
   const leave = button("Покинуть стол", () => act("leave"));
-  const soloStart = button("Начать тренировку", () => act("solo_start"), "casino-button");
-  lobbyControls.append(start, leave, soloStart);
+  const setup = node("section", "", "casino-panel poker-setup");
+  const levels = ["Новичок", "Обычная", "Эксперт", "Легенда"];
+  const blinds = [10, 20, 100, 500, 2000, 10000, 50000];
+  function field(title, names, initial) {
+    const label = node("label", title);
+    const select = node("select");
+    names.forEach((name, i) => {
+      const option = node("option", name);
+      option.value = i;
+      select.append(option);
+    });
+    select.value = initial;
+    label.append(select);
+    setup.append(label);
+    return select;
+  }
+  const count = field("Боты", Array.from({length: 9}, (_, i) => String(i+1)), 4);
+  const quick = node("div", "", "casino-toolbar");
+  for (const n of [2,6,10]) quick.append(button(n+" мест", () => { count.value = n-2; }));
+  setup.append(quick);
+  const level = field("Сложность", levels, 1);
+  const tier = field("Стол · блайнды · взнос", ["Учебный", "Начинающий", "Любительский", "Профессиональный", "Высшая лига", "VIP", "Олигарх"].map((name,i) =>
+    name+" · "+amount(blinds[i]/2)+"/"+amount(blinds[i])+" · "+(i ? amount(blinds[i]*100) : "бесплатно")), 0);
+  const speed = field("Анимация", ["Обычная", "Быстрая"], 0);
+  const terms = node("p");
+  setup.append(terms);
+  const chatter = button("Реплики включены", () => {
+    chatter.setAttribute("aria-pressed", String(chatter.getAttribute("aria-pressed") !== "true"));
+    setText(chatter, chatter.getAttribute("aria-pressed")==="true" ? "Реплики включены" : "Реплики выключены");
+    talk.hidden = chatter.getAttribute("aria-pressed")!=="true";
+  });
+  chatter.setAttribute("aria-pressed","true");
+  const talk = node("p", "", "poker-talk");
+  const soloStart = button("Начать тренировку", () => act("solo_start", state.table ? {} : {
+    bots: Number(count.value)+1, level: Number(level.value), tier: Number(tier.value), fast: speed.value==="1"
+  }), "casino-button");
+  const cashOut = button("Завершить", () => act("solo_leave"));
+  lobbyControls.append(start, leave, soloStart, cashOut);
+  function configure() {
+    const limit = [0,3,5,6][level.value];
+    Array.from(tier.children).forEach((option,i) => { option.disabled = i>limit; });
+    if (+tier.value>limit) tier.value=0;
+    setText(terms,+tier.value ? "100 ББ · комиссия после флопа 3%, до 3 ББ. Победы для «Покерфейса» учитываются на Эксперте и Легенде." :
+      "1 000 учебных фишек · без списаний и наград");
+    setText(soloStart,+tier.value ? "Внести "+amount(blinds[tier.value]*100)+" монет" : "Начать тренировку");
+  }
+  level.addEventListener("change",configure);
+  tier.addEventListener("change",configure);
+  configure();
 
   const handControls = node("div", "", "casino-toolbar");
   const fold = button("Пас", () => act("fold"));
@@ -156,11 +203,27 @@
 
   const feedback = node("p", "", "casino-feedback");
   feedback.setAttribute("role", "status");
-  root.replaceChildren(header, modeBar, tablePanel, controls, feedback, results, previous, makeRankGuide());
+  root.replaceChildren(header, modeBar, setup, chatter, talk, tablePanel, controls, feedback, results, previous, makeRankGuide());
   const journal=node('details','','v37-history')
   journal.append(node('summary','История раздач · текущая сессия'))
   root.append(journal)
   const recorded=new Set()
+  function review(t) {
+    const details = node("details");
+    details.append(node("summary","Разобрать с Малфоид"));
+    details.append(node("p","Оценка по вашим картам и открытой доске против случайных рук. 64 симуляции на решение, без учёта комиссии и будущих ставок."));
+    for (const step of t.review) {
+      const threshold = Math.round(100*step.price/(step.pot+step.price));
+      const note = step.action==="raise" || step.action==="all_in" && step.amount>step.price
+        ? "Повышение увеличивает банк и может вынудить соперников сбросить карты. Сравните с "+(step.price?"коллом за "+amount(step.price):"бесплатным чеком")+"."
+        : !step.price ? "Чек позволяет продолжить без доплаты."
+        : step.chance<threshold ? "Для колла нужно около "+threshold+"%. По этой оценке выгоднее пас."
+        : "Порог колла около "+threshold+"%. Уравнять ставку можно по шансам банка.";
+      details.append(node("p",streets[step.street]+" · "+(ranks[step.rank]||"Стартовая рука")+" · "+moves[step.action]+
+        " · доля банка ≈ "+step.chance+"%. "+note));
+    }
+    return details;
+  }
   function remember(t){
     if(!t||t.status!=='finished'||!t.seats?.[t.you])return
     const key=[mode,t.id].join('/')
@@ -170,6 +233,7 @@
     line.append(node('summary','№ '+t.id+' · '+(t.board.join(' ')||'Без общих карт')+' · '+amount(t.pot)))
     for(const [i,p] of (t.pots||[]).entries())line.append(node('p',(i?'Побочный '+i:'Основной')+' · '+amount(p.amount)+' · '+p.winners.map(j=>t.seats[j].name).join(', ')))
     for(const [i,s] of t.seats.entries())line.append(node('p',(i===t.you?'Вы':s.name)+' · '+(s.folded?'Пас':s.cards?.filter(Boolean).join(' ')||'Закрыто')+' · '+amount(s.stack)))
+    if (t.review?.length) line.append(review(t));
     journal.append(line)
     if(recorded.size>30){recorded.delete(recorded.values().next().value);journal.children[1].remove()}
   }
@@ -215,7 +279,7 @@
   function animateDeal(cards, audible) {
     if (!visible || document.hidden) return 0;
     if (!cards.length) return 0;
-    if (motion.matches || globalThis.gameReduced) {
+    if (motion.matches || globalThis.gameReduced || state?.table?.fast) {
       if (audible) {
         window.GameAudio?.play("cards.deal");
         window.GameAudio?.play("cards.place", 25);
@@ -266,7 +330,7 @@
       },
     }));
     if (!table) {
-      status.textContent = state ? (mode === "online" ? "Свободный стол" : "Тренировка") : "Загрузка…";
+      status.textContent = state ? (mode === "online" ? "Свободный стол" : "Против ботов") : "Загрузка…";
       return 0;
     }
 
@@ -303,7 +367,7 @@
       if (avatars) identity.append(avatars.image(seat.id, seat.name, active));
       identity.append(node("h3", seat.name + (own ? " (вы)" : "")));
       player.append(identity);
-      const chips = mode === "solo" ? "фишек" : "монет";
+      const chips = mode === "solo" && state.big_blind===10 ? "фишек" : "монет";
       const stack = table.status === "finished" && mode === "online" ? "Выплата" : "Стек";
       player.append(node("p", `${stack} ${amount(seat.stack)} ${chips}`, "casino-seat-stack"));
       if (seat.cards || (!own && table.status === "playing" && !seat.folded)) {
@@ -318,7 +382,7 @@
       }
       const details = [];
       if (table.status === "lobby" && i === 0) details.push("Создатель стола");
-      if (table.dealer === i) details.push("Дилер");
+      if (table.dealer === i) details.push("Баттон");
       if (table.small_blind_seat === i) details.push("Малый блайнд");
       if (table.big_blind_seat === i) details.push("Большой блайнд");
       if (seat.folded) details.push("Пас");
@@ -339,13 +403,24 @@
         results.append(node("p", `${i === 0 ? "Основной банк" : `Побочный банк ${i}`} · ${amount(pot.amount)} · ${winners}`));
       }
     }
+    if (mode==="solo") {
+      const a=table.last_action;
+      const lines={fold:"Я пас.",check:"Посмотрим следующую карту.",call:"Уравниваю.",raise:"Поднимем ставки.",bet:"Открываю торги.",all_in:"Всё на стол!"};
+      setText(talk,table.status==="finished" ? (table.seats.some(s=>s.rank>=6) ? "Малфоид · Редкая комбинация!" : "Малфоид · Банки распределены.") :
+        a && table.seats[a.seat].bot ? table.seats[a.seat].name+" · "+lines[a.kind] : "Малфоид · Ходит "+table.seats[table.actor].name);
+      if (table.status==="finished") {
+        const me=table.seats[0];
+        if (table.review?.length) results.append(review(table));
+        results.append(node("p","Ваш результат · "+amount(me.won+me.returned-me.committed)+" · Комиссия стола "+amount(table.fee)));
+      }
+    }
     if (room?.active) return 0;
     return animateDeal([...holeDeals.filter(Boolean), ...boardDeals], audible);
   }
 
   function renderClock() {
     const table = state?.table;
-    clock.hidden = table?.remaining_ms == null;
+    clock.hidden = mode === "solo" || table?.remaining_ms == null;
     if (clock.hidden) return;
     const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     const label = table.status === "lobby" ? "До закрытия лобби" : "До конца хода";
@@ -363,10 +438,10 @@
 
     onlineTab.setAttribute("aria-pressed", String(online));
     soloTab.setAttribute("aria-pressed", String(!online));
-    const blinds = state ? ` · Блайнды ${state.small_blind}/${state.big_blind}` : "";
+    const blinds = state && (online || table) ? ` · Блайнды ${state.small_blind}/${state.big_blind}` : "";
     const summary = online
       ? state ? `Кошелёк сервера · ${amount(state.balance)} монет` : ""
-      : state ? `Тренировочные фишки · по ${amount(state.training_stack)} при пополнении` : "";
+      : state ? `Кошелёк · ${amount(state.balance)} · Итог с ботами ${amount(state.net)}${table ? " · "+levels[table.level]+(state.big_blind===10?" · Тренировка":" · Монеты") : ""}` : "";
     setText(account, summary + blinds);
     const dealDuration = renderTable(table, previousState, action, audible);
     renderClock();
@@ -383,10 +458,17 @@
     start.disabled = busy || !lobby || table.seats.length < 2;
     leave.hidden = !online || !lobby || !seated;
     leave.disabled = busy;
-    soloStart.hidden = online || !state || (table && !finished);
+    setup.hidden = online || !state || !!table;
+    chatter.hidden = online;
+    talk.hidden = online || !table || chatter.getAttribute("aria-pressed")!=="true";
+    cashOut.hidden = online || !finished;
+    cashOut.disabled = busy;
+    if (!cashOut.hidden) setText(cashOut, state.big_blind===10 ? "Завершить тренировку" : "Забрать "+amount(table.seats[0].stack)+" монет");
+    soloStart.hidden = online || !state || (table && (!finished || !table.can_continue));
     soloStart.disabled = busy;
-    setText(soloStart, finished ? "Новая раздача" : "Начать тренировку");
-    lobbyControls.hidden = start.hidden && leave.hidden && soloStart.hidden;
+    if (finished) setText(soloStart,"Следующая раздача");
+    else if (!setup.hidden) configure();
+    lobbyControls.hidden = start.hidden && leave.hidden && soloStart.hidden && cashOut.hidden;
 
     handControls.hidden = !actions;
     fold.disabled = busy || !actions?.fold;
@@ -415,7 +497,7 @@
       setText(previous, `Предыдущая раздача · В кошелёк начислено ${amount(prior.seats[prior.you].stack)} монет`);
     }
     if (!visible) return 0;
-    return room?.update(state, !online, Boolean(previousState || action)) || dealDuration;
+    return room?.update(state, false, !table?.fast && Boolean(previousState || action)) || dealDuration;
   }
 
   function confirmWagerAndGetResultSound(prior, next) {

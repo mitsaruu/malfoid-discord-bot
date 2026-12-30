@@ -12,7 +12,8 @@ use std::{
 
 const SMALL_BLIND: i64 = 5;
 const BIG_BLIND: i64 = 10;
-const TRAINING_STACK: i64 = 200;
+#[path = "poker_bots.rs"]
+mod bots;
 const MAX_SEATS: usize = 10;
 const LOBBY_TIME: Duration = Duration::from_secs(180);
 const TURN_TIME: Duration = Duration::from_secs(30);
@@ -242,6 +243,9 @@ struct Table {
     deadline: Instant,
     last_action: Option<Action>,
     outcome: Option<Outcome>,
+    bb: i64,
+    fee: i64,
+    session: Value,
 }
 
 impl Table {
@@ -262,6 +266,9 @@ impl Table {
             deadline: now + LOBBY_TIME,
             last_action: None,
             outcome: None,
+            bb: BIG_BLIND,
+            fee: 0,
+            session: Value::Null,
         }
     }
 
@@ -275,24 +282,29 @@ impl Table {
     }
 
     fn deal(&mut self, dealer: usize, now: Instant) {
+        self.deck = (0..52).map(Card).collect();
+        self.deck.shuffle(&mut rand::rng());
+        self.deal_cards(dealer, now);
+    }
+
+    fn deal_cards(&mut self, dealer: usize, now: Instant) {
         self.dealer = dealer;
         let n = self.seats.len();
         self.small_blind = if n == 2 { dealer } else { (dealer + 1) % n };
         self.big_blind = (self.small_blind + 1) % n;
-        self.deck = (0..52).map(Card).collect();
-        self.deck.shuffle(&mut rand::rng());
+        self.raise_by = self.bb;
         for offset in 1..=n {
             self.seats[(dealer + offset) % n].hole = Some([self.deck.pop().unwrap(), Card(0)]);
         }
         for offset in 1..=n {
             self.seats[(dealer + offset) % n].hole.as_mut().unwrap()[1] = self.deck.pop().unwrap();
         }
-        for (seat, blind) in [(self.small_blind, SMALL_BLIND), (self.big_blind, BIG_BLIND)] {
+        for (seat, blind) in [(self.small_blind, self.bb / 2), (self.big_blind, self.bb)] {
             let seat = &mut self.seats[seat];
             seat.wager(blind.min(seat.stack));
         }
         self.street = Some(Street::Preflop);
-        self.target = BIG_BLIND;
+        self.target = self.bb;
         self.progress(self.big_blind, now);
     }
 
@@ -369,6 +381,9 @@ impl Table {
                 )
             }
         };
+        if let Some(log) = self.session.get_mut("moves").and_then(Value::as_array_mut) {
+            log.push(json!([actor,kind,seat.street+amount]));
+        }
         seat.wager(amount);
         // Только полный рейз меняет минимальный шаг. У каждого игрока своя точка отсчёта.
         if amount > 0 && seat.street > self.target {
@@ -403,7 +418,7 @@ impl Table {
                 self.turn += 1;
                 self.deadline = now
                     + if self.seats[i].user.is_none() {
-                        BOT_TIME
+                        if self.session["fast"] == true { Duration::from_millis(100) } else { BOT_TIME }
                     } else {
                         TURN_TIME
                     };
@@ -424,7 +439,7 @@ impl Table {
             }
             self.street = Some(street);
             self.target = 0;
-            self.raise_by = BIG_BLIND;
+            self.raise_by = self.bb;
             for seat in &mut self.seats {
                 seat.street = 0;
                 seat.acted_at = None;
@@ -483,7 +498,14 @@ impl Table {
                 contested.push((eligible, amount));
             }
         }
-        for (eligible, amount) in contested {
+        let mut gross = 0;
+        for (eligible, mut amount) in contested {
+            if self.bb > BIG_BLIND && !self.board.is_empty() && !self.session.is_null() {
+                gross += amount;
+                let fee = (gross * 3 / 100).min(3 * self.bb);
+                amount -= fee - self.fee;
+                self.fee = fee;
+            }
             let best = eligible.iter().map(|&i| outcome.ranks[i]).max().unwrap();
             let winners: Vec<_> = eligible
                 .into_iter()
@@ -507,61 +529,12 @@ impl Table {
             .collect()
     }
 
-    fn bot_move(&self, i: usize, options: &Options) -> Move {
-        let [a, b] = self.seats[i].hole.unwrap();
-        let strength = if self.board.is_empty() {
-            let suited = a.suit() == b.suit();
-            match (a.rank(), b.rank()) {
-                (a, b) if a == b => {
-                    if a >= 10 {
-                        4
-                    } else {
-                        3
-                    }
-                }
-                (a, b) if a.max(b) >= 13 && a.min(b) >= 9 => 3,
-                (a, b) if a.max(b) >= 11 || (a.abs_diff(b) <= 2 && suited) => 2,
-                _ => 1,
-            }
-        } else {
-            let rank = best_rank([a, b], &self.board);
-            match rank.0[0] {
-                0 => 1,
-                1 => 2,
-                2 => 3,
-                _ => 4,
-            }
-        };
-        let mut rng = rand::rng();
-        if options.may_raise
-            && options.min_to <= options.max_to
-            && (strength >= 3 && rng.random_bool(0.55)
-                || options.owed == 0 && rng.random_bool(0.08))
-        {
-            return Move::Raise(
-                options
-                    .max_to
-                    .min(options.min_to + (strength as i64 - 1) * SMALL_BLIND),
-            );
-        }
-        if options.owed == 0 {
-            Move::Check
-        } else if strength >= 3
-            || options.call <= BIG_BLIND
-            || (strength == 2 && options.call <= self.seats[i].stack / 4)
-        {
-            Move::Call
-        } else {
-            Move::Fold
-        }
-    }
-
     fn advance(&mut self, now: Instant) {
         while let Some(i) = self.actor.filter(|_| now >= self.deadline) {
             let options = self.options(i);
             let bot = self.seats[i].user.is_none();
             let action = if bot {
-                self.bot_move(i, &options)
+                bots::choose(self, i, &options)
             } else if options.owed == 0 {
                 Move::Check
             } else {
@@ -622,7 +595,7 @@ impl Table {
             "status": if finished { "finished" } else if dealt { "playing" } else { "lobby" },
             "street": self.street.map(Street::label),
             "board": self.board.iter().map(|c| c.label()).collect::<Vec<_>>(),
-            "pot": pot,
+            "pot": pot, "fee":self.fee,
             "seats": seats, "you": viewer, "actor": self.actor, "turn": self.turn,
             "remaining_ms": (!finished).then(|| self.deadline.saturating_duration_since(now).as_millis() as u64),
             "dealer": dealt.then_some(self.dealer),
@@ -703,11 +676,8 @@ pub fn sweep(data: &Data) {
         }
         room.table.is_some() || room.last.is_some()
     });
-    tables.solo.retain(|&(g,u), table| {
-        table.advance(now);
-        if save_training(&data.db,g,u,table).is_err() { return true; }
-        !table.expires_at(now)
-    });
+    // Private hands pause on the human turn. Eviction only drops the memory cache.
+    tables.solo.retain(|_, t| now < t.deadline + RESULT_TIME);
 }
 
 fn is_current(table: &Table, body: &Value) -> bool {
@@ -743,76 +713,6 @@ fn player_move(
         _ => return Err("Неизвестное действие в покере.".into()),
     };
     table.play(i, action, now)
-}
-
-fn save_training(db:&Database, g:u64, u:u64, table:&Table) -> rusqlite::Result<()> {
-    if let Some(outcome) = &table.outcome {
-        let stake = table.seats[0].committed;
-        let paid = outcome.awards[0] + outcome.returns[0];
-        crate::profile::record(&db.lock(), g, u, crate::profile::ResultRow {
-            game:"poker", key:&table.id.to_string(), stake, paid, score:(paid-stake).signum() as i32
-        })?;
-    }
-    Ok(())
-}
-
-fn training(
-    db: &Database,
-    tables: &mut Tables,
-    guild: u64,
-    user: u64,
-    name: &str,
-    action: &str,
-    body: &Value,
-    now: Instant,
-) -> Result<Value, String> {
-    let key = (guild, user);
-    if let Some(table) = tables.solo.get_mut(&key) {
-        table.advance(now);
-        save_training(db,guild,user,table).map_err(|_| "Не удалось записать тренировку.")?;
-    }
-    if tables
-        .solo
-        .get(&key)
-        .is_some_and(|table| table.expires_at(now))
-    {
-        tables.solo.remove(&key);
-    }
-    if action == "solo_start" {
-        let mut stacks = vec![TRAINING_STACK; 2];
-        let mut dealer = rand::rng().random_range(0..2);
-        if let Some(previous) = tables.solo.get(&key) {
-            if previous.outcome.is_none() {
-                return Err("Сначала завершите текущую раздачу.".into());
-            }
-            if !is_current(previous, body) {
-                return Err("Раздача уже изменилась.".into());
-            }
-            let previous_stacks = previous.cashouts();
-            if previous_stacks.iter().all(|&chips| chips > 0) {
-                stacks = previous_stacks;
-            }
-            dealer = 1 - previous.dealer;
-        }
-        let seats = vec![
-            Seat::new(Some(user), name.into(), stacks[0], None),
-            Seat::new(None, "Malfoid".into(), stacks[1], None),
-        ];
-        let mut table = Table::new(rand::random(), seats, now);
-        table.deal(dealer, now);
-        tables.solo.insert(key, table);
-    } else if action != "state" {
-        let table = tables
-            .solo
-            .get_mut(&key)
-            .ok_or("Тренировочная раздача ещё не началась.")?;
-        player_move(table, user, action, body, now)?;
-        save_training(db,guild,user,table).map_err(|_| "Не удалось записать тренировку.")?;
-    }
-    Ok(json!({
-        "mode": "solo", "small_blind": SMALL_BLIND, "big_blind": BIG_BLIND,
-        "training_stack": TRAINING_STACK, "table": tables.solo.get(&key).map(|table| table.snapshot(user, now)),
-    }))
 }
 
 struct Online<'a> {
@@ -981,7 +881,7 @@ pub fn handle(
     let mut tables = data.poker.lock();
     let now = Instant::now();
     match body["mode"].as_str() {
-        Some("solo") => Ok(training(&data.db, &mut tables, guild, user, name, action, body, now)),
+        Some("solo") => bots::handle(data, &mut tables, guild, user, name, action, body, now),
         None | Some("online") => {
             let online = Online {
                 data,
@@ -1319,15 +1219,13 @@ mod tests {
                 .unwrap()
                 .unwrap()
         };
-        let started = solo(user, "solo_start", json!({"mode":"solo"}));
+        let started = solo(user, "solo_start", json!({"mode":"solo","bots":1}));
         assert_eq!(started["table"]["seats"][1]["bot"], true);
         assert!(solo(user + 1, "state", json!({"mode":"solo"}))["table"].is_null());
         {
             let mut games = data.poker.lock();
             let table = games.solo.get_mut(&(guild, user)).unwrap();
-            if table.actor == Some(1) {
-                table.advance(table.deadline);
-            }
+            table.deadline = Instant::now();
         }
         let state = solo(user, "state", json!({"mode":"solo"}));
         let hand = &state["table"];
@@ -1359,5 +1257,62 @@ mod tests {
             .unwrap();
         assert_eq!(wallets, 0);
         assert_eq!(wagers::refund(&data.db, None).unwrap(), 0);
+    }
+
+    #[test]
+    fn private_rake_caps_once_excluding_uncalled_and_preflop() {
+        for (put,flop,expected) in [([100,100,900],true,9),([3000,3000,200],true,60),([100,100,900],false,0)] {
+            let mut t=table(&[3000;3]);
+            t.bb=20;
+            t.session=json!({});
+            for (s,n) in t.seats.iter_mut().zip(put) {
+                s.committed=n;
+                s.stack=3000-n;
+            }
+            if flop {t.board=(10..=14).map(|r| card(r,0)).collect();}
+            else {t.seats[0].folded=true;t.seats[1].folded=true;}
+            t.finish(Instant::now());
+            assert_eq!(t.fee,expected);
+            assert_eq!(t.cashouts().iter().sum::<i64>()+expected,9000);
+        }
+    }
+
+    #[test]
+    fn private_paid_reconnect_and_single_cashout() {
+        let data=data();
+        data.db.wallet(5,12,"Player",5000).unwrap();
+        let call=|action,mut b:Value|{
+            b["mode"]=json!("solo");
+            handle(&data,5,12,"Player",action,&b).unwrap()
+        };
+        for bad in [json!({"bots":10}),json!({"bots":0}),json!({"level":0,"tier":1}),json!({"level":1,"tier":4}),json!({"level":2,"tier":6})] {
+            assert!(call("solo_start",bad).is_err());
+        }
+        let start=call("solo_start",json!({"bots":1,"level":2,"tier":1})).unwrap();
+        assert_eq!(start["balance"],3000);
+        let id=&start["table"]["id"];
+        data.poker.lock().solo.clear();
+        let restored=call("state",json!({})).unwrap();
+        assert_eq!(restored["table"]["seats"],start["table"]["seats"]);
+        assert!(call("solo_leave",json!({"table_id":id})).is_err());
+        data.poker.lock().solo.get_mut(&(5,12)).unwrap().deadline=Instant::now();
+        let t=call("state",json!({})).unwrap();
+        let result=call("fold",json!({"table_id":id,"turn":t["table"]["turn"]})).unwrap();
+        data.poker.lock().solo.clear();
+        let exit=call("solo_leave",json!({"table_id":id})).unwrap();
+        assert_eq!(exit["returned"],result["table"]["seats"][0]["stack"]);
+        let raw:String=data.db.lock().query_row("SELECT detail FROM poker_review46 WHERE g=5 AND u=12",[],|row|row.get(0)).unwrap();
+        let review:Value=serde_json::from_str(&raw).unwrap();
+        assert_eq!(review["cards"],start["table"]["seats"][0]["cards"]);
+        assert_eq!(review["decisions"][0]["action"],"fold");
+        assert_eq!(review["decisions"][0]["visible"],json!([]));
+        assert!(review.get("deck").is_none() && review.get("seats").is_none());
+        assert_eq!(exit["balance"],5000+exit["net"].as_i64().unwrap());
+        assert!(call("solo_leave",json!({"table_id":id})).is_err());
+        assert_eq!(call("state",json!({})).unwrap()["balance"],exit["balance"]);
+        let full=call("solo_start",json!({"bots":9})).unwrap();
+        let seats=full["table"]["seats"].as_array().unwrap();
+        assert_eq!(seats.len(),10);
+        assert!(seats[1..].iter().all(|s|s["cards"].is_null() && s["name"]!="Malfoid"));
     }
 }

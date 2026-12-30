@@ -880,7 +880,7 @@ const Libertify = (() => {
       } else {
         tracks = demoTracks;
         playlists = demoPlaylists;
-        catalogStatus = "Демокаталог · оригинальные инструментальные фрагменты";
+        catalogStatus = "Подборка инструментальных фрагментов";
       }
       spotifyIds = new Map(tracks.filter(track => track.spotifyId).map(track => [track.id, track.spotifyId]));
       const featured = collection();

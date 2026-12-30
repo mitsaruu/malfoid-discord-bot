@@ -1008,3 +1008,19 @@ body[data-game="cases"] .activity-content { padding: 0; }
   .case-view { padding-inline: 12px; }
   .cases-history { padding-inline: 12px; }
 }
+
+@media(min-width:1050px){.cases-grid:has([data-case="archive"]){grid-template-columns:repeat(5,minmax(0,1fr))}}
+.case-theme[data-case="archive"]{--case-color:#ffd896}
+.case-theme[data-case="archive"] .case-art{background:url("archive.svg") center/contain no-repeat,radial-gradient(closest-side,#206653aa,transparent)}
+[data-pet-image][data-kind46="onyx"]{background:url("emblem21.webp") center/contain no-repeat}
+[data-pet-image][data-kind46="huang"]{background:url("emblem22.webp") center/contain no-repeat}
+:is(.case-reel-card,.case-pet,.case-result)[data-rarity="beyond"]{--rarity-band:linear-gradient(115deg,#79f7e3,#ceff74);--drop-color:#ceff74}
+#cases-pity46{color:var(--cases-muted,#b0beb6);font-size:.875rem;line-height:1.55}
+#cases-result-rarity i{display:inline-block;font-style:normal;color:#ffda8b}
+#cases-result-rarity i:first-child{margin-left:8px}
+@media(prefers-reduced-motion:no-preference){
+ #cases-result-rarity i{animation:winStar46 .4s cubic-bezier(.15,.83,.4,1.35) both}
+ @keyframes winStar46{from{opacity:0;transform:translateY(6px) scale(.1) rotate(-35deg)}}
+ [data-kind46="huang"]:not([hidden]){animation:hover46 4s ease-in-out infinite}
+ @keyframes hover46{50%{transform:translateY(-3%) rotate(1deg)}}
+}

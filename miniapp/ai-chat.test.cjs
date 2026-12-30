@@ -225,7 +225,7 @@ test("an open chat refreshes exhausted quota automatically at the server reset t
   assert.equal(get("ai-model-hydrogen").disabled, false);
   assert.equal(get("ai-send").disabled, false);
   assert.equal(prompt.value, "Draft");
-  assert.match(get("ai-quota").textContent, /Hydrogen.*5 из 5/);
+  assert.match(get("ai-quota").textContent, /Malfoid Pro.*5 из 5/);
 });
 
 test("changing either choice starts a new request and minimal is exclusive to Flash-Lite", async t => {
@@ -357,3 +357,59 @@ test("stream frames survive split UTF-8 bytes and unconfirmed results fail", asy
   assert.equal(result.id,5);
   await assert.rejects(read(reply([{delta:"текст"}]),()=>{}), /Связь/);
 });
+
+for (const key of ["ultra", "uncensored"]) {
+  test(key + " costs 40, stays selected and does not fall back to Air", async t => {
+    const calls = [];
+    const budget = { ...quota, energy:40, capacity:40, basic_cost:2, pro_cost:20, remaining:2, ultra_cost:40, uncensored_cost:40 };
+    const {view,get}=fixture(async(path,body)=>{
+      if(path==="api/ai")return {chats:[],memory:"",quota:budget};
+      calls.push(body);
+      return {chat:{id:"one",title:"Test"},turns:[{id:"one",model:key,prompt:"Hi",answer:"Hello"}],quota:{...budget,energy:0,remaining:0}};
+    });
+    t.after(()=>view.disconnect("Done"));
+    view.show();await settle();
+    change(get("ai-model"),key);
+    change(get("ai-prompt"),"Hi","input");
+    assert.match(get("ai-quota").textContent,/40\/40.*40/);
+    assert.equal(get("ai-thinking").disabled,false);
+    assert.equal(get("ai-thinking").value,"medium");
+    get("ai-composer").dispatchEvent(new Event("submit",{cancelable:true}));
+    await settle();
+    assert.equal(calls[0].model,key);
+    assert.equal(get("ai-model").value,key);
+    change(get("ai-prompt"),"Again","input");
+    assert.equal(get("ai-send").disabled,true);
+  });
+}
+
+for (const level of ["none", "minimal", "low", "medium", "high", "xhigh"]) {
+  test("Uncensored submits " + level + " only for that model", async t => {
+    const calls = [];
+    const {view,get}=fixture(async(path,body)=>{
+      if(path==="api/ai")return {chats:[],memory:"",quota:{...quota,capacity:80,energy:80}};
+      calls.push(body);
+      throw new Error("Offline");
+    });
+    t.after(()=>view.disconnect("Done"));
+    view.show();await settle();
+    const m=get("ai-model"), effort=get("ai-thinking");
+    change(m,"uncensored");
+    assert.equal(get("ai-chat").dataset.model, "uncensored");
+    assert.equal(effort.value,"medium");
+    assert.equal(get("ai-thinking-minimal").disabled,false);
+    assert.equal(get("ai-thinking-none").hidden,false);
+    change(effort,level);
+    change(m,"ultra");
+    assert.equal(get("ai-chat").dataset.model, "ultra");
+    assert.equal(effort.value,"medium");
+    assert.equal(get("ai-thinking-xhigh").hidden,true);
+    change(m,"uncensored");
+    assert.equal(effort.value,level);
+    change(get("ai-prompt"),"Hello","input");
+    get("ai-composer").dispatchEvent(new Event("submit",{cancelable:true}));
+    await settle();
+    assert.equal(calls[0].model,"uncensored");
+    assert.equal(calls[0].thinking,level);
+  });
+}

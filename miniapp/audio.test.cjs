@@ -83,18 +83,15 @@ test('mute and volume survive reopening and muting stops a flight loop', async (
   stop();
 });
 
-test('touch and disabled controls stay silent on hover, and hiding stops active audio', async () => {
+test('hover and focus never start playback, and hiding stops active audio', async () => {
   const f = fixture();
   const button = { disabled: false, getAttribute: () => null };
   const event = { isTrusted: true, target: { closest: () => button } };
   await f.listeners.get('click')({ ...event, target: { closest: () => null } });
-  f.listeners.get('pointerover')({ ...event, pointerType: 'touch' });
-  button.disabled = true;
-  f.listeners.get('pointerover')({ ...event, pointerType: 'mouse' });
+  assert.equal(f.listeners.has('pointerover'), false);
+  assert.equal(f.listeners.has('focusin'), false);
   assert.equal(f.events.length, 0);
-  button.disabled = false;
-  f.listeners.get('pointerover')({ ...event, pointerType: 'mouse' });
-  f.listeners.get('pointerover')({ ...event, pointerType: 'mouse' });
+  await f.listeners.get('click')(event);
   assert.equal(f.events.length, 1);
   f.volume.value = '32';
   f.listeners.get('volume:input')();
@@ -118,7 +115,6 @@ test('slots navigation and controls are silent', async () => {
   f.document.body.dataset.game = 'slots';
   const control = { isTrusted: true, target: { closest: () => ({}) } };
   await f.listeners.get('click')(control);
-  f.listeners.get('pointerover')({ ...control, pointerType: 'mouse' });
   assert.equal(f.events.length, 0);
 });
 
@@ -184,16 +180,15 @@ test('menu keeps its synthesized loop when the supplied track is unavailable', a
   assert.equal(f.events.length, 2);
 });
 
-test('keyboard focus and activation have one distinct cue each, and fast repeated sounds are limited', async () => {
+test('keyboard focus stays silent until activation, and fast repeated sounds are limited', async () => {
   const f = fixture();
   const button = { disabled: false, getAttribute: () => null };
   const event = { isTrusted: true, target: { closest: () => button } };
   await f.listeners.get('click')({ ...event, target: { closest: () => null } });
   f.listeners.get('keydown')({ isTrusted: true, key: 'Tab' });
-  f.listeners.get('focusin')(event);
+  assert.equal(f.events.length, 0);
   await f.listeners.get('click')(event);
-  assert.equal(f.events.length, 2);
-  assert.notEqual(f.events[0].buffer, f.events[1].buffer);
+  assert.equal(f.events.length, 1);
   for (let i = 0; i < 20; i++) f.audio.play('roulette.tick');
   assert.ok(f.events.length < 10);
 });

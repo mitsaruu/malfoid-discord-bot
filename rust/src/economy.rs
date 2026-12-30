@@ -137,14 +137,14 @@ fn recent_income(tx: &Transaction<'_>, wallet: Wallet<'_>, now: f64) -> rusqlite
     )
 }
 
-struct Claim {
+pub(crate) struct Claim {
     base: i64,
     bonus: i64,
     balance: i64,
 }
 
 impl Claim {
-    fn total(&self) -> i64 {
+    pub(crate) fn total(&self) -> i64 {
         self.base + self.bonus
     }
 }
@@ -162,20 +162,24 @@ fn claim_work(
     time: f64,
     cooldown: i64,
 ) -> rusqlite::Result<Result<Claim, (i64, f64)>> {
-    database.transaction(|tx| {
+    database.transaction(|tx| work_on(tx,wallet,earned,time,cooldown))
+}
+
+pub(crate) fn work_on(tx:&Transaction<'_>,wallet:Wallet<'_>,earned:i64,time:f64,cooldown:i64) -> rusqlite::Result<Result<Claim,(i64,f64)>> {
         let (balance, last_work) = wallet.open(tx)?;
         let remaining = last_work + cooldown as f64 - time;
         if remaining > 0.0 {
             return Ok(Err((balance, remaining)));
         }
         let bonus = (recent_income(tx, wallet, time)? / (INCOME_DAYS * 20)).min(WORK_BONUS_CAP);
-        let claim = credit_claim(tx, wallet, earned, bonus)?;
+        let mut claim = credit_claim(tx, wallet, earned, bonus)?;
         tx.execute(
             "UPDATE economy SET last_work = ?3 WHERE guild_id = ?1 AND user_id = ?2",
             params![wallet.guild as i64, wallet.user as i64, time],
         )?;
+        crate::v46::log(tx, wallet, "coins", claim.total(), "Подработка")?;
+        claim.balance=wallet.open(tx)?.0;
         Ok(Ok(claim))
-    })
 }
 
 fn claim_daily(
@@ -185,7 +189,11 @@ fn claim_daily(
     today: NaiveDate,
     time: f64,
 ) -> rusqlite::Result<Result<(i64, Claim), i64>> {
-    database.transaction(|tx| {
+    database.transaction(|tx| daily_on(tx,wallet,economy,today,time))
+}
+
+pub(crate) fn daily_on(tx:&Transaction<'_>, wallet:Wallet<'_>, economy:&EconomySettings, today:NaiveDate, time:f64)
+    -> rusqlite::Result<Result<(i64, Claim), i64>> {
         let last = tx.query_row(
             "SELECT last_day, streak FROM daily_bonus WHERE guild_id = ?1 AND user_id = ?2",
             params![wallet.guild as i64, wallet.user as i64],
@@ -196,14 +204,16 @@ fn claim_daily(
         };
         wallet.open(tx)?;
         let bonus = (recent_income(tx, wallet, time)? / (INCOME_DAYS * 10)).min(DAILY_BONUS_CAP);
-        let claim = credit_claim(tx, wallet, economy.daily_reward(streak), bonus)?;
+        let perks=crate::summon46::benefits(tx,wallet.guild,wallet.user)?;
+        let claim = credit_claim(tx, wallet, perks.daily(economy.daily_reward(streak)), perks.daily(bonus))?;
         tx.execute(
             "INSERT INTO daily_bonus (guild_id, user_id, last_day, streak) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (guild_id, user_id) DO UPDATE SET last_day = excluded.last_day, streak = excluded.streak",
             params![wallet.guild as i64, wallet.user as i64, today.to_string(), streak],
         )?;
+        crate::v46::log(tx,wallet,"coins",claim.total(),"Ежедневный бонус")?;
+        crate::v46::quests::record(tx,wallet,time as i64,"bonus","day")?;
         Ok(Ok((streak, claim)))
-    })
 }
 
 fn transfer_money(

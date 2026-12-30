@@ -74,6 +74,12 @@ async fn publish_one(
     http: &serenity::Http, data: &Data, guild: u64, channel: u64, previous: Option<&str>, note: &Note,
 ) -> Result<bool, Error> {
     let message = serenity::CreateMessage::new().embed(embed(note)).allowed_mentions(serenity::CreateAllowedMentions::new());
+    let message = if note.id == "v46" && data.miniapp_ready() {
+        message.components(vec![serenity::CreateActionRow::Buttons(vec![
+            serenity::CreateButton::new("malfoid:patch46")
+                .label("Подробнее в Mini App").style(serenity::ButtonStyle::Primary)
+        ])])
+    } else { message };
     if let Err(error) = serenity::ChannelId::new(channel)
         .send_message(http, delivery_message(message, nonce(guild, channel, &note.id))).await
     {

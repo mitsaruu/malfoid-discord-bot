@@ -1,0 +1,9 @@
+.snowLayer46{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.snowLayer46[hidden],.snowPad46[hidden],.snowDock46[hidden],.snowTools46[hidden]{display:none}
+.snowTools46,.snowDock46{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.snowTools46{margin-inline-start:auto}
+.snowTools46 .snowBtn46,.snowDock46 .snowBtn46{display:inline-flex;align-items:center;justify-content:center;min-height:36px;font-family:inherit;font-weight:600;font-size:13px;line-height:1.3;color:#d0edfa;background:#172b32;border:1px solid #395259;border-radius:11px;padding:8px 11px;cursor:pointer}
+.snowTools46 .snowBtn46:is(:hover,[aria-pressed=true]),.snowDock46 .snowBtn46:hover{background:#284553}
+.snowDock46{position:fixed;inset:auto 12px calc(66px + env(safe-area-inset-bottom)) auto;z-index:12;padding:8px;background:#102127e8;border:1px solid #426871;border-radius:16px}
+.snowPad46{position:fixed;bottom:0;left:0;right:0;height:41px;touch-action:none;cursor:grab;z-index:11}
+@media(max-width:680px){.snowTools46{grid-column:1/-1;width:100%;margin:0}.snowTools46 .snowBtn46{flex:1;font-size:12px}.snowDock46{inset:calc(10px + env(safe-area-inset-top)) 12px auto auto}}

@@ -145,20 +145,25 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
         return file(&app, &name, content_type).await;
     }
     match name.as_str() {
-        "v44.js" => file(&app,&name,"application/javascript; charset=utf-8").await,
-        "v44.css" => file(&app,&name,"text/css; charset=utf-8").await,
+        "lightweight-charts-LICENSE.txt" => file(&app,&name,"text/plain; charset=utf-8").await,
+        "bank-extra46.js" | "terminal46.js" | "lightweight-charts-5.0.9.js" | "winter46.js" | "edition46.js" | "recap46.js" | "v44.js" => file(&app,&name,"application/javascript; charset=utf-8").await,
+        "winter46.css" | "edition46.css" | "recap46.css" | "v44.css" => file(&app,&name,"text/css; charset=utf-8").await,
         "stills.webp" => file(&app,&name,"image/webp").await,
         "v40.html" => file(&app,&name,"text/html; charset=utf-8").await,
         "v40-banner.png" | "v40-medals.png" => file(&app,&name,"image/png").await,
         "v38.html" => file(&app, &name, "text/html; charset=utf-8").await,
         "v38.js" | "v38-wheel.js" => file(&app, &name, "application/javascript").await,
-        "v38.css" | "v38-win.css" | "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
+        "v38.css" | "v38-win.css" | "library.css" | "forecasts.css" | "exchange.css" | "style.css" | "ai-chat.css" | "weather.css" | "cases.css" | "cases-trades.css" | "word-rating.css" | "rocket.css" | "casino.css" | "poker.css" | "roulette.css" | "coinflip.css" | "durak.css" | "durak_online.css" =>
             file(&app, &name, "text/css; charset=utf-8").await,
         "announcements.js" | "profile.js" | "library.js" | "dealer.js" | "dealer-scene.js" | "forecasts.js" | "exchange.js" | "app.js" | "ai-chat.js" | "weather.js" | "audio.js" | "game_avatars.js" | "cases.js" | "cases-inventory.js" | "cases-upgrade.js" | "cases-contract.js" | "cases-leaderboard.js" | "cases-trades.js" | "word-rating.js" | "rocket.js" | "mines.js" | "casino_slots.js" | "poker.js" | "table_blackjack.js" | "roulette.js" | "coinflip.js" | "durak.js" | "durak_online.js" =>
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
+        "archive.svg" | "durak46.svg" => file(&app,&name,"image/svg+xml").await,
+        "malfoid46.png" | "thorn46.png" | "shadow21.png" | "shadow22.png" => file(&app,&name,"image/png").await,
+        "town46.webp" | "smirk46.webp" | "campus46.webp" | "emblem21.webp" | "emblem22.webp" | "library46.webp" | "night46.webp" |
         "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "lobby-classic.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "starship16.png" | "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
+        "drop46-legendary.mp3" | "drop46-mythic.mp3" | "drop46-arcane.mp3" | "drop46-beyond.mp3" | "drop46-summonGold.mp3" | "drop46-summonWand.mp3" | "drop46-summonPurple.mp3" | "drop46-summonBlue.mp3" | "drop46-summonPet.mp3" | "drop46-summonStar.mp3" | "drop46-summonBook.mp3" |
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
         "case-secret-explosion.mp4" => file(&app, &name, "video/mp4").await,
@@ -188,7 +193,7 @@ fn byte_range(headers: &HeaderMap) -> Option<&str> {
 }
 
 async fn pet_art(State(app): State<App>, Path(name): Path<String>) -> Response {
-    let Some(pet) = name.strip_suffix(".webp").and_then(pets::find_species).filter(|pet| pet.rarity != "secret") else {
+    let Some(pet) = name.strip_suffix(".webp").and_then(pets::find_species).filter(|pet| pet.key != "stellochka") else {
         return StatusCode::NOT_FOUND.into_response();
     };
     file(&app, &format!("pets/{}.webp", pet.key), "image/webp").await
@@ -289,10 +294,30 @@ async fn feedback(State(app): State<App>, headers: HeaderMap, Json(body): Json<V
 }
 
 async fn rewards(State(app):State<App>, headers:HeaderMap, Json(body):Json<Value>)->Reply {
- let (_,s)=app.authorized(&headers,Some("games"),false).await?;
+ let (_,s)=app.authorized(&headers,Some("games"),body["studio"]=="spark_buy"||body["claim"].is_number()).await?;
  let w=s.wallet(&app.data);
  let out=if body["studio"].is_string(){crate::studio::run(&app.data.db,w,&body)}else{crate::rewards::read(&app.data.db,w,&body)}.map_err(failed)?;
  Ok(private_json(out))
+}
+
+async fn edition46(State(app):State<App>,headers:HeaderMap,Json(body):Json<Value>)->Reply {
+    let action=body["action"].as_str().unwrap_or("state");
+    let (_,s)=app.authorized(&headers,Some("games"),action!="state").await?;
+    if matches!(action,"work"|"daily"){check_game_channel(&app.data,&s,action)?;}
+    let mut v=crate::v46::request(&app.data.db,s.wallet(&app.data),&app.data.economy,&body).map_err(failed)?;
+    if let Some(reason)=v["error"].as_str(){return Err(json_error(reason,StatusCode::CONFLICT));}
+    if v["draws"].as_array().is_some_and(|items|items.iter().any(|d|d["id"]==2)) {
+        if let Some(art)=pets::secret_pet_art(&app.data).await {
+            v["sprite"]=json!(base64::engine::general_purpose::STANDARD.encode(art));
+        }
+    }
+    Ok(private_json(v))
+}
+
+async fn recap46(State(app): State<App>, headers: HeaderMap) -> Reply {
+    let (_,s)=app.authorized(&headers,Some("games"),false).await?;
+    let result=crate::recap46::summary(&app.data.db.lock(),s.guild,s.user).map_err(failed)?;
+    Ok(private_json(result))
 }
 
 async fn player_profile(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
@@ -378,11 +403,18 @@ async fn token(State(app): State<App>, Json(body): Json<Value>) -> Reply {
     let mut session = Session {
         guild, user, name: name.clone(), face: member.face(), channel, parent, created: now, checked: now, lang, playing: None,
     };
-    check_game_channel(&app.data, &session, "games")?;
-    let game = app.data.boards.take_word_link(guild, user, channel).await.map(|lang| {
+    let patch = app.data.boards.take_patch(guild,user,channel).await;
+    if let Err(denied)=check_game_channel(&app.data,&session,"games") {
+        // Only the static release notes may open from a non-game channel.
+        if patch {
+            return Ok(private_json(json!({"access_token":access_token,"game":"patch46","read_only":true})));
+        }
+        return Err(denied)
+    }
+    let game = if patch {Some("patch46")} else {app.data.boards.take_word_link(guild, user, channel).await.map(|lang| {
         session.lang = lang;
         "words"
-    });
+    })};
     let pass = Alphanumeric.sample_string(&mut rand::rng(), 32);
     {
         let mut sessions = locked(&app.sessions);
@@ -402,13 +434,13 @@ async fn token(State(app): State<App>, Json(body): Json<Value>) -> Reply {
 fn case_pet(pet: &pets::Species) -> Value {
     json!({
         "key": pet.key, "name": pet.name, "emoji": pet.emoji,
-        "rarity": pet.rarity, "rarity_name": pets::rarity_of(pet).name,
+        "rarity": pet.rarity, "rarity_name": pets::rarity_of(pet).name, "stars":pet.tier()+1,
     })
 }
 
 fn public_case_pet(pet: &pets::Species) -> Value {
-    if pet.rarity == "secret" {
-        json!({ "name": "Секретный питомец", "rarity": "secret", "emoji": "?" })
+    if pet.special() {
+        json!({ "name": format!("{} питомец",pets::rarity_of(pet).name), "rarity": pet.rarity, "emoji": "?" })
     } else {
         case_pet(pet)
     }
@@ -416,7 +448,7 @@ fn public_case_pet(pet: &pets::Species) -> Value {
 
 fn inventory_full(data: &crate::Data, session: &Session) -> Result<bool, Response> {
     let count = crate::db::Database::pet_count_on(&data.db.lock(), session.guild, session.user).map_err(failed)?;
-    Ok(count >= data.pets.max_pets)
+    Ok(count >= crate::pets46::capacity(&data.db.lock(),session.guild,session.user,data.pets.max_pets).map_err(failed)?)
 }
 
 async fn cases_catalogue(State(app): State<App>, headers: HeaderMap) -> Reply {
@@ -428,18 +460,28 @@ async fn cases_catalogue(State(app): State<App>, headers: HeaderMap) -> Reply {
     } else {
         None
     };
-    let cases = Case::ALL.map(|case| {
+    let premium=crate::v46::premium(&app.data.db.lock(),session.guild,session.user).map_err(failed)?;
+    let cases = Case::ALL.into_iter().map(|case| ->rusqlite::Result<Value>{
         let price = app.data.pets.case_prices[case as usize];
-        let pets: Vec<_> = case.species().map(case_pet).collect();
-        json!({
-            "id": case.key(),
+        let c=app.data.db.lock();
+        let pity=crate::pets46::progress(&c,session.guild,session.user,case)?;
+        let pets=case.species().map(|pet| {
+            let mut item=case_pet(pet);
+            let count=pets::SPECIES.iter().filter(|s|s.rarity==pet.rarity).count();
+            item["chance"]=json!(pets::rarity_of(pet).chances[case as usize]/count as f64);
+            let unlocked:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM pet_album WHERE guild_id=? AND user_id=? AND species=?)",rusqlite::params![session.guild as i64,session.user as i64,pet.key],|r|r.get(0))?;
+            item["hidden"]=json!(pet.special() && !unlocked);
+            Ok(item)
+        }).collect::<rusqlite::Result<Vec<Value>>>()?;
+        Ok(json!({
+            "id": case.key(),"pity":pity,"premium":premium,
             "name": case.title(),
             "price": crate::text::number(price),
             "cost": price.to_string(),
             "species_count": pets.len(),
             "pets": pets,
-        })
-    });
+        }))
+    }).collect::<rusqlite::Result<Vec<_>>>().map_err(failed)?;
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({
         "name": session.name, "balance": crate::text::number(balance), "cases": cases,
         "secret_unlocked": secret_unlocked, "secret_sprite": secret_sprite,
@@ -469,12 +511,13 @@ async fn cases_open(State(app): State<App>, headers: HeaderMap, Json(body): Json
     ))?;
     let mut response = json!({
         "pet": case_pet(pet),
+        "pity":crate::pets46::progress(&app.data.db.lock(),session.guild,session.user,kind).map_err(failed)?,
         "balance": crate::text::number(balance),
         "income": format!("{}/ч", crate::text::money_text(pets::income(pet, 1))),
         "sale_price": crate::text::money_text(pets::value(pet, 1)),
         "inventory_full": full,
     });
-    if pet.rarity == "secret" {
+    if pet.key == "stellochka" {
         if let Some(art) = pets::secret_pet_art(&app.data).await {
             response["sprite"] = json!(base64::engine::general_purpose::STANDARD.encode(art));
         }
@@ -486,10 +529,12 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
     let (_, session) = app.authorized(&headers, None, false).await?;
     let balance = words::balance(&app.data, session.guild, session.user).map_err(failed)?;
     let owned = app.data.db.user_pets(session.guild, session.user).map_err(failed)?;
-    let full = owned.len() as i64 >= app.data.pets.max_pets;
+    let capacity=crate::pets46::capacity(&app.data.db.lock(),session.guild,session.user,app.data.pets.max_pets).map_err(failed)?;
+    let full = owned.len() as i64 >= capacity;
     let owned = pets::sorted_pets(owned);
+    let perks=crate::summon46::benefits(&app.data.db.lock(),session.guild,session.user).map_err(failed)?;
     let hourly_income: i128 = owned.iter().filter(|(pet, _)| pet.inactive_since.is_none())
-        .map(|(pet, species)| i128::from(pets::income(species, pet.level))).sum();
+        .map(|(pet, species)| i128::from(perks.income(pets::income(species, pet.level)))).sum();
     let album: Vec<Value> = {
         let db = app.data.db.lock();
         let mut query = db.prepare("SELECT species FROM pet_album WHERE guild_id=?1 AND user_id=?2").map_err(failed)?;
@@ -505,9 +550,9 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
     let animals: Vec<_> = owned.iter().map(|(pet, species)| {
         let level = pet.level.max(1);
         let active = pet.inactive_since.is_none();
-        let income_rate = pets::income(species, level);
+        let income_rate = perks.income(pets::income(species, level));
         let upgrade_price = (level < pets::MAX_PET_LEVEL)
-            .then(|| crate::text::money_text(pets::feed_cost(species, level)));
+            .then(|| crate::text::money_text(perks.feed(pets::feed_cost(species, level))));
         json!({
             "id": pet.id.to_string(),
             "pet": case_pet(species),
@@ -519,14 +564,14 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
             "sale_price": pets::value(species, level).to_string(),
         })
     }).collect();
-    let targets: Vec<_> = pets::SPECIES.iter().filter(|species| species.rarity != "secret").map(|species| json!({
+    let targets: Vec<_> = pets::SPECIES.iter().filter(|species| !species.special()).map(|species| json!({
         "pet": case_pet(species), "sale_price": pets::value(species, 1).to_string(),
         "income": format!("{}/ч", crate::text::money_text(pets::income(species, 1))),
     })).collect();
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({
         "album": album, "pets": animals, "balance": crate::text::number(balance), "secret_sprite": secret_sprite,
         "hourly_income": hourly_income.to_string(),
-        "inventory_full": full, "capacity": app.data.pets.max_pets, "active_limit": pets::ACTIVE_PET_LIMIT,
+        "inventory_full": full, "capacity": capacity, "active_limit": pets::ACTIVE_PET_LIMIT,
         "upgrade_targets": targets,
     }))).into_response())
 }
@@ -1463,6 +1508,8 @@ pub fn router(app: App) -> axum::Router {
         .route("/api/library", post(library))
         .route("/api/rewards", post(rewards))
         .route("/api/profile", post(player_profile))
+        .route("/api/recap46", get(recap46))
+        .route("/api/edition46",post(edition46).layer(DefaultBodyLimit::max(4096)))
         .route("/api/feedback", post(feedback).layer(DefaultBodyLimit::max(8192)))
         .route("/api/ai", get(ai_overview))
         .route("/api/ai/chats/{chat}", get(ai_chat))

@@ -20,6 +20,10 @@ pub fn schema(c: &Connection) -> Result<()> {
     CREATE TABLE IF NOT EXISTS btc_log(id INTEGER PRIMARY KEY,g INTEGER,u INTEGER,request TEXT,kind TEXT,
       price INTEGER,amount INTEGER,fee INTEGER,pnl INTEGER,at INTEGER,seen INTEGER, UNIQUE(g,u,request));
     CREATE INDEX IF NOT EXISTS btc_history ON btc_log(g,u,id);
+    CREATE INDEX IF NOT EXISTS btc_filtered ON btc_log(g,u,kind,id);
+    CREATE INDEX IF NOT EXISTS btc_recent ON btc_log(g,u,at);
+    CREATE TABLE IF NOT EXISTS btc_fee_tail(g INTEGER PRIMARY KEY,cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND 99));
+    CREATE TABLE IF NOT EXISTS btc_alert(g INTEGER,u INTEGER,target INTEGER,up INTEGER,hit INTEGER,stamp INTEGER,PRIMARY KEY(g,u));
     CREATE TABLE IF NOT EXISTS btc_cursor(id INTEGER PRIMARY KEY,seq INTEGER,ms INTEGER);
     CREATE TABLE IF NOT EXISTS btc_dust(g INTEGER,u INTEGER,cents INTEGER NOT NULL CHECK(cents BETWEEN 0 AND 99),PRIMARY KEY(g,u));
     CREATE TABLE IF NOT EXISTS btc_precision(version INTEGER PRIMARY KEY);
@@ -166,7 +170,17 @@ impl Entry<'_> {
         }
         tx.execute("INSERT INTO btc_log(g,u,request,kind,price,amount,fee,pnl,at,seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
         params![g,u,key,self.kind,t.price,self.amount,self.fee,self.pnl,t.ms/1000,key.is_some()])?;
-        Ok(tx.last_insert_rowid())
+        let id = tx.last_insert_rowid();
+        // Treasury entries are whole coins. Carry fractions forward per guild.
+        if self.fee > 0 {
+            let tail: i64 = tx.query_row("SELECT cents FROM btc_fee_tail WHERE g=?", [g], |r| r.get(0)).optional()?.unwrap_or(0);
+            let total = tail + self.fee;
+            tx.execute("INSERT OR REPLACE INTO btc_fee_tail VALUES(?,?)", (g,total % 100))?;
+            if total >= 100 {
+                tx.execute("INSERT INTO b46_fees(g,u,at,kind,n) VALUES(?,?,?,'exchange',?)", (g,u,t.ms/1000,total/100))?;
+            }
+        }
+        Ok(id)
     }
 }
 fn close(
@@ -210,8 +224,19 @@ fn process(tx: &Transaction, ticks: &[Tick], save: bool) -> Result<()> {
             Ok((Position::row(r)?, r.get::<_, i64>(7)?, r.get::<_, i64>(8)?))
         })?
         .collect::<Result<Vec<_>>>()?;
-    if !positions.is_empty() && save {
+    let mut watch = tx.prepare("SELECT g,u,target,up FROM btc_alert WHERE hit IS NULL")?;
+    let alerts = watch.query_map([], |r| Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,bool>(3)?)))?.collect::<Result<Vec<_>>>()?;
+    if (!positions.is_empty() || !alerts.is_empty()) && save && !ticks.is_empty() {
         checkpoint(tx, *ticks.last().unwrap())?;
+    }
+    for (g,u,target,up) in alerts {
+        if let Some(t) = ticks.iter().find(|t| if up { t.price >= target } else { t.price <= target }) {
+            if crate::v46::premium(tx,g as u64,u as u64)? {
+                tx.execute("UPDATE btc_alert SET hit=?,stamp=? WHERE g=? AND u=?", (t.price,t.ms,g,u))?;
+            } else {
+                tx.execute("DELETE FROM btc_alert WHERE g=? AND u=?", (g,u))?;
+            }
+        }
     }
     for (pos, g, u) in positions {
         for &t in ticks {
@@ -249,19 +274,41 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
             }
         };
     }
+    check!(b.get("symbol").is_none_or(|v| v == "BTC"), "Торги доступны только для BTC/USD.");
     let balance = w.open(tx)?.0;
     let (q, cost) = spot(tx, w)?;
     let position = position(tx, w)?;
     let (t, live) = market.quote();
     let p = t.price;
+    let owner = (w.guild as i64, w.user as i64);
+    if action == "alert" {
+        let target = num("target");
+        if target == 0 {
+            tx.execute("DELETE FROM btc_alert WHERE g=? AND u=?",owner)?;
+        } else {
+            check!(crate::v46::premium(tx,w.guild,w.user)?, "Для оповещений нужен Premium.");
+            check!(live && (1..=MAX_PRICE).contains(&target) && target != p, "Нужны свежая котировка и уровень, отличный от текущей цены.");
+            tx.execute("INSERT OR REPLACE INTO btc_alert(g,u,target,up) VALUES(?,?,?,?)",(owner.0,owner.1,target,target>p))?;
+            checkpoint(tx,t)?;
+        }
+        return Ok(Ok(json!({})));
+    }
     if action == "state" {
+        let premium = crate::v46::premium(tx, w.guild, w.user)?;
+        let alert = tx.query_row("SELECT target,up,hit,stamp FROM btc_alert WHERE g=? AND u=?", owner, |r| Ok(json!({
+            "target":r.get::<_,i64>(0)?, "up":r.get::<_,bool>(1)?, "hit":r.get::<_,Option<i64>>(2)?, "time":r.get::<_,Option<i64>>(3)?
+        }))).optional()?;
+        let scope = format!("{}:{}", w.guild, w.user);
         let pos=position.map(|a|json!({"id":a.id,"entry":a.entry,"stake":coins(a.stake),"margin":coins(a.margin()),"entryFee":coins(a.fee()),"exitFee":coins(a.settle(p).1),"leverage":a.lev,"sl":a.sl,"tp":a.tp,"liq":a.liquid(),"pnl":coins(a.settle(p).0-a.stake)}));
         let notice=tx.query_row("SELECT id,kind,pnl,price FROM btc_log WHERE g=? AND u=? AND seen=0 ORDER BY id LIMIT 1",(w.guild as i64,w.user as i64),
             |r|Ok(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,coins(r.get::<_,i64>(2)?),r.get::<_,i64>(3)?]))).optional()?;
+        let (realized,closed):(i64,i64)=tx.query_row(
+            "SELECT coalesce(sum(pnl),0),count(*) FROM btc_log WHERE g=? AND u=? AND at>unixepoch()-86400 AND at<=unixepoch() AND kind IN ('sell','close','liquidation','take','stop')",
+            owner, |r| Ok((r.get(0)?,r.get(1)?)))?;
         let gross = value(q, p);
         let rest = dust(tx, w.guild as i64, w.user as i64)?;
         return Ok(Ok(
-            json!({"live":live,"price":p,"time":t.ms,"balance":coins(balance.checked_mul(100).and_then(|b|b.checked_add(rest)).ok_or(rusqlite::Error::InvalidQuery)?),"sats":q,"cost":coins(cost),"net":coins(gross-round(gross as i128,1000)),"position":pos,"notice":notice}),
+            json!({"realizedDay":coins(realized),"closedDay":closed,"alert":alert,"premium":premium,"chartScope":scope,"live":live,"price":p,"time":t.ms,"balance":coins(balance.checked_mul(100).and_then(|b|b.checked_add(rest)).ok_or(rusqlite::Error::InvalidQuery)?),"sats":q,"cost":coins(cost),"net":coins(gross-round(gross as i128,1000)),"position":pos,"notice":notice}),
         ));
     }
     if action == "ack" {
@@ -271,17 +318,34 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
         )?;
         return Ok(Ok(json!({})));
     }
+    if action == "report" {
+        check!(crate::v46::premium(tx,w.guild,w.user)?, "Для отчёта нужен Premium.");
+        let before = b.get("before").and_then(Value::as_i64).unwrap_or(i64::MAX);
+        let mut stmt = tx.prepare("SELECT at,kind,price,amount,fee,pnl,id FROM btc_log WHERE g=? AND u=? AND id<? ORDER BY id DESC LIMIT 500")?;
+        let rows = stmt.query_map((owner.0,owner.1,before), |r| Ok(json!([
+            r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?,
+            coins(r.get(3)?),coins(r.get(4)?),coins(r.get(5)?),r.get::<_,i64>(6)?
+        ])))?.collect::<Result<Vec<_>>>()?;
+        return Ok(Ok(json!(rows)));
+    }
     if action == "history" {
-        let mut stmt=tx.prepare("SELECT at,kind,price,amount,fee,pnl FROM btc_log WHERE g=? AND u=? ORDER BY id DESC LIMIT 50")?;
+        let before=b.get("before").and_then(Value::as_i64).unwrap_or(i64::MAX);
+        let kind=b.get("kind").and_then(Value::as_str).unwrap_or("");
+        let mut stmt=tx.prepare(if kind.is_empty() {
+            "SELECT at,kind,price,amount,fee,pnl,id FROM btc_log WHERE g=?1 AND u=?2 AND id<?3 AND ?4='' ORDER BY id DESC LIMIT 51"
+        } else {
+            "SELECT at,kind,price,amount,fee,pnl,id FROM btc_log WHERE g=?1 AND u=?2 AND id<?3 AND kind=?4 ORDER BY id DESC LIMIT 51"
+        })?;
         let entries = stmt
-            .query_map((w.guild as i64, w.user as i64), |r| {
+            .query_map((owner.0,owner.1,before,kind), |r| {
                 Ok(json!([
                     r.get::<_, i64>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, i64>(2)?,
                     coins(r.get::<_, i64>(3)?),
                     coins(r.get::<_, i64>(4)?),
-                    coins(r.get::<_, i64>(5)?)
+                    coins(r.get::<_, i64>(5)?),
+                    r.get::<_, i64>(6)?
                 ]))
             })?
             .collect::<Result<Vec<_>>>()?;
@@ -365,7 +429,7 @@ fn trade(tx: &Transaction, market: &Market, w: Wallet, action: &str, b: &Value) 
                 let lev = num("leverage");
                 check!(
                     b["leverage"].as_i64().is_some()
-                        && matches!(lev.unsigned_abs(), 1 | 2 | 3 | 5 | 10 | 20),
+                        && matches!(lev.unsigned_abs(), 1 | 2 | 3 | 5 | 10),
                     "Недоступное плечо."
                 );
                 Position {

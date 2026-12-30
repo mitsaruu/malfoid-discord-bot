@@ -1,7 +1,7 @@
 "use strict";
 
 function createCaseReel(track, pets, renderCard) {
-  const weights = { common: 100, rare: 55, epic: 28, legendary: 12, mythic: 3, secret: 0.2 };
+  const weights = { common: 100, rare: 55, epic: 28, legendary: 12, mythic: 3, secret: 0.2, beyond: 0.02 };
   const groups = Object.entries(weights).map(([rarity, weight]) => ({
     pets: pets.filter((pet) => pet.rarity === rarity),
     weight,
@@ -139,7 +139,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
   const illustratedPets = new Set([
     "valera", "gena", "tolik", "frog", "arkady", "tamara", "boris",
     "igor", "edik", "zhorik", "hermes", "vasily", "lyudmila", "lion", "danya_dog",
-    "sergey", "foidka_romana", "fat_oleg",
+    "sergey", "foidka_romana", "fat_oleg", "shorts", "green", "onyx", "huang",
   ]);
   let pending = null;
   let historyTimer = null;
@@ -318,16 +318,16 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     if (version !== revealVersion) return;
     if (document.hidden) return;
     if (reducedMotion.matches || !secretVideo.src) {
-      if (withSound) playSound("secret");
+      if (withSound) playSound("arcane");
       return;
     }
     secretVideo.hidden = false;
     void secretVideo.play().then(
-      () => { if (version === revealVersion && withSound && !secretVideo.hidden) playSound("secret"); },
+      () => { if (version === revealVersion && withSound && !secretVideo.hidden) playSound("arcane"); },
       () => {
         if (version !== revealVersion || secretVideo.hidden) return;
         stopSecretVideo();
-        if (withSound) playSound("secret");
+        if (withSound) playSound("arcane");
       },
     );
   }
@@ -446,10 +446,16 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     showPetArt(container, { emoji: "?" }, "static/secret-pet-silhouette.webp");
   }
 
+  function concealed46(pet) {
+    return pet.hidden ?? (pet.rarity === "secret" && pet.key !== "onyx" && !secretUnlocked);
+  }
   function showReelPet(container, pet) {
-    if (pet.rarity !== "secret") showPetArt(container, pet);
-    else if (secretUnlocked) showPetArt(container, pet, secretSprite ? `data:image/webp;base64,${secretSprite}` : null);
-    else showSecretSilhouette(container);
+    if (concealed46(pet)) {
+      const file = pet.key === "onyx" ? "shadow21.png" : pet.key === "huang" ? "shadow22.png" : "secret-pet-silhouette.webp";
+      return showPetArt(container, { emoji: "?" }, "static/" + file);
+    }
+    const sprite = pet.key === "stellochka" && secretSprite;
+    showPetArt(container, pet, sprite ? "data:image/webp;base64," + sprite : undefined);
   }
 
   function renderReelCard(pet) {
@@ -463,13 +469,21 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     const cards = item.pets.map((pet) => {
       const card = petTemplate.content.firstElementChild.cloneNode(true);
       card.dataset.rarity = pet.rarity;
-      const concealed = pet.rarity === "secret" && !secretUnlocked;
+      const concealed = concealed46(pet);
       card.querySelector(".case-pet-name").textContent = concealed ? "?" : pet.name;
-      card.querySelector(".case-pet-rarity").textContent = pet.rarity_name;
+      const chance = typeof pet.chance === "number" ? " · " + pet.chance.toLocaleString("ru-RU", {maximumFractionDigits:5}) + "%" : "";
+      card.querySelector(".case-pet-rarity").textContent = pet.rarity_name + chance;
+      if (pet.stars) card.querySelector(".case-pet-name").textContent += "  " + "★".repeat(pet.stars);
       showReelPet(card, pet);
       return card;
     });
     petsGrid.replaceChildren(...cards);
+    const pity = root.querySelector("#cases-pity46");
+    if (pity && item.pity) {
+      pity.hidden = false;
+      pity.textContent = "Базовые шансы по видам. До гаранта «" + item.pity.rarity + "» или выше — " + item.pity.left +
+        (item.pity.beyond ? " · До запредельного — " + item.pity.beyond : "");
+    }
   }
 
   function showCase(item, focus = false) {
@@ -480,7 +494,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     if (item.pets.some((pet) => pet.rarity === "secret")) prepareSecretVideo();
     selectedCase = item;
     casePanel.dataset.case = item.id;
-    caseTitle.textContent = `${item.name} кейс`;
+    caseTitle.textContent = item.id === "archive" ? item.name : `${item.name} кейс`;
     openPrice.textContent = item.price;
     openUnit.textContent = coinForms[plural.select(Number(item.cost.slice(-2)))];
     renderContents(item);
@@ -506,7 +520,8 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     resultActions.hidden = !result;
     const full = inventoryFull && !current;
     openButton.disabled = purchaseBusy || warehouse.isMutating() || upgrade.isMutating() || contract.isMutating() || Boolean(anotherCase) || full;
-    fastButton.disabled = openButton.disabled;
+    fastButton.disabled = openButton.disabled || selectedCase.premium === false;
+    fastButton.textContent = selectedCase.premium === false ? "Быстро открыть · Premium" : "Быстро открыть";
     openLabel.textContent = current ? (purchaseBusy ? "Открываем…" : "Повторить запрос") : "Открыть";
     let message = purchaseMessage?.caseId === selectedCase.id ? purchaseMessage.text : "";
     if (opening) {
@@ -527,7 +542,16 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
       resultPanel.dataset.rarity = pet.rarity;
       resultPanel.toggleAttribute("data-fast", result.fast);
       resultName.textContent = pet.name;
-      resultRarity.textContent = pet.rarity_name;
+      if (resultRarity.dataset.starsFor !== String(result.request46)) {
+        resultRarity.textContent = pet.rarity_name;
+        resultRarity.dataset.starsFor = String(result.request46);
+        for (let i=0; i<pet.stars; ++i) {
+          const star = document.createElement("i");
+          star.textContent = "★";
+          star.style.animationDelay = (i * 110) + "ms";
+          resultRarity.append(star);
+        }
+      }
       resultIncome.textContent = income;
       resultSalePrice.textContent = salePrice;
       showPetArt(resultPanel, pet, sprite ? `data:image/webp;base64,${sprite}` : undefined);
@@ -535,7 +559,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
   }
 
   async function purchase(fast = false) {
-    if (!pending || !selectedCase || purchaseBusy || warehouse.isMutating() || upgrade.isMutating() || contract.isMutating() ||
+    if (!pending || !selectedCase || (fast && selectedCase.premium === false) || purchaseBusy || warehouse.isMutating() || upgrade.isMutating() || contract.isMutating() ||
         (pendingPurchase && pendingPurchase.case !== selectedCase.id)) return;
     const item = selectedCase;
     const isRetry = Boolean(pendingPurchase);
@@ -557,12 +581,16 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
       updateAccount(response);
       const wonSecret = response.pet.rarity === "secret";
       if (animation) await animation.land(response.pet, wonSecret ? (duration) => stopCaseSound?.(duration) : undefined);
-      if (activeOpening === opening) purchaseResult = { ...response, caseId: item.id, fast };
-      if (wonSecret) {
+      if (activeOpening === opening) purchaseResult = { ...response, request46: performance.now(), caseId: item.id, fast };
+      if (wonSecret && response.pet.key !== "onyx") {
         secretUnlocked = true;
         secretSprite = response.sprite || secretSprite;
-        if (selectedCase?.id === item.id) renderContents(selectedCase);
       }
+      for (const entry of casesById.values()) {
+        if (entry.id === item.id && response.pity) entry.pity = response.pity;
+        for (const pet of entry.pets || []) if (pet.key && pet.key === response.pet.key) pet.hidden = false;
+      }
+      if (selectedCase?.id === item.id) renderContents(selectedCase);
     } catch (error) {
       if (activeOpening === opening) stopSound();
       if (error.status === 400 || error.status === 409 || (!isRetry && [401, 403].includes(error.status))) {
@@ -582,7 +610,11 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
       if (visible) stopOpening();
       purchaseBusy = false;
       showPurchase();
-      if (visible && purchaseResult?.pet.rarity === "secret") void showSecretReveal(!fast);
+      if (visible && purchaseResult) {
+        const {rarity,key}=purchaseResult.pet;
+        if (rarity==="secret" && key!=="onyx") void showSecretReveal(!fast);
+        else if (!fast && ["legendary","mythic","secret","beyond"].includes(rarity)) playSound(rarity==="secret"?"arcane":rarity);
+      }
       warehouse.reload();
       upgrade.reload();
       contract.reload();
@@ -612,6 +644,7 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
     const emoji = container.querySelector("[data-pet-emoji]");
     const image = container.querySelector("[data-pet-image]");
     image.toggleAttribute("data-tall-sprite", pet.key === "fat_oleg" || pet.key === "hermes");
+    image.dataset.kind46 = pet.key || "";
     emoji.textContent = pet.emoji;
     emoji.hidden = false;
     image.hidden = true;
@@ -631,7 +664,8 @@ function createCasesView({ root, name, storageKey, catalogue, inventoryRequest, 
   function showHistoryArt(container, pet) {
     const secret = pet.rarity === "secret";
     container.toggleAttribute("data-secret", secret);
-    if (secret) showSecretSilhouette(container);
+    if (pet.rarity === "beyond") showPetArt(container, {emoji:"?"}, "static/shadow22.png");
+    else if (secret) showSecretSilhouette(container);
     else showPetArt(container, pet);
   }
 

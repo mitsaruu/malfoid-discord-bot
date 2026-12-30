@@ -13,6 +13,7 @@ pub fn prepare(c: &Connection) -> Result<()> {
  CREATE TRIGGER IF NOT EXISTS change44 AFTER UPDATE OF user_id,level ON pets WHEN OLD.user_id<>NEW.user_id OR OLD.level<>NEW.level BEGIN UPDATE lots44 SET status='void' WHERE pet=OLD.id AND status='open'; END;
  CREATE TABLE IF NOT EXISTS weekly44(g INTEGER,week INTEGER,data TEXT,PRIMARY KEY(g,week));
  CREATE INDEX IF NOT EXISTS weeklycoins44 ON coins40(g,stamp);
+ CREATE TABLE IF NOT EXISTS visits46(g INTEGER,u INTEGER,total INTEGER NOT NULL,PRIMARY KEY(g,u));
  CREATE TABLE IF NOT EXISTS online44(g INTEGER,u INTEGER,page TEXT,stamp INTEGER,PRIMARY KEY(g,u));")
 }
 pub fn eligible(c: &Connection, g: i64, u: i64) -> Result<bool> {
@@ -82,6 +83,43 @@ fn rows(c: &Connection, sql: &str, g: i64, u: i64) -> Result<Vec<Value>> {
         .map(|x| serde_json::from_str(x).unwrap_or_default())
         .collect())
 }
+fn profile(c: &Connection, g: i64, u: i64, d: &Value, ms: i64) -> Result<Value> {
+    if !owned(d, 50, ms) {
+        return Ok(Value::Null);
+    }
+    let mut profile = json!({"bio":d["bio"], "color":d["color"], "until":d["until"]["50"]});
+    if let Some(id) = d["favorite"].as_i64().filter(|id| *id > 0) {
+        if let Some(pet) = Database::own_pet_on(c, id, g as u64, u as u64)? {
+            if let Some(sp) = crate::pets::find_species(&pet.species) {
+                profile["pet"] = json!(sp.name);
+            }
+        }
+    }
+    Ok(profile)
+}
+
+fn valid_color(color: &str) -> bool {
+    color.is_empty() || (color.len() == 7 && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn showcase(tx: &Transaction, g: i64, u: i64, b: &Value, limit: usize) -> Result<bool> {
+    let Some(pins) = b["pins"].as_array() else { return Ok(false) };
+    if pins.len() > limit || pins.iter().enumerate().any(|(i, v)| pins[..i].contains(v)) {
+        return Ok(false);
+    }
+    for value in pins.iter().chain(Some(&b["role"]).filter(|v| !v.is_null())) {
+        let Some(id) = value.as_i64().filter(|n| (0..28).contains(n)) else { return Ok(false) };
+        if !tx.query_row("SELECT EXISTS(SELECT 1 FROM honors WHERE g=? AND u=? AND i=? AND claimed IS NOT NULL)",
+            [g,u,id], |r| r.get::<_,bool>(0))? {
+            return Ok(false);
+        }
+    }
+    tx.execute("INSERT OR REPLACE INTO display40 VALUES(?,?,?)",
+        params![g,u,json!({"pins":pins,"role":b["role"]}).to_string()])?;
+    Ok(true)
+}
+
 pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
     db.transaction(|tx|{
  let (g,u,t)=(w.guild as i64,w.user as i64,db::now() as i64);
@@ -103,32 +141,62 @@ pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let Some((name,xp))=tx.query_row("SELECT e.name,coalesce(l.xp,0) FROM economy e LEFT JOIN levels l USING(guild_id,user_id) WHERE e.guild_id=? AND e.user_id=?",[g,v],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?))).optional()? else{return err("Профиль недоступен")};
  let obj=|sql:&str|->Result<Value>{Ok(tx.query_row(sql,[g,v],|r|r.get::<_,String>(0)).optional()?.and_then(|s|serde_json::from_str(&s).ok()).unwrap_or_default())};
  let closet=obj("SELECT data FROM closet44 WHERE g=? AND u=?")?;
- let display=obj("SELECT data FROM display40 WHERE g=? AND u=?")?;
+ let mut display=obj("SELECT data FROM display40 WHERE g=? AND u=?")?;
+ let details=profile(tx,g,v,&closet,t*1000)?;
+ if let Some(pins)=display["pins"].as_array_mut(){pins.truncate(if details.is_null(){3}else{6});}
+ if u!=v && !details.is_null(){
+ tx.execute("INSERT INTO visits46 VALUES(?,?,1) ON CONFLICT(g,u) DO UPDATE SET total=total+1",[g,v])?;
+ }
+ let souvenir=tx.query_row("SELECT EXISTS(SELECT 1 FROM receipts44 WHERE g=? AND u=? AND item=50 AND price>0)",[g,v],|r|r.get::<_,bool>(0))?;
  let mut look=closet["style"].clone();
  if let Some(arr)=look.as_array_mut(){for (j,n) in arr.iter_mut().enumerate(){if !owned(&closet,n.as_i64().unwrap_or(-1),t*1000){*n=json!(10*j)}}}
- return Ok(json!({"name":name,"level":crate::levels::level_info(xp).0,"look":look,"role":display["role"],"pins":display["pins"],"awards":rows(tx,"SELECT json(i) FROM honors WHERE g=? AND u=? AND claimed IS NOT NULL AND i>=0",g,v)?,"games":rows(tx,"SELECT json_array(game,count(*),sum(net>0)) FROM (SELECT game,sum(paid-stake) net FROM game_journal WHERE guild=? AND user=? AND closed IS NOT NULL AND kind=0 GROUP BY game,round_key) GROUP BY game ORDER BY count(*) DESC",g,v)?}))
+ return Ok(json!({"profile":details,"souvenir":souvenir,"portrait":closet["portrait"],"name":name,"level":crate::levels::level_info(xp).0,"look":look,"visible":crate::styles46::visible(&look),"role":display["role"],"pins":display["pins"],"awards":rows(tx,"SELECT json(i) FROM honors WHERE g=? AND u=? AND claimed IS NOT NULL AND i>=0",g,v)?,"games":rows(tx,"SELECT json_array(game,count(*),sum(net>0)) FROM (SELECT game,sum(paid-stake) net FROM game_journal WHERE guild=? AND user=? AND closed IS NOT NULL AND kind=0 GROUP BY game,round_key) GROUP BY game ORDER BY count(*) DESC",g,v)?}))
  }
  for (award,extras) in [(8,&[8i64,15,25][..]),(2,&[21][..]),(10,&[3][..]),(6,&[22][..])]{
  if tx.query_row("SELECT EXISTS(SELECT 1 FROM honors WHERE g=? AND u=? AND i=? AND claimed IS NOT NULL)",[g,u,award],|r|r.get::<_,bool>(0))?{
  for &extra in extras{if !owned(&d,extra,t*1000){d["owned"].as_array_mut().unwrap().push(json!(extra))}}
  }}
+ tx.execute("INSERT OR IGNORE INTO v46_players(g,u) VALUES(?,?)",[g,u])?;
+ let mut months=crate::styles46::loyalty(tx,w)?;
+ let mut cosmetics=crate::styles46::load(tx,g,u,&mut d)?;
  let weeks=weekly(tx,g,t)?;
  let prices=&weeks[0]["prices"];
  let ms=t*1000;
- if matches!(action,"buy"|"wear"|"save"|"remove"){
+ if matches!(action,"buy"|"wear"|"save"|"remove"|"spark_buy"|"portrait"|"profile"|"showcase"){
  if b["rev"]!=d["rev"]{return err("Профиль изменился. Обнови страницу.")}
- if action=="buy" {
+ if action=="showcase"{
+ if !showcase(tx,g,u,b,if owned(&d,50,ms){6}else{3})?{return err("Проверь награды и размер витрины.")}
+ if b["chooseTitle"]==true {d["style"][3]=json!(30);}
+ }else if action=="profile"{
+ if !owned(&d,50,ms){return err("Подписка истекла.")}
+ let bio=b["bio"].as_str().unwrap_or("").trim();
+ let color=b["color"].as_str().unwrap_or("");
+ let pet=b["favorite"].as_i64().unwrap_or(0);
+ if bio.chars().count()>160||!valid_color(color){return err("Проверь описание и цвет ника.")}
+ if pet!=0 && Database::own_pet_on(tx,pet,w.guild,w.user)?.is_none(){return err("Питомец недоступен.")}
+ d["bio"]=json!(bio);d["color"]=json!(color);d["favorite"]=json!(pet);
+ }else if action=="spark_buy"{
+ if !crate::styles46::buy(tx,w,id,price,&d)?{return err("Проверь цену, баланс Искр и наличие оформления.")}
+ cosmetics=crate::styles46::load(tx,g,u,&mut d)?;
+ }else if action=="portrait" {
+ if id!=0 && (crate::styles46::slot(id)!=Some(4)||!owned(&d,id,ms)){return err("Аватар недоступен.")}
+ d["portrait"]=json!(id);
+ }else if action=="buy" {
  let days=match id{40=>7,41|50=>30,43=>14,44=>7,_=>0};
  if base(id)==0||price!=prices[id.to_string()].as_i64().unwrap_or(base(id))||price>cash||days==0&&owned(&d,id,ms){return err("Проверь цену, баланс и наличие предмета.")}
  let end=if days==0{d["owned"].as_array_mut().unwrap().push(json!(id));0}else{let e=d["until"][id.to_string()].as_i64().unwrap_or(0).max(ms)+days*86400000i64;d["until"][id.to_string()]=json!(e);e};
  let tax=if id<50{(price+10)/21}else{0};
  cash=db::change_balance(tx,w.guild,w.user,-price)?;
  tx.execute("INSERT INTO receipts44 VALUES(?,?,?,?,?,?,?)",[g,u,id,price,tax,t,end])?;
+ if id==50{
+ months=crate::styles46::loyalty(tx,w)?;
+ cosmetics=crate::styles46::load(tx,g,u,&mut d)?;
+ }
  if matches!(id,31..=33|40..=44|50){tx.execute("INSERT INTO roles44(g,u,i,expiry) VALUES(?,?,?,?) ON CONFLICT(g,u,i) DO UPDATE SET expiry=excluded.expiry",[g,u,if id==50{34}else{id},end])?;}
  if id<50{d["style"][(id/10).min(3) as usize]=json!(id)}
  } else if action=="wear"{
  let Some(a)=b["style"].as_array() else{return err("Нет стиля")};
- if a.len()!=4||!a.iter().enumerate().all(|(j,x)|x.as_i64().is_some_and(|n|n<50&&(n/10).min(3)==j as i64&&owned(&d,n,ms))){return err("Оформление недоступно")}
+ if a.len()!=4||!a.iter().enumerate().all(|(j,x)|x.as_i64().is_some_and(|n|crate::styles46::slot(n)==Some(j)&&owned(&d,n,ms))){return err("Оформление недоступно")}
  d["style"]=b["style"].clone();
  }else if action=="save"{
  let limit=if owned(&d,50,ms){5}else{1};
@@ -153,13 +221,13 @@ pub fn run(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  if action=="take"{
  let Some((seller,pet,target,cost,lvl))=tx.query_row("SELECT seller,pet,target,price,lvl FROM lots44 WHERE g=? AND id=? AND status='open'",[g,id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?,r.get::<_,i64>(4)?))).optional()? else{return err("Лот закрыт")};
  if seller==u||price!=cost||cash<cost||target!=0&&(target!=u||!eligible(tx,g,u)?||!eligible(tx,g,seller)?){return err("Сделка недоступна или не хватает монет")}
- if Database::pet_count_on(tx,w.guild,w.user)?>=40{return err("На складе нет места")}
+ if Database::pet_count_on(tx,w.guild,w.user)?>=crate::pets46::configured_capacity(tx,w.guild,w.user)?{return err("На складе нет места")}
  let Some(p)=Database::own_pet_on(tx,pet,w.guild,seller as u64)? else{return err("Питомец недоступен")};
  if p.level!=lvl{return err("Уровень изменился")}
  let fee=(cost*3+50)/100;
  tx.execute("UPDATE lots44 SET buyer=?,fee=?,status='sold',stamp=? WHERE id=?",[u,fee,t,id])?;
  if cost>0{cash=db::change_balance(tx,w.guild,w.user,-cost)?;db::change_balance(tx,w.guild,seller as u64,cost-fee)?;}
- let active=Database::active_pet_count_on(tx,w.guild,w.user)?<10;
+ let active=Database::active_pet_count_on(tx,w.guild,w.user)?<crate::pets::ACTIVE_PET_LIMIT && crate::pets46::active(tx,w.guild,w.user,&p.species,-1)?;
  tx.execute("UPDATE pets SET user_id=?,last_collect=?,inactive_since=? WHERE id=?",params![u,t,if active{None}else{Some(t)},pet])?;
  }
 
@@ -171,10 +239,12 @@ let mut inventory=rows(tx,"SELECT json_array(id,species,level,null) FROM pets WH
  let people=rows(tx,"SELECT json_array(CAST(user_id AS TEXT),name) FROM economy WHERE guild_id=? AND user_id<>? ORDER BY name",g,u)?;
  let recent=rows(tx,"SELECT json_array(species,lvl,stamp,price) FROM lots44 WHERE g=?1 AND status='sold' AND price>0 AND stamp>=unixepoch()-604800 AND ?2 IS NOT NULL ORDER BY stamp",g,u)?;
  let totals=tx.query_row("SELECT COALESCE(sum(price),0),COALESCE(sum(fee),0),(SELECT COALESCE(sum(tax),0) FROM receipts44 WHERE g=?1) FROM lots44 WHERE g=?1 AND status='sold'",[g],|r|Ok([r.get::<_,i64>(0)?,r.get(1)?,r.get(2)?]))?;
- Ok(json!({"inventory":inventory,"closet":d,"cash":cash,"now":ms,"lots":lots,"recent":recent,"people":people,"receipts":receipts,"weeks":weeks,"totals":totals}))
+ let details=profile(tx,g,u,&d,ms)?;
+ let visits=if details.is_null(){None}else{Some(tx.query_row("SELECT coalesce((SELECT total FROM visits46 WHERE g=? AND u=?),0)",[g,u],|r|r.get::<_,i64>(0))?)};
+ Ok(json!({"profile":details,"visits":visits,"months":months,"cosmetics":cosmetics,"sparks":crate::v46::sparks(tx,w)?,"inventory":inventory,"closet":d,"cash":cash,"now":ms,"lots":lots,"recent":recent,"people":people,"receipts":receipts,"weeks":weeks,"totals":totals}))
  })
 }
-fn weekly(tx: &Transaction, g: i64, t: i64) -> Result<Vec<Value>> {
+pub(crate) fn weekly(tx: &Transaction, g: i64, t: i64) -> Result<Vec<Value>> {
     let start = (t + 3 * 86400 + 10800) / 604800 * 604800 - 3 * 86400 - 10800;
     let mut out = vec![];
     for i in (0..6).rev() {
@@ -187,7 +257,7 @@ fn weekly(tx: &Transaction, g: i64, t: i64) -> Result<Vec<Value>> {
             )
             .optional()?;
         if let Some(data) = data {
-            out.push(serde_json::from_str::<Value>(&data).unwrap());
+            out.push(serde_json::from_str::<Value>(&data).map_err(|_|rusqlite::Error::InvalidQuery)?);
             continue;
         }
         let k = [g, end - 604800, end];
@@ -273,4 +343,57 @@ fn studio_transactions() {
     assert!(run(&db, b, &take).unwrap()["error"].is_string());
     assert_eq!(run(&db, a, &json!({})).unwrap()["cash"], 59710);
     assert!(db.own_pet(p, 7, 2).unwrap().is_some());
+}
+
+#[cfg(test)]
+#[test]
+fn premium_profile_and_rewards() {
+    let db = Database::in_memory().unwrap();
+    let w = Wallet { guild: 7, user: 1, name: "A", start: 700000 };
+    let other = Wallet { user: 2, ..w };
+    let edit = json!({"studio":"profile","rev":0,"bio":"Привет","color":"#abcdEF"});
+    assert!(run(&db,w,&edit).unwrap()["error"].is_string());
+    let buy = |rev| run(&db,w,&json!({"studio":"buy","id":50,"rev":rev,"price":49990})).unwrap();
+    let first = buy(0);
+    assert_eq!(first["months"],1);
+    let mut edit = edit;
+    edit["rev"] = json!(1);
+    edit["favorite"] = json!(db.add_pet(7,2,"valera",0.,0).unwrap());
+    assert!(run(&db,w,&edit).unwrap()["error"].is_string());
+    edit["favorite"] = json!(0);
+    assert_eq!(run(&db,w,&edit).unwrap()["profile"]["bio"],"Привет");
+    let visit = json!({"studio":"visit","target":"1"});
+    let guest = run(&db,other,&visit).unwrap();
+    assert_eq!(guest["profile"]["color"],"#abcdEF");
+    assert!(guest.get("visits").is_none());
+    assert_eq!(run(&db,w,&json!({})).unwrap()["visits"],1);
+    let second = buy(2);
+    assert_eq!(second["closet"]["until"]["50"].as_i64().unwrap(),
+        first["closet"]["until"]["50"].as_i64().unwrap()+2_592_000_000);
+    for rev in 3..=12 {
+        let view = buy(rev);
+        for (threshold,id) in [(3,114),(6,214),(9,306),(12,404),(12,115),(12,215),(12,307)] {
+            assert_eq!(view["closet"]["owned"].as_array().unwrap().contains(&json!(id)),rev>=threshold);
+        }
+    }
+    db.lock().execute_batch("UPDATE closet44 SET data=json_set(data,'$.until.\"50\"',0); UPDATE receipts44 SET end=0 WHERE item=50;").unwrap();
+    let expired = run(&db,other,&visit).unwrap();
+    assert!(expired["profile"].is_null());
+    assert_eq!(expired["souvenir"],true);
+    assert_eq!(buy(13)["months"],13);
+}
+
+#[cfg(test)]
+#[test]
+fn showcase_rejects_duplicate_unearned_and_excess_pins() {
+    let mut c = Connection::open_in_memory().unwrap();
+    c.execute_batch("CREATE TABLE honors(g,u,i,claimed); CREATE TABLE display40(g,u,data);
+        INSERT INTO honors VALUES(1,2,1,1),(1,2,2,1),(1,2,3,1),(1,2,4,1),(1,2,5,1),(1,2,6,1),(1,2,7,NULL);").unwrap();
+    let tx = c.transaction().unwrap();
+    let full = json!({"pins":[1,2,3,4,5,6],"role":2});
+    assert!(showcase(&tx,1,2,&full,6).unwrap());
+    assert!(!showcase(&tx,1,2,&full,3).unwrap());
+    assert!(!showcase(&tx,1,2,&json!({"pins":[1,1]}),6).unwrap());
+    assert!(!showcase(&tx,1,2,&json!({"pins":[7]}),6).unwrap());
+    assert!(!valid_color("#123456;"));
 }

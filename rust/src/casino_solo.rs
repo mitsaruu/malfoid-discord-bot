@@ -18,7 +18,11 @@ use std::{
 const CELLS: u8 = 25;
 const MINES_IDLE: Duration = Duration::from_secs(120);
 const MINES_RESULT_RETENTION: Duration = Duration::from_secs(12 * 3600);
-const MINES_EDGE_BPS: u64 = 100;
+const MINES_EDGE_BPS: u64 = 300;
+const MINES_LIMIT:i64=10_000_000;
+fn mines_ceiling(count:u8)->i64 {
+    MAX_BET.min(((MINES_LIMIT+1)*100-1)/mines_multiplier(count,1))
+}
 const STALE_ROUND: &str = "Раунд уже изменился. Проверь текущее состояние игры.";
 type Player = (u64, u64);
 type Reply = Result<Value, String>;
@@ -134,7 +138,7 @@ fn mines_multiplier(mine_count: u8, revealed: u32) -> i64 {
         return 100;
     }
     // Survival after k picks is C(25 - mines, k) / C(25, k).
-    // Use 99% of the fair multiplier, rounded down to hundredths.
+    // Use 97% of the fair multiplier, rounded down to hundredths.
     ((10_000 - MINES_EDGE_BPS) * choose(CELLS, count) / (100 * choose(CELLS - mine_count, count)))
         as i64
 }
@@ -158,7 +162,15 @@ impl MinesRound {
             MinesResult::Paid { payout, .. } => payout,
             MinesResult::Refunded => self.stake,
         };
-        db.transaction(|tx| wagers::payout_on(tx, self.id, &[(self.id, payout)], matches!(result, MinesResult::Refunded)))?;
+        db.transaction(|tx| {
+            let refund=matches!(result,MinesResult::Refunded);
+            if tx.execute("INSERT INTO mines_history46(ticket,g,u,stake,mines,opened,mult,payout,refunded)
+                SELECT ticket,guild_id,user_id,amount,?,?,?,?,? FROM game_wagers WHERE ticket=? AND amount=?",
+                params![self.mine_count,self.revealed.count_ones(),mines_multiplier(self.mine_count,self.revealed),payout,refund,self.id as i64,self.stake])?!=1 {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+            wagers::payout_on(tx,self.id,&[(self.id,payout)],refund)
+        })?;
         self.result = Some(result);
         Ok(())
     }
@@ -260,7 +272,11 @@ fn handle_mines(
             // rand::rng is the OS-seeded cryptographic ThreadRng. Keep the permutation on the server.
             let mines = hidden_mines(mine_count as u8);
             let placed = data.db.transaction(|tx| {
-                wallet.open(tx)?;
+                let (balance,_)=wallet.open(tx)?;
+                let limit=mines_ceiling(mine_count as u8);
+                if parse_bet(bet,balance,minimum.max(1)).is_ok_and(|n| n>limit) {
+                    return Ok(Err(format!("При таком числе мин максимальная ставка — {}.",money_text(limit))));
+                }
                 let id = available_wager_id(tx, Some(revision))?;
                 Ok(
                     wagers::place_game(tx, id, id, wallet.guild, wallet.user, bet, minimum, "mines", body["confirmed"].as_i64())?
@@ -321,14 +337,20 @@ fn handle_mines(
                     round.finish(&data.db, MinesResult::Lost { hit: cell as u8 })?;
                 } else {
                     let revealed = round.revealed | bit;
-                    if revealed.count_ones() == u32::from(CELLS - round.mine_count) {
-                        round.finish(
+                    let count=revealed.count_ones();
+                    if count == u32::from(CELLS - round.mine_count) || round.payout((1u32<<(count+1))-1)>MINES_LIMIT {
+                        let before=round.revealed;
+                        round.revealed=revealed;
+                        if let Err(e)=round.finish(
                             &data.db,
                             MinesResult::Paid {
                                 payout: round.payout(revealed),
                                 timed_out: false,
                             },
-                        )?;
+                        ){
+                            round.revealed=before;
+                            return Err(e);
+                        }
                     }
                     round.revealed = revealed;
                     data.db.lock().execute("INSERT INTO progress44(g,u,mines) VALUES(?,?,1) ON CONFLICT(g,u) DO UPDATE SET mines=mines+1",[wallet.guild as i64,wallet.user as i64])?;
@@ -347,6 +369,8 @@ fn handle_mines(
         "revision": round.map_or(initial_revision, |round| round.id).to_string(),
         "idle_seconds": MINES_IDLE.as_secs(),
         "house_edge_bps": MINES_EDGE_BPS,
+        "max_payout":MINES_LIMIT,
+        "limits":(1..CELLS).map(mines_ceiling).collect::<Vec<_>>(),
         "round": round.map(|round| round.snapshot(Instant::now())),
     })))
 }
@@ -674,7 +698,7 @@ mod tests {
         let safe = call(&data, "mines", "reveal", json!({"round_id": id, "cell": 1})).unwrap();
         assert_eq!(safe["round"]["cells"][1], "safe");
         assert_eq!(safe["round"]["cells"][0], "hidden");
-        assert_eq!(safe["round"]["multiplier"], 103);
+        assert_eq!(safe["round"]["multiplier"], 101);
         assert!(call(&data, "mines", "reveal", json!({"round_id": id, "cell": 1})).is_err());
         let lost = call(&data, "mines", "reveal", json!({"round_id": id, "cell": 0})).unwrap();
         assert_eq!(lost["round"]["status"], "lost");
@@ -686,7 +710,7 @@ mod tests {
 
     #[test]
     fn mines_sweep_settles_expired_wagers_once() {
-        for (reveal, status, balance) in [(false, "refunded", 500), (true, "paid", 503)] {
+        for (reveal, status, balance) in [(false, "refunded", 500), (true, "paid", 501)] {
             let data = data();
             let state = start(&data, 1);
             let id = &state["round"]["id"];
@@ -731,8 +755,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(won["round"]["status"], "paid");
-        assert_eq!(won["round"]["payout"], 2475);
-        assert_eq!(won["balance"], 2875);
+        assert_eq!(won["round"]["payout"], 2425);
+        assert_eq!(won["balance"], 2825);
         let next = start(&data, 1);
         assert_ne!(&next["round"]["id"], id);
         assert!(call(
@@ -763,6 +787,24 @@ mod tests {
     }
 
     #[test]
+    fn mines_limits_cover_every_legal_strategy() {
+        for mines in 1..CELLS {
+            let cap = mines_ceiling(mines);
+            let multiplier = mines_multiplier(mines, 1);
+            assert!(cap * multiplier / 100 <= MINES_LIMIT);
+            assert!(cap==MAX_BET || (cap+1)*multiplier/100>MINES_LIMIT);
+            let mut last=0;
+            for k in 1..=CELLS-mines {
+                let m=mines_multiplier(mines,(1u32<<k)-1);
+                assert!(m>last);
+                assert!(m as u64*choose(CELLS-mines,k)<=97*choose(CELLS,k));
+                last=m;
+            }
+        }
+        assert_eq!(mines_multiplier(24,1),2425);
+    }
+
+    #[test]
     fn mines_manual_cashout_pays_the_current_multiplier_once() {
         let data = data();
         let state = start(&data, 1);
@@ -776,9 +818,9 @@ mod tests {
         call(&data, "mines", "reveal", json!({"round_id": id, "cell": 2})).unwrap();
         let cashed = call(&data, "mines", "cashout", json!({"round_id": id})).unwrap();
         assert_eq!(cashed["round"]["status"], "paid");
-        assert_eq!(cashed["round"]["multiplier"], 107);
-        assert_eq!(cashed["round"]["payout"], 107);
-        assert_eq!(cashed["balance"], 507);
+        assert_eq!(cashed["round"]["multiplier"], 105);
+        assert_eq!(cashed["round"]["payout"], 105);
+        assert_eq!(cashed["balance"], 505);
         assert!(call(&data, "mines", "cashout", json!({"round_id": id})).is_err());
         assert_eq!(call(&data, "mines", "state", json!({})).unwrap(), cashed);
     }

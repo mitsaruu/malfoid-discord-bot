@@ -1,0 +1,36 @@
+#poker .poker-setup:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  gap:12px;
+  align-items:end;
+}
+#poker .poker-setup label {display:grid;gap:6px;min-width:0}
+#poker .poker-setup select {
+  width:100%; min-width:0; padding:10px; min-height:44px;
+  border:1px solid #aa91d477; border-radius:12px;
+  background:#211b34; color:#f6eeff; font:inherit;
+}
+#poker .poker-setup p {grid-column:1/-1;margin:0;color:#dacdee}
+#poker .poker-talk {display:inline-block;margin:8px 12px;color:#e3cbff}
+#poker .poker-talk[hidden],#poker .poker-setup[hidden]{display:none}
+
+/* Keep the dealer label out of the seat projections as the camera moves. */
+#poker .dealer-online .dealer-badge {
+  inset: auto 12px 12px auto;
+  padding: 5px 10px;
+  pointer-events: none;
+  font-size: 12px;
+  color: #efd7a1;
+  background: #101914e0;
+  border: 1px solid #d6bd8059;
+}
+#poker .dealer-view .dealer-players .game-player-avatar {
+  margin: 0;
+  background: #324c43;
+  border-radius: 50%;
+  color: #ccf7e8;
+}
+@media (max-width: 850px) {
+  #poker .dealer-view .dealer-players .game-player-avatar {display:none}
+  #poker .dealer-online .dealer-badge {font-size:11px;inset:auto 6px 6px auto}
+}

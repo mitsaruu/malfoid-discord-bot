@@ -24,6 +24,36 @@ fn order(n: i64) -> Value {
     json!({"amount":1000,"leverage":5,"sl":4800000,"tp":5200000,"quote":5000000,"request":format!("exchange-example-{n}")})
 }
 #[test]
+fn premium_is_server_scoped_and_expiry_keeps_positions_accessible() {
+    let (db, m) = setup();
+    let state = |wallet| {
+        handle(&db, &m, wallet, "state", &json!({"premium":true}))
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(state(w())["premium"], false);
+    db.lock()
+        .execute("INSERT INTO receipts44(g,u,item,end) VALUES(1,1,50,(unixepoch()+60)*1000)", [])
+        .unwrap();
+    assert_eq!(state(w())["premium"], true);
+    assert_eq!(state(w())["chartScope"], "1:1");
+    assert_eq!(state(Wallet { guild: 2, ..w() })["premium"], false);
+    assert_eq!(state(Wallet { user: 2, ..w() })["premium"], false);
+    handle(&db, &m, w(), "open", &order(1)).unwrap().unwrap();
+    db.lock()
+        .execute("UPDATE receipts44 SET end=unixepoch()*1000 WHERE g=1 AND u=1 AND item=50", [])
+        .unwrap();
+    let expired = state(w());
+    assert_eq!(expired["premium"], false);
+    let mut body = order(2);
+    body["id"] = expired["position"]["id"].clone();
+    handle(&db, &m, w(), "close", &body).unwrap().unwrap();
+    assert!(state(w())["position"].is_null());
+    let history = handle(&db, &m, w(), "history", &Value::Null).unwrap().unwrap();
+    assert_eq!(history[0][1], "close");
+    assert_eq!(history[1][1], "long");
+}
+#[test]
 fn spot_and_repeat() {
     let (db, m) = setup();
     let go = |action: &str, v: Value| handle(&db, &m, w(), action, &v).unwrap().unwrap();
@@ -75,7 +105,7 @@ fn first_crossing_and_replay() {
 fn isolated_short_and_stale_price() {
     let (db, m) = setup();
     let mut b = order(1);
-    b["leverage"] = json!(-20);
+    b["leverage"] = json!(-10);
     b["sl"] = json!(0);
     b["tp"] = json!(0);
     m.tick.lock().unwrap().1 = false;
@@ -152,6 +182,8 @@ fn reject_tampering_and_apply_edited_stop() {
         ("quote", 4900000),
         ("sl", 5100000),
         ("tp", 4900000),
+        ("leverage", 20),
+        ("leverage", -20),
         ("leverage", 100),
     ] {
         let mut b = order(1);
@@ -285,4 +317,32 @@ fn legacy_positions_keep_their_paid_entry_fee_and_spot_basis() {
     assert_eq!(state["position"]["entryFee"], 1);
     assert_eq!(state["position"]["pnl"], -1.10);
     assert_eq!(state["cost"], 40);
+}
+
+#[test]
+fn report_alert_and_treasury_are_scoped() {
+    let (db, m) = setup();
+    let go = |action: &str, body: Value| handle(&db, &m, w(), action, &body).unwrap();
+    let alert = json!({"target":5100000,"premium":true});
+    assert!(go("alert", alert.clone()).is_err());
+    assert!(go("report", Value::Null).is_err());
+    let mut invalid = order(1);
+    invalid["symbol"] = json!("ETH");
+    assert!(go("buy", invalid).is_err());
+    db.lock().execute("INSERT INTO receipts44(g,u,item,end) VALUES(1,1,50,(unixepoch()+60)*1000)", []).unwrap();
+    go("alert", alert).unwrap();
+    db.transaction(|tx| process(tx, &[tick(5120000),tick(5030000),tick(5200000)],true)).unwrap();
+    assert_eq!(go("state",Value::Null).unwrap()["alert"]["hit"],5120000);
+    go("alert",json!({"target":0})).unwrap();
+    assert!(go("state",Value::Null).unwrap()["alert"].is_null());
+    for n in [1,1,2] {
+        let mut b = order(n);
+        b["amount"] = json!(550);
+        go("buy",b).unwrap();
+    }
+    let rows = go("report", Value::Null).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(),2);
+    assert_eq!(go("report",json!({"before":rows[0][6]})).unwrap(),json!([rows[1]]));
+    assert_eq!(db.lock().query_row("SELECT SUM(n) FROM b46_fees WHERE g=1 AND kind='exchange'",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+    assert_eq!(db.lock().query_row("SELECT cents FROM btc_fee_tail WHERE g=1",[],|r|r.get::<_,i64>(0)).unwrap(),10);
 }

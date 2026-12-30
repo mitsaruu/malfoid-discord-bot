@@ -6,51 +6,8 @@ use crate::{
 use rusqlite::{params, Connection, OptionalExtension, Result, Transaction};
 use serde_json::{json, Value};
 
-const NAMES: [&str; 16] = [
-    "Магнат",
-    "Миллионер",
-    "Космонавт",
-    "Покерфейс",
-    "Коллекционер",
-    "Постоянный гость",
-    "Полиглот",
-    "Завсегдатай",
-    "Любимчик Малфоид",
-    "Первые шаги",
-    "Олигарх",
-    "Считаю карты",
-    "Сапёр",
-    "Волк с Уолл-стрит",
-    "Невероятная удача",
-    "Старожил",
-];
-const CASH: [i64; 16] = [
-    150000, 25000, 30000, 50000, 100000, 5000, 25000, 15000, 1000000, 1000, 500000, 50000, 20000,
-    100000, 100000, 150000,
-];
-const XP: [i64; 16] = [
-    1500, 300, 500, 1200, 1000, 100, 350, 500, 2500, 100, 5000, 1200, 300, 1000, 1000, 1500,
-];
-
+use crate::achievements::{self,catalog::{AWARDS,N,HIDDEN}};
 use poise::serenity_prelude as discord;
-pub const TITLES: [&str; 16] = [
-    "Магнат",
-    "Миллионер",
-    "Космонавт",
-    "Покерфейс",
-    "Коллекционер",
-    "Постоянный гость",
-    "Полиглот",
-    "Завсегдатай",
-    "Любимчик Малфоид",
-    "",
-    "Олигарх",
-    "Картёжник",
-    "Сапёр",
-    "Трейдер",
-    "Избранный",
-    "Ветеран",
-];
 pub fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS honors(g INTEGER,u INTEGER,i INTEGER,claimed INTEGER,assigned INTEGER DEFAULT 0,PRIMARY KEY(g,u,i));
  CREATE TABLE IF NOT EXISTS honor_roles(g INTEGER,i INTEGER,r INTEGER,PRIMARY KEY(g,i));
@@ -69,6 +26,7 @@ pub fn prepare(c: &Connection) -> Result<()> {
  DELETE FROM honors WHERE i=8 AND NOT EXISTS(SELECT 1 FROM migration44);
  INSERT OR IGNORE INTO migration44 VALUES(1);
  RELEASE migrate_role;")?;
+    achievements::prepare(c)?;
     crate::studio::prepare(c)
 }
 pub fn levels(tx: &Transaction, w: Wallet, old: i64, new: i64) -> Result<i64> {
@@ -114,34 +72,35 @@ pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  for (_,day,out) in &results{if out.is_some(){wins+=1;*days.entry(day.clone()).or_insert(0)+=1;}}
  games.push(json!([lang.name(),wins,results.len()]));
  }
- let pets:i64=tx.query_row("SELECT count(*) FROM pet_album WHERE guild_id=? AND user_id=?",k,|r|r.get(0))?;
+ let (pets,extra)=achievements::pet_progress(tx,w)?;
  let streak:i64=tx.query_row("SELECT COALESCE(streak,0) FROM daily_bonus WHERE guild_id=? AND user_id=?",k,|r|r.get(0)).optional()?.unwrap_or(0);
  let peak:i64=tx.query_row("SELECT COALESCE(max(total),0) FROM coins40 WHERE g=? AND u=?",k,|r|r.get(0))?;
  visit(tx,g as i64,u as i64)?;
  let (mines,visits):(i64,i64)=tx.query_row("SELECT mines,days FROM progress44 WHERE g=? AND u=?",k,|r|Ok((r.get(0)?,r.get(1)?)))?;
- let secret:i64=tx.query_row("SELECT count(*) FROM case_openings WHERE guild_id=? AND user_id=? AND species='stellochka' AND upgrade IS NULL",k,|r|r.get(0))?;
+ let secret:i64=tx.query_row("SELECT count(*) FROM case_openings WHERE guild_id=? AND user_id=? AND species IN ('stellochka','onyx','huang') AND upgrade IS NULL AND case_key IS NOT NULL",k,|r|r.get(0))?;
  let profit:i64=if tx.table_exists(None,"btc_log")?{tx.query_row("SELECT coalesce(sum(pnl),0)/100 FROM btc_log WHERE g=? AND u=? AND kind IN ('sell','close','liquidation','take','stop')",k,|r|r.get(0))?}else{0};
  let blackjack:i64=games.iter().filter(|x|x[0]=="blackjack"||x[0]=="table_blackjack").filter_map(|x|x[1].as_i64()).sum();
  if b["discover"]==true{tx.execute("INSERT OR IGNORE INTO clue44 VALUES(?,?)",k)?;}
  let clue:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM clue44 WHERE g=? AND u=?)",k,|r|r.get(0))?;
- let mastered=clue && level_info(total).0>=50 && tx.query_row("SELECT count(*) FROM honors WHERE g=? AND u=? AND i BETWEEN 0 AND 15 AND i<>8 AND claimed IS NOT NULL",k,|r|r.get::<_,i64>(0))?==15;
- let goals=[10000000,1000000,100,100,crate::pets::SPECIES.len() as i64,7,7,100,1,10,100000000,100,1000,1000000,1,100];
- let progress=[peak.max(money),peak.max(money),rocket,poker,pets,streak,crate::wordstats::win_streaks(&days.iter().filter(|(_,n)|**n==3).map(|(d,_)|d.clone()).collect::<Vec<_>>(),"").1,count,i64::from(mastered),count,peak.max(money),blackjack,mines,profit.max(0),secret,visits];
+ let mastered=achievements::mastered(tx,k,total,db::now() as i64)?;
+ let goals=AWARDS.each_ref().map(|a|a.goal);
+ let mut progress=vec![peak.max(money),peak.max(money),rocket,poker,pets,streak,crate::wordstats::win_streaks(&days.iter().filter(|(_,n)|**n==3).map(|(d,_)|d.clone()).collect::<Vec<_>>(),"").1,count,i64::from(mastered),count,peak.max(money),blackjack,mines,profit.max(0),secret,visits];
+ progress.extend(extra);
  let mut bonus=0;
  let mut claimed=vec![];let mut pending=vec![];
- for i in 0..NAMES.len(){
+ for i in 0..N{
  if progress[i]>=goals[i]{tx.execute("INSERT OR IGNORE INTO honors(g,u,i) VALUES(?,?,?)",params![g as i64,u as i64,i as i64])?;}
  if b["claim"].as_u64()==Some(i as u64)&&tx.execute("UPDATE honors SET claimed=unixepoch() WHERE g=? AND u=? AND i=? AND claimed IS NULL",params![g as i64,u as i64,i as i64])?==1{
- tx.execute("INSERT INTO levels(guild_id,user_id,name,xp) VALUES(?,?,?,?) ON CONFLICT(guild_id,user_id) DO UPDATE SET xp=excluded.xp",params![g as i64,u as i64,w.name,total+XP[i]])?;
- bonus=levels(tx,w,total,total+XP[i])?;
- if !TITLES[i].is_empty(){tx.execute("INSERT OR REPLACE INTO roles44 VALUES(?,?,?,0,0)",[k[0],k[1],i as i64])?;}
- total+=XP[i];money=db::change_balance(tx,g,u,CASH[i])?;
+ let payment=achievements::payment::pay(tx,w,i,total,false)?;
+ bonus=payment.level_bonus;
+ total+=payment.xp;money=w.open(tx)?.0;
+
  }
  }
  let mut unlocked=vec![];
  let mut q=tx.prepare("SELECT i,claimed,assigned FROM honors WHERE g=? AND u=? AND i>=0 ORDER BY i")?;
  for a in q.query_map(k,|r|Ok((r.get::<_,i64>(0)? as usize,r.get::<_,Option<i64>>(1)?,r.get::<_,bool>(2)?)))?{
- let (i,t,ok)=a?;unlocked.push(i);if t.is_some(){claimed.push(i);if !ok&&i!=9{pending.push(i)}}
+ let (i,t,ok)=a?;if i>=N{continue}unlocked.push(i);if t.is_some(){claimed.push(i);if !ok&&i!=9{pending.push(i)}}
  }
  let valid=|id:&Value|id.as_u64().is_some_and(|x|claimed.contains(&(x as usize)));
  if let Some(pins)=b["pins"].as_array().filter(|v|v.len()<=3&&v.iter().all(valid)&&v.iter().enumerate().all(|(i,x)|!v[..i].contains(x))){
@@ -154,7 +113,13 @@ pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let history=q.query_map(k,|r|Ok([r.get::<_,i64>(0)?,r.get(1)?,r.get(2)?]))?.collect::<Result<Vec<_>>>()?;
  let mut q=tx.prepare("SELECT name,xp FROM levels WHERE guild_id=? AND user_id<>? AND xp>0 ORDER BY xp DESC LIMIT 10")?;
  let peers=q.query_map(k,|r|Ok((r.get::<_,String>(0)?,level_info(r.get(1)?).0)))?.collect::<Result<Vec<_>>>()?;
- Ok(json!({"level":level_info(total),"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"titles":TITLES,"clue":if clue{Some("Достигни 50-го уровня и забери все остальные награды.")}else{None},"names":NAMES,"cash":CASH,"xp":XP}))
+ let revealed=unlocked.contains(&HIDDEN);
+ let mut names=AWARDS.each_ref().map(|a|a.name);
+ let mut titles=AWARDS.each_ref().map(|a|a.title());
+ let mut conditions=AWARDS.each_ref().map(|a|a.condition);
+ let mut extras=AWARDS.each_ref().map(|a|a.styles);
+ if !revealed{names[HIDDEN]="???";titles[HIDDEN]="";conditions[HIDDEN]="Секретное условие";extras[HIDDEN]=&[];}
+ Ok(json!({"level":level_info(total),"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"titles":titles,"conditions":conditions,"extras":extras,"sparks":AWARDS.each_ref().map(|a|a.sparks()),"clue":if clue{Some("Достигни 50-го уровня и забери все остальные награды.")}else{None},"names":names,"cash":AWARDS.each_ref().map(|a|a.coins),"xp":AWARDS.each_ref().map(|a|a.xp)}))
  })
 }
 #[cfg(test)]
@@ -170,7 +135,7 @@ fn once() {
     assert_eq!(read(&db, w, &json!({"claim":1})).unwrap()["money"], 500);
     db.add_money(1, 2, "A", 500, 999500).unwrap();
     let a = read(&db, w, &json!({"claim":1})).unwrap();
-    assert_eq!(a["money"], 1025000 + a["bonus"].as_i64().unwrap());
+    assert_eq!(a["money"], 1050000 + a["bonus"].as_i64().unwrap());
     assert_eq!(
         read(&db, w, &json!({"claim":1})).unwrap()["money"],
         a["money"]
@@ -195,7 +160,8 @@ fn role_name(i: usize) -> Option<&'static str> {
         42 => "Грандмастер",
         43 => "Виртуоз",
         44 => "Астроном",
-        _ => *TITLES.get(i).filter(|n| !n.is_empty())?,
+        402 => "Владычица академии",
+        _ => AWARDS.get(i).map(|a|a.title()).filter(|n| !n.is_empty())?,
     })
 }
 async fn grant(
@@ -233,9 +199,10 @@ async fn grant(
         let role = guild
             .create_role(
                 http,
-                discord::EditRole::new()
-                    .name(name)
-                    .permissions(discord::Permissions::empty()),
+                {
+                    let role = discord::EditRole::new().name(name).permissions(discord::Permissions::empty());
+                    if i == 402 { role.colour(0xdcbbff_u32) } else { role }
+                },
             )
             .await?;
         db.lock().execute(

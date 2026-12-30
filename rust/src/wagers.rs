@@ -10,6 +10,10 @@ pub fn prepare(db: &Database) -> rusqlite::Result<()> {
             ticket INTEGER PRIMARY KEY, round_id INTEGER NOT NULL,
             guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0)
         );
+        CREATE TABLE IF NOT EXISTS mines_history46(
+         ticket INTEGER PRIMARY KEY,g INTEGER,u INTEGER,stake INTEGER,mines INTEGER,
+         opened INTEGER,mult INTEGER,payout INTEGER,refunded INTEGER,at INTEGER DEFAULT(unixepoch()));
+        CREATE INDEX IF NOT EXISTS mines_recent46 ON mines_history46(g,u,at DESC);
         CREATE INDEX IF NOT EXISTS game_wagers_round ON game_wagers(round_id);",
     )
 }

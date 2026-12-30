@@ -44,7 +44,7 @@ pub(crate) struct ContractResult {
 }
 
 fn prize_levels(max_level: i64) -> impl Iterator<Item = (&'static Species, i64)> {
-    SPECIES.iter().filter(|species| species.rarity != "secret").map(move |species| {
+    SPECIES.iter().filter(|species| !species.special()).map(move |species| {
         // Honor Oleg's fixed feeding cost by awarding him at level one.
         (species, if species.key == "fat_oleg" { 1 } else { max_level })
     })
@@ -168,7 +168,7 @@ mod tests {
                 assert!(odds.cheaper.iter().all(|prize| prize.price() <= stake / 2));
                 assert!(odds.dearer.iter().all(|prize| prize.price() * 100 >= stake * 175));
                 for prize in odds.cheaper.iter().chain(&odds.dearer) {
-                    assert_ne!(prize.species.rarity, "secret");
+                    assert!(!prize.species.special());
                     assert!((1..=max_level).contains(&prize.level));
                     if prize.species.key == "fat_oleg" {
                         assert_eq!(prize.level, 1);
@@ -247,7 +247,7 @@ mod tests {
     fn an_over_limit_contract_cannot_consume_the_stake() {
         let db = Database::in_memory().unwrap();
         let settings = PetSettings::load(&Settings::default());
-        assert_eq!(max_stake(MAX_PET_LEVEL), 18_857);
+        assert_eq!(max_stake(MAX_PET_LEVEL), 22_285);
         let wallet = Wallet { guild: 7, user: 1, name: "Alice", start: 50 };
         let stakes = (0..4).map(|_| {
             let id = db.add_pet(7, 1, "foidka_romana", db::now(), 0).unwrap();
@@ -255,7 +255,7 @@ mod tests {
         }).collect();
         let before = db.user_pets(7, 1).unwrap();
         let error = contract_quote(&db, wallet, &stakes).unwrap().unwrap_err();
-        assert!(error.contains("18 857"), "{error}");
+        assert!(error.contains("22 285"), "{error}");
         let stale = ContractQuote { stake: 66_000, range: (30_000, 94_860) };
         let result = sign_contract(&db, wallet, &stakes, &stale, &settings, |_| panic!("over limit draw")).unwrap();
         assert!(result.is_err());

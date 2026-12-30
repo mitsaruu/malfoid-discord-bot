@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="750" viewBox="0 0 800 600">
+<defs>
+ <radialGradient id="felt" cx=".51" cy=".38" r=".72"><stop stop-color="#23675a"/><stop offset=".44" stop-color="#11423c"/><stop offset=".87" stop-color="#061e21"/><stop offset="1" stop-color="#021011"/></radialGradient>
+ <linearGradient id="paper" x2=".68" y2="1"><stop stop-color="#fff5da"/><stop offset=".4" stop-color="#f8ecd5"/><stop offset="1" stop-color="#c5b094"/></linearGradient>
+ <linearGradient id="deck" x2=".75" y2=".9"><stop stop-color="#6b1729"/><stop offset=".5" stop-color="#9d2937"/><stop offset="1" stop-color="#46142b"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#c69d75"/><stop offset="1" stop-color="#6b4932"/></linearGradient>
+ <linearGradient id="brass" x2=".8" y2="1"><stop stop-color="#fdf2ba"/><stop offset=".3" stop-color="#dda667"/><stop offset=".5" stop-color="#fff4b0"/><stop offset="1" stop-color="#b77543"/></linearGradient>
+ <pattern id="grid" width="19" height="22" patternUnits="userSpaceOnUse"><path d="M0 0 19 22M0 22 19 0" stroke="#f1ba77" stroke-width="1"/><circle cx="9.5" cy="0" r="2.3" fill="#efb575"/></pattern>
+ <pattern id="weave" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 4 4 0M3 7 7 3" stroke="#e1cfb1" stroke-opacity=".07"/></pattern>
+ <filter id="grain" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+ <filter id="shadow" x="-.42" y="-.45" width="1.95" height="2.1"><feDropShadow dx="-6" dy="13" stdDeviation="11" flood-color="#02080b" flood-opacity=".82"/></filter>
+ <filter id="shade" x="-.5" y="-.5" width="2" height="2.2"><feDropShadow dx="-11" dy="26" stdDeviation="17" flood-opacity=".91"/></filter>
+ <g id="sheet"><rect width="214" height="314" rx="15" y="4" fill="#82654b"/><rect width="214" height="314" rx="15" fill="url(#paper)" stroke="#fffae5" stroke-width="2"/></g>
+ <path id="d" d="M0 -25Q8 -11 19 0Q7 13 0 25Q-8 12 -19 0Q-7 -12 0 -25" fill="#a82a24"/>
+ <path id="s" d="M0 -49C-13 -27 -45 -19 -45 7A24 24 0 0 0 -4 24Q-5 41 -18 50H18Q5 40 4 24A24 24 0 0 0 45 7C45 -19 13 -27 0 -49Z" fill="#20201d"/>
+ <g id="corners6" font-family="Georgia,serif" text-anchor="middle" fill="#a82a24" font-size="54" font-weight="bold"><text x="26" y="53">6</text><use href="#d" transform="translate(26 77) scale(.71)"/></g>
+ <g id="corners9" font-family="Georgia,serif" text-anchor="middle" fill="#a82a24" font-size="54" font-weight="bold"><text x="26" y="53">9</text><use href="#d" transform="translate(26 77) scale(.71)"/></g>
+ <g id="six"><use href="#d" x="73" y="58"/><use href="#d" x="141" y="58"/><use href="#d" x="73" y="157"/><use href="#d" x="141" y="157"/><use href="#d" x="73" y="256"/><use href="#d" x="141" y="256"/></g>
+ <g id="four"><use href="#d" x="73" y="52"/><use href="#d" x="141" y="52"/><use href="#d" x="73" y="121"/><use href="#d" x="141" y="121"/></g>
+ <g id="ace"><text x="5" y="53" fill="#181817" font-size="57" font-family="Georgia,serif" font-weight="bold">A</text><use href="#s" transform="translate(26 80) scale(.37)"/></g>
+ <g id="stack"><rect width="199" height="289" rx="15" fill="url(#edge)" stroke="#4a3228" stroke-width="1.7"/></g>
+</defs>
+<path fill="url(#felt)" d="M0 0H800V600H0Z"/><path fill="url(#weave)" d="M0 0H800V600H0Z"/>
+<g opacity=".41" fill="none" stroke="#cda865"><ellipse cx="373" cy="271" rx="536" ry="286" stroke-width="3"/><ellipse cx="373" cy="271" rx="521" ry="276"/></g>
+<g transform="translate(199 333) rotate(-23) scale(.99 .94) translate(-107 -157)" filter="url(#shadow)">
+ <use href="#sheet"/><use href="#corners6"/><use href="#corners6" transform="translate(214 314) rotate(180)"/><use href="#six"/>
+</g>
+<g transform="translate(341 307) rotate(9) scale(.99 .94) translate(-107 -157)" filter="url(#shadow)">
+ <use href="#sheet"/><use href="#corners9"/><use href="#corners9" transform="translate(214 314) rotate(180)"/><use href="#four"/><use href="#four" transform="translate(214 314) rotate(180)"/><use href="#d" x="107" y="157"/>
+</g>
+<g transform="translate(583 346) rotate(-75) scale(.99 .94) translate(-107 -157)" filter="url(#shadow)">
+ <use href="#sheet"/><use href="#ace"/><use href="#ace" transform="translate(214 314) rotate(180)"/><use href="#s" x="107" y="157"/>
+</g>
+<g transform="translate(548 294) rotate(15) scale(1 .91) translate(-100 -145)" filter="url(#shade)">
+ <use href="#stack" x="7" y="34"/><use href="#stack" x="6" y="31"/><use href="#stack" x="6" y="28"/><use href="#stack" x="5" y="25"/><use href="#stack" x="4" y="22"/><use href="#stack" x="4" y="19"/><use href="#stack" x="3" y="16"/><use href="#stack" x="3" y="13"/><use href="#stack" x="2" y="10"/><use href="#stack" x="1" y="7"/><use href="#stack" x="1" y="4"/>
+ <rect width="199" height="289" rx="14" fill="url(#paper)"/><rect x="10" y="10" width="179" height="269" rx="7" fill="url(#deck)"/>
+ <rect x="18" y="18" width="163" height="253" fill="url(#grid)" stroke="url(#brass)" stroke-width="3"/>
+ <g transform="translate(99.5 144.5)" stroke="url(#brass)" fill="#6c1a28"><path d="M0 -108Q8 -54 65 -52Q35 0 65 52Q8 54 0 108Q-8 54 -65 52Q-35 0 -65 -52Q-8 -54 0 -108Z" stroke-width="3"/><circle r="50" stroke-width="4"/><circle r="42" stroke-width="2" stroke-dasharray="3 6"/><path d="M0 -36 8 -8 33 0 8 8 0 36 -8 8 -33 0 -8 -8Z" fill="url(#brass)"/></g>
+</g>
+<rect width="800" height="600" filter="url(#grain)" opacity=".21" style="mix-blend-mode:overlay"/>
+</svg>

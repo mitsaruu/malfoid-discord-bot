@@ -250,6 +250,8 @@ impl Database {
                  PRIMARY KEY (user_id, day, model)
              );
              CREATE TABLE IF NOT EXISTS ai_activity_memory(user_id INTEGER PRIMARY KEY, note TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS v46_bound(g INTEGER,u INTEGER,pet INTEGER,PRIMARY KEY(g,u,pet));
+             CREATE TABLE IF NOT EXISTS v46_players(g INTEGER,u INTEGER,sparks INTEGER NOT NULL DEFAULT 0,meter INTEGER NOT NULL DEFAULT 0,week INTEGER NOT NULL DEFAULT 0,recycled INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(g,u));
              CREATE TABLE IF NOT EXISTS ai_activity_meta(user_id INTEGER, request_id TEXT, pro INTEGER NOT NULL, suggestions TEXT, PRIMARY KEY(user_id,request_id));
              CREATE TABLE IF NOT EXISTS ai_activity_chats (
                  id INTEGER PRIMARY KEY,
@@ -365,6 +367,7 @@ impl Database {
         crate::music_channels::prepare(&database)?;
         crate::wagers::prepare(&database)?;
         crate::profile::prepare(&database.lock())?;
+        database.transaction(|tx|crate::v46::prepare(tx))?;
         crate::rocket::prepare_history(&database)?;
         #[cfg(feature = "voice")]
         crate::music_queue::prepare(&database)?;

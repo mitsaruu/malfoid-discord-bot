@@ -278,7 +278,13 @@ document.addEventListener('keydown',e=>{if(page.hidden||$('dialog[open]'))return
  if(e.key==='Escape'){e.stopImmediatePropagation();show(false)}
  if(e.key==='/')e.stopImmediatePropagation()
 },true);
-setInterval(tick,1000);
+const lastEvent=Math.max(...events.map(e=>Date.parse(e[3])));
+if(Date.now()<lastEvent){
+ const eventClock=setInterval(()=>{
+   tick();
+   if(Date.now()>=lastEvent)clearInterval(eventClock);
+ },1000);
+}
 
 
 for(let i=0;i<23;i++){

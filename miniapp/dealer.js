@@ -49,10 +49,34 @@ function best(pool){
   section.append(bar)
   function positionSeats(){
     if(!scene || solo || !pins.children.length) return;
+    const visible=[];
     scene.anchors().forEach(({x,y,show},i)=>{
       const pin=pins.children[i];
-      if(pin){pin.hidden=!show;Object.assign(pin.style,{left:x+'%',top:y+'%',maxWidth:'24%'})}
+      if(!pin)return;
+      pin.hidden=!show;
+      pin.style.maxWidth='24%';
+      if(show)visible.push({pin,x,y,active:pin.classList.contains('current')});
     });
+    const w=view.clientWidth,h=view.clientHeight;
+    if(!w||!h)return;
+    const boxes=visible.map(item=>({...item,width:item.pin.offsetWidth,height:item.pin.offsetHeight}));
+    const occupied=[{x:60,y:h*.04+15,width:120,height:30}];
+    for(const box of boxes.sort((a,b)=>Number(b.active)-Number(a.active))){
+      const {pin,width,height}=box;
+      const x=Math.max(width/2+4,Math.min(w-width/2-4,box.x*w/100));
+      const base=Math.max(height/2+4,Math.min(h-height/2-4,box.y*h/100));
+      let y=base;
+      for(let k=0;k<=20;k++){
+        const row=base+(k<5?-k:k-4)*(height+6);
+        if(row<height/2+3||row>h-height/2-3)continue;
+        if(!occupied.some(b=>Math.abs(b.x-x)<(b.width+width)/2+4 && Math.abs(b.y-row)<(b.height+height)/2+4)){
+          y=row;break;
+        }
+      }
+      occupied.push({x,y,width,height});
+      pin.style.left=x+'px';
+      pin.style.top=y+'px';
+    }
   }
   new ResizeObserver(()=>requestAnimationFrame(positionSeats)).observe(view);
   const toggle = document.createElement('button');
@@ -146,6 +170,9 @@ function best(pool){
     solo = isSolo;
     toggle.hidden = false;
     section.classList.toggle('dealer-online',!solo);
+    if(game==='poker'&&!solo){
+      dealer.previousElementSibling.textContent='Дилер · Malfoid';
+    }
     if (!enabled) {
       if (scene || loading) { reset(); toggle.textContent = '3D'; }
       return 0;

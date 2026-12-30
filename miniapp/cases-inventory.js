@@ -145,7 +145,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
   let library;
   const liked=id=>library?.prefs.pets.includes(id) ?? false;
   const numberOf=v=>Number(String(v).replace(/[^0-9]/g,""));
-  const rarity=["common","rare","epic","legendary","mythic","secret"];
+  const rarity=["common","rare","epic","legendary","mythic","secret","beyond"];
   function metric(entry){
     return sort.value==="stars"?Number(liked(entry.id)):sort.value==="rarity"?rarity.indexOf(entry.pet.rarity):numberOf(entry[sort.value]);
   }
@@ -153,7 +153,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
     const box=library.dialog(entry.pet.name);
     const art=template.content.querySelector(".case-pet-art").cloneNode(true);
     art.classList.add("portrait35");
-    showPetArt(art, entry.pet, entry.pet.rarity === "secret" && secretSprite ? "data:image/webp;base64,"+secretSprite : undefined);
+    showPetArt(art, entry.pet, entry.pet.rarity === "secret" && entry.pet.key !== "onyx" && secretSprite ? "data:image/webp;base64,"+secretSprite : undefined);
     const select=document.createElement("select");select.className="arc-sort";
     select.add(new Option("Сравнить с питомцем",""));
     for(const p of pets)if(p.id!==entry.id)select.add(new Option(p.pet.name+" · ур. "+p.level,p.id));
@@ -219,7 +219,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
       card.querySelector(".inventory-income").textContent = entry.income;
       card.querySelector(".inventory-level").textContent = entry.level;
       card.querySelector(".inventory-sale-price > span:last-child").textContent = money.format(BigInt(entry.sale_price));
-      showPetArt(card, entry.pet, entry.pet.rarity === "secret" && secretSprite
+      showPetArt(card, entry.pet, entry.pet.rarity === "secret" && entry.pet.key !== "onyx" && secretSprite
         ? `data:image/webp;base64,${secretSprite}` : undefined);
 
       const upgrade = card.querySelector(".inventory-upgrade");
@@ -412,7 +412,7 @@ function createCasesInventory({ root, request, showPetArt, balanceVersion, updat
 }
 
 function petAlbum35(entries, catalogue, showArt, sprite, discoveries = []) {
-  const identity = pet => pet.rarity === "secret" ? "secret" : pet.key || pet.name;
+  const identity = pet => pet.rarity === "secret" && pet.key !== "onyx" ? "secret" : pet.key || pet.name;
   const owned = new Map(entries.map(entry => [identity(entry.pet), entry.pet]));
   for (const pet of discoveries) owned.set(identity(pet), pet);
   const species = new Map([...catalogue.values()].map(pet => [identity(pet), pet]));
@@ -429,7 +429,9 @@ function petAlbum35(entries, catalogue, showArt, sprite, discoveries = []) {
         const tile = document.createElement("div");
         tile.className = present ? "owned35" : "missing35";
         tile.innerHTML = '<div><span data-pet-emoji></span><img alt="" data-pet-image hidden></div>';
-        const source = key !== "secret" ? undefined : present && sprite ? "data:image/webp;base64,"+sprite : "static/secret-pet-silhouette.webp";
+        const source = !present && key === "onyx" ? "static/shadow21.png"
+          : !present && key === "huang" ? "static/shadow22.png"
+          : key !== "secret" ? undefined : present && sprite ? "data:image/webp;base64,"+sprite : "static/secret-pet-silhouette.webp";
         showArt(tile, pet, source);
         tile.append(present ? pet.name : pet.rarity_name || "Секретный");
         grid.append(tile);

@@ -236,6 +236,7 @@ fn credit_xp(
         if message_at.is_some_and(|(now, cooldown)| now - last < cooldown as f64) {
             return Ok(None);
         }
+        let amount = crate::summon46::boosted_xp(tx,guild,user,amount)?;
         let total = old_xp.saturating_add(amount).max(0);
         let last = message_at.map_or(last, |(now, _)| now);
         tx.execute(

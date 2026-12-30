@@ -39,12 +39,88 @@ function createAiChat({ request, image, profile, closeMenu }) {
   const panel = byId("ai-panel");
   const historySearch = byId("ai-history-search");
   const modeNames = { normal: "Настройки", character: "Малфоид", brief: "Кратко", study: "Учёба", code: "Код" };
-  const contextNames = { exchange: "Биржа", pets: "Питомцы", forecasts: "Прогнозы", music: "Музыка", web: "Google Поиск" };
+  const contextNames = { exchange: "Биржа", pets: "Питомцы", forecasts: "Прогнозы", music: "Музыка", web: "Google Поиск",
+    poker: "Покер", blackjack: "Блэкджек", durak: "Дурак", rocket: "Ракетка", roulette: "Рулетка",
+    slots: "Слоты", mines: "Минное поле", coinflip: "Орёл или решка", words: "5 букв",
+    market: "Рынок и трейды", economy: "Экономика", profile: "Профиль и достижения" };
+  const sourceLimit = () => quota?.source_limit ?? (quota?.capacity === 80 ? 5 : 1);
+  const keysOf = context => context ? context.split(",") : [];
+  const sourceSelect = byId("ai-context");
+  const sourceList = document.createElement("section");
+  let selected = [];
+  function renderSources() {
+    const limit = sourceLimit();
+    const count = document.createElement("small");
+    count.textContent = selected.includes("web") ? "Поиск без игровых данных" :
+      "Источники " + selected.length + "/" + limit + " · до " + (quota?.history_days ?? 7) + " дней";
+    sourceList.replaceChildren(count);
+    for (const key of selected) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = contextNames[key] + " ×";
+      remove.setAttribute("aria-label", "Убрать " + contextNames[key]);
+      remove.addEventListener("click", () => {
+        selected = selected.filter(item => item !== key);
+        renderSources();
+      });
+      sourceList.append(remove);
+    }
+    const option = (value, label) => {
+      const item = document.createElement("option");
+      item.value = value;
+      item.textContent = label;
+      return item;
+    };
+    sourceSelect.replaceChildren(option("", selected.length ? "Добавить или сменить источник" : "Без игровых данных"));
+    for (const [key,label] of Object.entries(contextNames)) {
+      if (selected.includes(key) || (key === "web" && currentDraft().model === "uncensored")) continue;
+      const item = option(key,label);
+      item.disabled = key !== "web" && limit > 1 && selected.length >= limit;
+      sourceSelect.append(item);
+    }
+    sourceSelect.value = "";
+  }
+  sourceSelect?.parentElement?.after(sourceList);
+  sourceSelect?.addEventListener("change", () => {
+    const key = sourceSelect.value;
+    if (!key) return;
+    if (key === "web" || selected.includes("web") || sourceLimit() === 1) selected = [];
+    if (!selected.includes(key) && selected.length < sourceLimit()) selected.push(key);
+    renderSources();
+  });
+  const aiLink = byId("activity-ai-link");
+  if (aiLink?.parentElement) {
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.textContent = "Спросить Малфоид";
+    const gameSource = () => {
+      const game = document.body.dataset.game;
+      return ({cases:"pets",libertify:"music"})[game] || game;
+    };
+    const sync = () => {
+      ask.hidden = !Object.hasOwn(contextNames, gameSource()) || aiLink.hidden;
+      ask.title = contextNames[gameSource()] || "";
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body,{attributes:true,attributeFilter:["data-game"]});
+    observer.observe(aiLink,{attributes:true,attributeFilter:["hidden"]});
+    ask.addEventListener("click", () => {
+      const key = gameSource();
+      if (pending || !Object.hasOwn(contextNames,key)) return;
+      aiLink.click();
+      void selectChat(null);
+      Object.assign(currentDraft(), {context:key,attempt:null,error:""});
+      renderComposer();
+      prompt.focus();
+    });
+    aiLink.after(ask);
+    sync();
+  }
   const picker = byId("ai-picker");
   const toggles = [...(root.querySelectorAll?.(".ai-picker-toggle") ?? [])];
   const choices = [...(picker?.querySelectorAll?.("[data-choice]") ?? [])];
   const web = byId("ai-web");
-  const names = { auto: "Авто", hydrogen: "Malfoid Pro", flash_lite: "Malfoid Air" };
+  const names = { auto: "Авто", hydrogen: "Malfoid Pro", flash_lite: "Malfoid Air", ultra: "Malfoid Ultra", uncensored: "Malfoid Uncensored" };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const organizer = byId("ai-organize");
   const storageKey = profile?.id && "malfoid:chats:" + profile.id;
@@ -144,9 +220,10 @@ function createAiChat({ request, image, profile, closeMenu }) {
       void loadTurnImage(turn.id, attachment, turnImages.signal);
     }
     const reply = element("div", "ai-reply");
-    const heading = element("h2", "ai-reply-label", turn.pro ? names.hydrogen : turn.pro === false ? names.flash_lite : "Malfoid AI");
+    const heading = element("h2", "ai-reply-label", names[turn.model] || (turn.pro ? names.hydrogen : turn.pro === false ? names.flash_lite : "Malfoid AI"));
     const star = greeting.querySelector?.(".ai-star")?.cloneNode(true);
     if (star) heading.prepend(star);
+    if (turn.model) heading.dataset.model = turn.model;
     if (turn.pro) heading.dataset.pro = "";
     reply.append(heading);
     const answer = element("div", "ai-answer");
@@ -218,7 +295,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
       pendingTurn = null;
     }
     if (currentPending && visible) {
-      pendingTurn = createTurn({ prompt: currentPending.text, mime: currentPending.mime, pro: currentPending.model === "auto" ? undefined : currentPending.model === "hydrogen", answer: currentPending.partial || "Готовлю ответ…" }, currentPending.url);
+      pendingTurn = createTurn({ prompt: currentPending.text, mime: currentPending.mime, model: currentPending.model, pro: currentPending.model === "auto" ? undefined : currentPending.model === "hydrogen", answer: currentPending.partial || "Готовлю ответ…" }, currentPending.url);
       pendingTurn.dataset.waiting = String(!currentPending.partial);
       thread.append(pendingTurn);
       if (Number.isFinite(before)) {
@@ -236,20 +313,26 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const draft = currentDraft();
     const sending = pending?.chatId === chatId;
     const limited = quota?.remaining === 0;
-    const cost = draft.model === "hydrogen" ? quota?.pro_cost : quota?.basic_cost;
+    const star = draft.model === "uncensored";
+    const priceOf = key => key === "ultra" || key === "uncensored" ? quota?.[key + "_cost"] ?? 40 : key === "hydrogen" ? quota?.pro_cost ?? 20 : quota?.basic_cost ?? 2;
+    const cost = priceOf(draft.model);
     const insufficient = quota?.energy != null ? quota.energy < cost : draft.model === "hydrogen" && limited;
     if (panel) {
-      byId("ai-options-label").textContent = draft.context && draft.context !== "web" ? contextNames[draft.context] : modeNames[draft.mode];
+      byId("ai-options-label").textContent = draft.context && draft.context !== "web" ? keysOf(draft.context).map(key => contextNames[key]).join(", ") + " · " + keysOf(draft.context).length + "/" + sourceLimit() : modeNames[draft.mode];
       byId("ai-options-label").hidden = !draft.context && draft.mode === "normal" || draft.context === "web";
       byId("ai-options").setAttribute("aria-label", "Настройки чата · " + byId("ai-options-label").textContent);
       byId("ai-options").disabled = sending || Boolean(connectionError);
       byId("ai-options").dataset.active = String(Boolean(draft.context) || draft.mode !== "normal");
     }
     prompt.readOnly = sending;
-    attach.disabled = sending || Boolean(connectionError);
+    attach.disabled = star || sending || Boolean(connectionError);
     removeImage.disabled = sending;
     if (hydrogen) hydrogen.disabled = limited;
-    if (minimal) minimal.disabled = draft.model !== "flash_lite";
+    if (minimal) minimal.disabled = !star && draft.model !== "flash_lite";
+    for (const id of ["ai-thinking-none", "ai-thinking-xhigh"]) {
+      const option = byId(id);
+      if (option) option.disabled = option.hidden = !star;
+    }
     if (model) {
       model.value = draft.model;
       model.disabled = sending || Boolean(connectionError);
@@ -265,12 +348,13 @@ function createAiChat({ request, image, profile, closeMenu }) {
     }
     for (const button of choices) {
       const pro = button.dataset.choice === "hydrogen";
-      button.disabled = pro && limited;
+      const key = button.dataset.choice;
+      button.disabled = (pro && limited) || (quota?.energy != null && quota.energy < priceOf(key)) || (key === "uncensored" && !!draft.file);
       button.setAttribute("aria-pressed", String(button.dataset.choice === draft.model));
       if (pro) button.querySelector("small").textContent = limited ? "До 00:00 МСК" : "Сложные задачи";
     }
     if (web) {
-      web.disabled = sending || Boolean(connectionError);
+      web.disabled = star || sending || Boolean(connectionError);
       web.setAttribute("aria-pressed", String(draft.context === "web"));
     }
     if (quota?.capacity) byId("ai-charge")?.style.setProperty("--charge", String(quota.energy / quota.capacity));
@@ -288,9 +372,9 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const price = draft.model === "auto" && quota?.remaining ? [cost, quota.pro_cost].join(" или ") : cost;
     const quotaLabel = quota?.energy != null
       ? "Энергия " + quota.energy + "/" + quota.capacity + (insufficient ? " · Сброс в 00:00 МСК" : " · Ответ " + price)
-      : limited ? `Hydrogen · 0 из ${quota.limit} · Сброс в 00:00 МСК`
-      : quota ? `Hydrogen · Осталось ${quota.remaining} из ${quota.limit}`
-      : "Hydrogen · Лимит пока неизвестен";
+      : limited ? `Malfoid Pro · 0 из ${quota.limit} · Сброс в 00:00 МСК`
+      : quota ? `Malfoid Pro · Осталось ${quota.remaining} из ${quota.limit}`
+      : "Malfoid Pro · Лимит пока неизвестен";
     if (quotaText.textContent !== quotaLabel) quotaText.textContent = quotaLabel;
     quotaText.dataset.limited = String(insufficient);
   }
@@ -502,7 +586,7 @@ function createAiChat({ request, image, profile, closeMenu }) {
         body.stream = true;
         body.mode = draft.mode;
         if (draft.context === "web") body.web = true;
-        else if (draft.context) body.context = draft.context;
+        else if (draft.context) body.context = draft.context.includes(",") ? keysOf(draft.context) : draft.context;
       }
       if (connection.signal.aborted) return;
       draft.attempt = attempt.requestId;
@@ -588,7 +672,8 @@ function createAiChat({ request, image, profile, closeMenu }) {
   byId("ai-options")?.addEventListener("click", () => {
     const draft = currentDraft();
     byId("ai-mode").value = draft.mode;
-    byId("ai-context").value = draft.context;
+    selected = keysOf(draft.context);
+    renderSources();
     byId("ai-memory").value = memory ?? "";
     byId("ai-memory").disabled = memory === null;
     byId("ai-settings-error").textContent = "";
@@ -599,7 +684,11 @@ function createAiChat({ request, image, profile, closeMenu }) {
     event.preventDefault();
     const draft = currentDraft();
     const mode = byId("ai-mode").value;
-    const context = byId("ai-context").value;
+    if (selected.length > sourceLimit()) {
+      byId("ai-settings-error").textContent = "Уберите лишние источники.";
+      return;
+    }
+    const context = selected.join(",");
     const note = byId("ai-memory").value.trim();
     const save = byId("ai-apply");
     if (save.disabled) return;
@@ -624,10 +713,23 @@ function createAiChat({ request, image, profile, closeMenu }) {
     const draft = currentDraft();
     const nextModel = model?.value || "auto";
     let nextThinking = thinking?.value || "medium";
-    const hydrogenUnavailable = nextModel === "hydrogen" && draft.model !== nextModel && quota?.remaining === 0;
-    if (!connectionError && pending?.chatId !== chatId && !hydrogenUnavailable) {
-      if (nextThinking === "minimal" && nextModel !== "flash_lite") nextThinking = "medium";
+    const minCost = nextModel === "hydrogen" ? 20 : ["ultra","uncensored"].includes(nextModel) ? 40 : 2;
+    const unavailable = nextModel !== draft.model && ((nextModel === "hydrogen" && quota?.remaining === 0)
+      || (quota?.energy != null && quota.energy < minCost) || (nextModel === "uncensored" && draft.file));
+    if (!connectionError && pending?.chatId !== chatId && !unavailable) {
+      if (nextModel !== draft.model) {
+        if (draft.model === "uncensored") {
+          draft.starThinking = draft.thinking;
+          nextThinking = draft.standardThinking || "medium";
+        } else if (nextModel === "uncensored") {
+          draft.standardThinking = draft.thinking;
+          nextThinking = draft.starThinking || "medium";
+        }
+      }
+      if (nextModel !== "uncensored" && (["none", "xhigh"].includes(nextThinking)
+          || (nextThinking === "minimal" && nextModel !== "flash_lite"))) nextThinking = "medium";
       if (nextModel !== draft.model || nextThinking !== draft.thinking) {
+        if (nextModel === "uncensored" && draft.context === "web") draft.context = "";
         draft.model = nextModel;
         draft.thinking = nextThinking;
         draft.attempt = null;

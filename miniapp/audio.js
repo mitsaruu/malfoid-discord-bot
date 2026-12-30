@@ -20,7 +20,6 @@
   let introduced = false;
   let inLobby = false;
   let menuAvailable = false;
-  let inputWithKeyboard = false;
   let enabled = true;
   let volume = 50;
 
@@ -38,7 +37,6 @@
     tone(duration, level, frequency, frequency, index * .026));
   const effects = {
     "menu.ready": warmChord([130.81, 164.81, 196, 293.66], .62, .046),
-    "ui.hover": wood(.019, 224),
     "ui.click": wood(.041, 262),
     "roulette.tick": wood(.034, 337),
     "roulette.launch": [noise(.16, .08, 460), tone(.17, .082, 140, 101)],
@@ -66,12 +64,23 @@
     "rocket.crash": [tone(.205, .14, 89, 49), noise(.22, .13, 345)],
   };
 
-  const quietCues = new Set(["ui.hover", "ui.click", "roulette.tick",
+  const quietCues = new Set(["ui.click", "roulette.tick",
     "cards.deal", "cards.place", "cards.flip", "cards.bet", "rocket.count"]);
-  const minGap = { "ui.hover": .045, "ui.click": .040, "roulette.tick": .065 };
+  const minGap = { "ui.click": .040, "roulette.tick": .065 };
   const caseSounds = {
     opening: { file: "case-opening.mp3", level: 1 },
     secret: { file: "case-secret.mp3", level: .16 },
+    legendary: { file: "drop46-legendary.mp3", level: 0.55 },
+    mythic: { file: "drop46-mythic.mp3", level: 0.55 },
+    arcane: { file: "drop46-arcane.mp3", level: 0.52 },
+    beyond: { file: "drop46-beyond.mp3", level: 0.55 },
+    summonGold: { file: "drop46-summonGold.mp3", level: 0.48 },
+    summonWand: { file: "drop46-summonWand.mp3", level: 0.48 },
+    summonPurple: { file: "drop46-summonPurple.mp3", level: 0.4 },
+    summonBlue: { file: "drop46-summonBlue.mp3", level: 0.35 },
+    summonPet: { file: "drop46-summonPet.mp3", level: 0.45 },
+    summonStar: { file: "drop46-summonStar.mp3", level: 0.18 },
+    summonBook: { file: "drop46-summonBook.mp3", level: 0.4 },
   };
 
   function renderSettings() {
@@ -225,7 +234,7 @@
   function prepareCaseSounds() {
     prepareAudio();
     if (!context) return;
-    for (const name of Object.keys(caseSounds)) void loadCaseSound(name);
+    for (const name of Object.keys(caseSounds)) if (!name.startsWith("summon")) void loadCaseSound(name);
   }
 
   function playCaseSound(name) {
@@ -409,25 +418,10 @@
     await unlock();
     if (button && button !== toggle && !quietView()) play("ui.click");
   }, true);
-  document.addEventListener("pointerdown", (event) => {
-    if (event.isTrusted) inputWithKeyboard = false;
-  }, true);
   document.addEventListener("keydown", (event) => {
     if (!event.isTrusted || !["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    inputWithKeyboard = true;
     void unlock();
   }, true);
-  document.addEventListener("pointerover", (event) => {
-    if (event.pointerType !== "mouse" || !event.isTrusted) return;
-    const button = buttonAt(event.target);
-    if (!button || (event.relatedTarget?.nodeType && button.contains(event.relatedTarget))) return;
-    play("ui.hover");
-  });
-  document.addEventListener("focusin", (event) => {
-    if (!inputWithKeyboard || !event.isTrusted) return;
-    const button = buttonAt(event.target);
-    if (button && button !== buttonAt(event.relatedTarget)) play("ui.hover");
-  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopSounds(true);
     else refreshAudio();

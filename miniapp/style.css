@@ -265,6 +265,10 @@ body:not([data-game]) .activity-shell { display: none; }
   height: 100%;
   aspect-ratio: auto;
 }
+ .game-card-feature[data-game="blackjack"] .game-cover {
+  background: url("dealer-hall.webp") center / cover no-repeat;
+  filter: saturate(.72) brightness(.78);
+}
 .game-card-feature::after {
   content: "";
   position: absolute;

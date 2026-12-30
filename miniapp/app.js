@@ -755,6 +755,10 @@ async function loadWords() {
 
 function openGame(game, launch) {
   if (game === activeGame) return;
+  if (["rocket","blackjack","slots","mines","roulette","coinflip"].includes(activeGame)) {
+    void api("api/edition46",{section:"session",action:"leave",request_id:crypto.randomUUID()})
+      .catch(()=>{/* The server finalizes idle sessions independently. */});
+  }
   window.GameAudio?.stopGame();
   if (activeGame === "ai") aiChat?.hide();
   if (activeGame === "weather") weatherView?.hide();
@@ -903,6 +907,11 @@ async function start() {
       activityProfile = { id: login.user_id, name: login.name, avatar: () => gameAvatar(login.user_id) };
     }
     await discordCommand("AUTHENTICATE", { access_token: login.access_token });
+    if (login.read_only && login.game === "patch46") {
+      hideSplash();
+      window.openPatchOnly46();
+      return;
+    }
     if (typeof createAiChat === "function" && document.getElementById("ai-chat")) {
       aiChat = createAiChat({
         request: (path, body, signal, onProgress) => api(path, body, { onProgress,
@@ -986,6 +995,9 @@ async function start() {
       gameLobby.library.player = createPlayerProfile(gameLobby.library, activityProfile, api,
         url => discordCommand("OPEN_EXTERNAL_LINK", { url }));
       void gameLobby.library.player.sync();
+      window.mountEdition46?.(gameLobby,api,activityProfile?.name,()=>activityMenu?.close(false));
+      window.mountWinter46?.();
+      window.mountRecap46?.(gameLobby,api,activityProfile?.name,login.game === "patch46" ? new URLSearchParams("custom_id=patch46") : params);
     }
     gameSwitch.hidden = false;
     document.getElementById("game-audio").hidden = false;

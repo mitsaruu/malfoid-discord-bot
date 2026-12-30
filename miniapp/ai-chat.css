@@ -734,3 +734,21 @@ body[data-game="ai"] .ai-profile { border:0; border-top:1px solid var(--line); b
     .ai-suggestions button:hover { transform:translateY(-3px); background:var(--surface-hover); border-color:var(--line-strong); }
   }
 }
+
+#ai-picker { max-height: min(91dvh, 660px); overflow-y: auto; }
+.ai-models button[data-choice="ultra"] { color:#ffdc95; background:linear-gradient(112deg,#302619,#1c211e); }
+.ai-models button[data-choice="uncensored"] { color:#edb3dc; background:linear-gradient(112deg,#2c202d,#1c211e); }
+.ai-models button:is([data-choice="ultra"],[data-choice="uncensored"]) small { color:#c0c6c3; line-height:1.35; }
+.ai-models button[aria-pressed="true"] { border-color:var(--accent); }
+
+.ai-chat[data-model="ultra"], .ai-reply-label[data-model="ultra"] { --accent:#ffdc95; }
+.ai-chat[data-model="uncensored"], .ai-reply-label[data-model="uncensored"] { --accent:#edb3dc; }
+.ai-reply-label[data-model="flash_lite"] { --accent:#a5d6ba; }
+.ai-reply-label[data-model="hydrogen"] { --accent:#bda9e6; }
+#ai-chat .ai-picker-toggle, #ai-chat .ai-picker-toggle span, #ai-chat .ai-picker-toggle svg,
+#ai-chat .ai-reply-label { color:var(--accent); }
+#ai-chat .ai-picker-toggle svg { stroke:currentColor; }
+#ai-chat[data-model="ultra"] .ai-picker-toggle span::before { content:"✦"; }
+#ai-chat[data-model="uncensored"] .ai-picker-toggle span::before { content:"✴"; }
+#ai-picker .ai-choices { grid-template-columns:minmax(0,1fr); }
+#ai-thinking { max-width:100%; min-width:0; color:var(--accent); }
