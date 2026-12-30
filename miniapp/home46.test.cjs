@@ -15,3 +15,10 @@ test("featured art is local and routed",()=>{
  assert.match(fs.readFileSync(require("node:path").join(__dirname,"style.css"),"utf8"),/data-game="blackjack"[^}]*\.game-cover|game-card-feature\[data-game="blackjack"]/s);
  assert.match(fs.readFileSync(require("node:path").join(__dirname,"../rust/src/miniapp.rs"),"utf8"),/dealer-hall\.webp/);
 });
+
+test("every lobby game has exactly one card and favorite control source",()=>{
+ const library=fs.readFileSync(require("node:path").join(__dirname,"library.js"),"utf8");
+ const keys=library.match(/const order=\[([^\]]+)\]/)[1].replaceAll("'","").split(",");
+ const cards=[...html.matchAll(/<button[^>]*class="game-card(?: [^"]*)?"[^>]*data-game="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(cards.sort(),keys.sort());
+});
