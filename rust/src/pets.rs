@@ -975,7 +975,10 @@ mod tests {
         let owned = db.user_pets(7, 1).unwrap();
         assert_eq!(owned.len(), 40);
         assert_eq!(owned.iter().filter(|pet| pet.inactive_since.is_none()).count(), 10);
-        assert_eq!(wallet.open(&db.lock()).unwrap().0, 100_000 - 40 * settings.case_prices[0]);
+        // Each newly discovered species pays once, even across 40 random draws.
+        let unique: std::collections::HashSet<_> = owned.iter().map(|pet| pet.species.as_str()).collect();
+        let rewards: i64 = unique.iter().map(|key| crate::pets46::FIRST[kind(key).tier()].0).sum();
+        assert_eq!(wallet.open(&db.lock()).unwrap().0, 100_000 - 40 * settings.case_prices[0] + rewards);
         assert!(move_pet(&db, wallet, owned[10].id, true, None, db::now()).unwrap().is_err());
         assert!(move_pet(&db, wallet, owned[10].id, true, Some(owned[0].id), db::now()).unwrap().is_ok());
         assert!(db.own_pet(owned[0].id, 7, 1).unwrap().unwrap().inactive_since.is_some());
