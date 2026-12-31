@@ -18,3 +18,13 @@ test('local preview upgrade inventory synchronizes Premium metadata',{skip:fixtu
 test('album top rarity and actual speed pill retain reduced-motion support',()=>{
  const css=read('cases.css');assert.match(css,/albumRareIridescence46/);assert.match(css,/albumRarity46\{grid-row:1;position:static/);assert.match(css,/inventory|album/);assert.match(css,/--upgrade-speed-index/);assert.match(css,/transition:transform \.225s/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/\.album35\{gap:16px!important/);assert.match(css,/\.album35\{gap:12px!important/);
 });
+
+test('upgrader card sizes to long names and formats the authenticated sale price without altering chance',()=>{
+ const js=read('cases-upgrade.js'),css=read('cases.css');
+ assert.match(js,/price.textContent = number.format\(BigInt\(entry.sale_price\)\) \+ " монет"/);
+ assert.match(js,/value.append\(level, " ", price\)/);
+ assert.match(js,/from \* UPGRADE_CHANCE_SCALE\) \/ to/);
+ assert.match(css,/#cases-upgrade-panel \.upgrade-options\{[^}]*grid-auto-rows:max-content/);
+ assert.match(css,/#cases-upgrade-panel \.upgrade-options button\{[^}]*height:auto;min-height:118px;max-height:none/);
+ assert.match(css,/#cases-upgrade-panel \.upgrade-pet-content :is\([^}]*overflow-wrap:anywhere/);
+});

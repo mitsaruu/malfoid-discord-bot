@@ -966,3 +966,10 @@ body[data-tab="4"] .marketHero46 .row button{display:flex;justify-content:center
 body[data-tab="4"] .marketHero46 .row button.primary{color:#08261a}
 @media(max-width:1000px){body[data-tab="4"] .marketHero46{padding-right:1%}body[data-tab="4"] .marketHero46 .stall46{width:245px}}
 @media(max-width:740px){body[data-tab="4"] .marketHero46{padding:0 12px;min-height:165px}body[data-tab="4"] .marketHero46>div:first-child{max-width:none;align-items:flex-start;padding:15px 0;gap:8px}body[data-tab="4"] .marketHero46 .stall46{width:48%;right:-5%;top:9px}body[data-tab="4"] .marketHero46 small{font-size:9px}body[data-tab="4"] .marketHero46 strong{font-size:21px}body[data-tab="4"] .marketHero46>div:first-child>.row{margin-top:21px!important;gap:6px}body[data-tab="4"] .marketHero46>div:first-child{flex:none;font-size:13px}body[data-tab="4"] .marketHero46 .row button{font-size:11px;padding:8px;min-height:35px}}
+
+/* A lone real pet is a centered, identified showcase, not an orphaned item
+   in one of three empty legacy slots. Multi-pet strips retain the demo grid. */
+.publicPets46.publicPetSingle46{display:flex;justify-content:center;align-items:center;padding:4px 0}
+.publicPets46.publicPetSingle46 .publicPet46{width:fit-content;max-width:100%;height:auto;min-height:72px;display:grid;justify-items:center;gap:4px;padding:0}
+.publicPetSingle46 .publicPetLabel46{font-size:11px;color:#aab9b0;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+@media(max-width:600px){.publicPets46.publicPetSingle46 .publicPet46{min-height:62px}}

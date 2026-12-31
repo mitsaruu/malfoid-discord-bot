@@ -55,8 +55,14 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
   function content(entry, showIncome = false) {
     const card = template.content.firstElementChild.cloneNode(true);
     card.querySelector(".case-pet-name").textContent = entry.pet.name;
-    card.querySelector(".upgrade-pet-value").textContent =
-      `Ур. ${entry.level ?? 1} · ${number.format(BigInt(entry.sale_price))} монет`;
+    const value = card.querySelector(".upgrade-pet-value");
+    const level = document.createElement("span");
+    level.className = "upgrade-pet-level";
+    level.textContent = "Ур. " + (entry.level ?? 1);
+    const price = document.createElement("span");
+    price.className = "upgrade-pet-price";
+    price.textContent = number.format(BigInt(entry.sale_price)) + " монет";
+    value.append(level, " ", price);
     const income = card.querySelector(".upgrade-pet-income");
     const rate = entry.income_rate ?? entry.income;
     if (showIncome && rate) {

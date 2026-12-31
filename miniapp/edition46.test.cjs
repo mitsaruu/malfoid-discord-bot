@@ -132,6 +132,18 @@ test("bank requires confirmation and submits a quote token instead of client pri
  const b=ui.calls.find(b=>b.action==="borrow");assert.equal(b.action,"borrow");assert.equal(b.token,q.token);
  assert.equal(b.product,q.product);assert.equal(b.days,28);assert.equal(b.n,undefined);assert.ok(b.request_id);
 });
+test("workshop revisit keeps the rendered scene until authoritative state changes",async()=>{
+ let meter=51;
+ const ui=launch(b=>b.section==="workshop"?{coins:1000,sparks:1278,meter,used:0,owned:0,list:[],history:[],auto:{rarities:[],keep:1,keeps:{}}}:summon(b));
+ const open=async route=>{ui.window.editionPages46.open(route);await new Promise(resolve=>setImmediate(resolve));};
+ await open("workshop");const first=ui.css("workshopPage46")[0],firstMeter=ui.css("workshopMeter46")[0];assert.ok(first&&firstMeter);
+ await open("summon");await open("workshop");assert.equal(ui.css("workshopPage46")[0],first);assert.equal(ui.css("workshopMeter46")[0],firstMeter);
+ await ui.click("История");const history=ui.css("workshopPage46")[0];assert.notEqual(history,first);assert.match(history.textContent,/История мастерской/);
+ await open("summon");await open("workshop");assert.equal(ui.css("workshopPage46")[0],history);
+ meter=76;await open("summon");await open("workshop");const changed=ui.css("workshopPage46")[0];assert.notEqual(changed,history);assert.match(changed.textContent,/76 \/ 100%/);assert.match(changed.textContent,/История мастерской/);
+ assert.equal(ui.calls.filter(b=>b.section==="workshop"&&b.action==="state").length,4);assert.ok(ui.calls.every(b=>b.action==="state"),"revisits never replay a mutation");
+});
+
 test("every registered sound has an asset, and the 4-star award has its own sound",()=>{
  const file=n=>fs.readFileSync(path.join(__dirname,n),"utf8");
  const whitelist=file("../rust/src/miniapp.rs");

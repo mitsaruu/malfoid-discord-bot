@@ -15,3 +15,12 @@ test('local test account uses real current Premium state for 40/60 slots and 24/
  assert.deepEqual(make(40,false),{capacity:40,pets:[],cap_hours:24,inventory_full:false});assert.deepEqual(make(40,true),{capacity:60,pets:[],cap_hours:48,inventory_full:false});assert.equal(make(77,true).capacity,77);
  assert.match(operations,/api\/cases'\)\{const premium=syncPreviewStorage46\(\)/);
 });
+
+test('pet details upgrade action has its own visible dialog styling and the actual feed price',()=>{
+ const js=read('cases-inventory.js'),css=read('cases.css');
+ assert.match(js,/className="case-open-button inventoryDetailUpgrade46"/);
+ assert.match(js,/feedCost=Number\(entry.feed_cost\?\?numberOf\(entry.upgrade_price\)\)/);
+ assert.match(js,/voucherSelect.onchange=.*feedCost-Number/);
+ assert.match(css,/\.arc-modal \.inventoryDetailActions46 \.inventoryDetailUpgrade46\{[^}]*background:#a6e2c2;[^}]*color:#11261b/);
+ assert.match(css,/\.arc-modal \.inventoryDetailActions46 button\{[^}]*min-height:44px/);
+});

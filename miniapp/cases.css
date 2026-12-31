@@ -1113,7 +1113,14 @@ body.shell46 #cases #cases-case .case-opening46 .case-opening-pity46 progress{wi
 
 /* Original Demo silhouette for the white-backed green skull asset. */
 img[src$="/green.webp"]{clip-path:polygon(40% 4%,59% 4%,63% 6%,62% 17%,60% 19%,60% 29%,64% 32%,71% 34%,77% 40%,79% 45%,79% 51%,77% 55%,78% 64%,80% 66%,77% 71%,77% 87%,75% 91%,71% 94%,63% 96%,38% 96%,29% 94%,24% 90%,21% 86%,21% 69%,20% 66%,22% 64%,20% 50%,20% 44%,24% 39%,30% 34%,37% 31%,40% 29%,40% 19%,38% 16%,37% 6%);object-fit:fill;aspect-ratio:267/400;width:auto!important;max-width:100%}
-.inventoryPending46{display:block;color:#a8c1b4;font-size:12px;margin-top:3px}.inventoryDetailActions46{display:flex;flex-wrap:wrap;gap:8px}.inventoryDetailActions46 button{min-width:0}
+.inventoryPending46{display:block;color:#a8c1b4;font-size:12px;margin-top:3px}
+.arc-modal .inventoryDetailActions46{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.arc-modal .inventoryDetailActions46 button{min-width:0;min-height:44px;padding:8px 12px;border:1px solid #35443d;border-radius:10px;font:700 13px/1.3 MalfoidRef46,Arial,sans-serif;white-space:normal;overflow-wrap:anywhere}
+.arc-modal .inventoryDetailActions46 .inventoryDetailUpgrade46{flex:1 1 160px;background:#a6e2c2;border-color:#a6e2c2;color:#11261b;font-weight:800}
+.arc-modal .inventoryDetailActions46 .inventoryDetailUpgrade46:hover:not(:disabled){background:#bcf2d8}
+.arc-modal .inventoryDetailActions46 .inventoryDetailUpgrade46:disabled{background:#293831;border-color:#465a4d;color:#a5b7aa;opacity:1}
+.arc-modal .inventoryDetailActions46 button:not(.inventoryDetailUpgrade46){flex:1 1 130px;background:#202923;color:#e4eee8}
+.arc-modal .inventoryDetailActions46 button:not(.inventoryDetailUpgrade46):hover{background:#2b3c32}
 .caseConfirm46{margin:auto;max-width:min(460px,calc(100vw - 28px));border:1px solid #35443d;border-radius:16px;background:#181e1a;color:#ecf4ee;padding:22px;box-shadow:0 10px 40px #0008}.caseConfirm46::backdrop{background:#0009;backdrop-filter:blur(4px)}.caseConfirm46 h2{margin:0 0 12px;font-size:20px}.caseConfirm46 p{margin:0 0 20px;color:#a8beb2;line-height:1.55}.caseConfirm46>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.caseConfirm46 button{border:1px solid #35443d;background:#202923;padding:10px;border-radius:10px;font:inherit}.caseConfirm46 button.case-open-button{background:#a5e5ca;color:#10271d}
 
 /* Reference rarity colors and local demo sampling. */
@@ -1436,6 +1443,17 @@ body.shell46 #cases :is(.pet-upgrade-side,.contract-picker,.contract-sheet){gap:
 body.shell46 #cases :is(.pet-upgrade-side,.contract-picker,.contract-sheet)>h2{margin:0;font:800 16px/1.4 MalfoidRef46,Arial,sans-serif}
 body.shell46 #cases :is(.pet-upgrade-layout,.contract-layout) .upgrade-options{padding:8px;gap:7px}
 body.shell46 #cases :is(.pet-upgrade-layout,.contract-layout) .upgrade-options button{min-height:86px}
+/* Price, level and long localized names determine each row's intrinsic height.
+   The bounded picker scrolls vertically; it must never collapse the card itself. */
+body.shell46 #cases #cases-upgrade-panel .upgrade-options{grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr));grid-auto-rows:max-content;align-items:stretch;overflow-x:hidden;scrollbar-gutter:stable}
+body.shell46 #cases #cases-upgrade-panel .upgrade-options button{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:stretch;height:auto;min-height:118px;max-height:none;padding:7px 5px;overflow:visible}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-content{width:100%;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;gap:4px;justify-items:stretch}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-content .case-pet-art{justify-self:center}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-content :is(.case-pet-name,.upgrade-pet-value,.upgrade-pet-income){width:100%;min-width:0;max-width:100%;height:auto;max-height:none;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:center}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-content .upgrade-pet-value{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:start}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-price{font-weight:750;color:#a5e5ca;min-width:0}
+body.shell46 #cases #cases-upgrade-panel .upgrade-pet-level{color:#aebdb3}
+body.shell46 #cases #cases-upgrade-panel .upgrade-preview{min-height:135px;height:auto}
 body.shell46 #cases :is(.pet-upgrade-layout,.contract-layout) .upgrade-submit{min-height:42px;border-radius:11px}
 @media(min-width:781px){body.shell46 #cases :is(#cases-upgrade-panel,#cases-contract-panel){padding-left:36px;padding-right:46px}}
 @media(max-width:780px){body.shell46 #cases :is(#cases-upgrade-panel,#cases-contract-panel)>h1{font-size:20px;margin-bottom:12px}body.shell46 #cases :is(.pet-upgrade-layout,.contract-layout){gap:12px}body.shell46 #cases :is(.pet-upgrade-side,.contract-picker,.contract-sheet)>h2{font-size:15px}}

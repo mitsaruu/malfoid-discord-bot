@@ -651,12 +651,20 @@ document.addEventListener('input',e=>{
 // Public user showcase is independent of the viewer's own wallet, profile and inventory.
 let publicVisitSerial46=0,publicBooting46=false,publicAvatarURL46=null;
 function clearPublicAvatar46(){if(publicAvatarURL46){URL.revokeObjectURL(publicAvatarURL46);publicAvatarURL46=null}}
-function publicPet46(p){const key=String(p.key||'');if(!/^[a-z0-9_]+$/.test(key))return '';const relic=window.MalfoidRelic46;if(relic?.isRare(key))return '<div class="publicPet46" title="'+safe(p.name||'Питомец')+'">'+relic.markup(key,{hidden:true,size:70})+'</div>';return '<div class="publicPet46" title="'+safe(p.name||'Питомец')+'"><img src="pets/'+encodeURIComponent(key)+'.webp" alt="'+safe(p.name||'Питомец')+'"></div>'}
+function publicPet46(p,single=false){
+ const key=String(p?.key||'');if(!/^[a-z][a-z0-9_]*$/.test(key))return '';
+ const name=safe(p.name||'Питомец'),relic=window.MalfoidRelic46;
+ const art=relic?.isRare(key)?relic.markup(key,{hidden:true,size:70}):'<img src="pets/'+encodeURIComponent(key)+'.webp" alt="'+name+'">';
+ const label=single?'<small class="publicPetLabel46">Питомец · '+name+'</small>':'';
+ return '<div class="publicPet46" title="'+name+'">'+art+label+'</div>';
+}
 function publicProfile46(v,target){
  const [f,b,e,t]=Array.isArray(v.look)?v.look:[0,10,20,30],frame=product(f)?f:0,banner=product(b)?b:10,effect=product(e)?e:20,tag=product(t)?t:30;
  const role=Number.isInteger(v.role)?v.role:null,pro=!!v.profile,color=/^#[0-9a-f]{6}$/i.test(v.profile?.color||'')?v.profile.color:null,tone=profileTone46(tag,role,color,pro),title=tag===30?v.title||'':product(tag)?.name||'';
  const portrait=[500,501].includes(v.portrait)?v.portrait:0,avatar='<span class="framed" style="--shine:'+(product(frame)?.hue||'#a6e2c6')+'"><span class="portrait guest44 publicAvatar46'+(portrait===500?' smirkGuest46':portrait===501?' lunarGuest46':'')+'">'+(portrait?'':safe(String(v.name||'?').slice(0,1).toUpperCase()))+'</span>'+(frame?ringArt(frame):'')+'</span>';
- return '<div class="publicProfilePane46"><div class="publicHero46 shopHero46 sc'+banner+'" data-frame46="'+frame+'" data-portrait46="'+portrait+'"><div class="back44">'+art44(banner)+fx(effect)+'</div><div class="person">'+avatar+'<div class="publicIdentity46"><h2 class="'+premiumNameClass46(tag,role,color,pro)+'" style="--tone:'+tone+'">'+safe(v.name||'Участник')+'</h2>'+'<div class="publicMarks46" style="--public-tone:'+tone+'">'+(title?'<span class="publicTitle46">'+icon('crown')+safe(title)+'</span>':'')+marks46(v)+'</div><small>Публичный профиль</small></div></div></div>'+field('Уровень',fmt(v.level))+(v.profile?.bio?'<p class="publicBio46">'+safe(v.profile.bio)+'</p>':'')+'<div class="publicPets46">'+(Array.isArray(v.publicPets)?v.publicPets.map(publicPet46).join(''):'')+'</div>'+(v.canTrade!==false&&typeof bridge.tradeWith==='function'?btn('publicTrade46:'+target,'Предложить обмен','soft wide'):'')+'</div>';
+ const pets=Array.isArray(v.publicPets)?v.publicPets.filter(p=>/^[a-z][a-z0-9_]*$/.test(String(p?.key||''))):[];
+ const single=pets.length===1,petStrip=pets.length?'<div class="publicPets46'+(single?' publicPetSingle46':'')+'" aria-label="Питомцы">'+pets.map(p=>publicPet46(p,single)).join('')+'</div>':'';
+ return '<div class="publicProfilePane46"><div class="publicHero46 shopHero46 sc'+banner+'" data-frame46="'+frame+'" data-portrait46="'+portrait+'"><div class="back44">'+art44(banner)+fx(effect)+'</div><div class="person">'+avatar+'<div class="publicIdentity46"><h2 class="'+premiumNameClass46(tag,role,color,pro)+'" style="--tone:'+tone+'">'+safe(v.name||'Участник')+'</h2>'+'<div class="publicMarks46" style="--public-tone:'+tone+'">'+(title?'<span class="publicTitle46">'+icon('crown')+safe(title)+'</span>':'')+marks46(v)+'</div><small>Публичный профиль</small></div></div></div>'+field('Уровень',fmt(v.level))+(v.profile?.bio?'<p class="publicBio46">'+safe(v.profile.bio)+'</p>':'')+petStrip+(v.canTrade!==false&&typeof bridge.tradeWith==='function'?btn('publicTrade46:'+target,'Предложить обмен','soft wide'):'')+'</div>';
 }
 async function visit44(target){
  if(!/^\d+$/.test(String(target)))return;const serial=++publicVisitSerial46;clearPublicAvatar46();

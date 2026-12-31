@@ -177,3 +177,19 @@ test('Spark category previews the exact pack, offers Spark payment and never wri
  assert.match(run('shopFitAction46()'),/spark46:405/)
  assert.equal(run('JSON.stringify(active44())'),'[0,10,20,30]')
 })
+
+
+test('public showroom omits empty or malformed old cosmetic data, labels one real pet, and preserves the multi-pet demo strip',()=>{
+ const {run}=setup();
+ const base='{name:"Visitor",level:30,look:[0,10,20,30],portrait:0,profile:null,role:null,canTrade:true,pins:[],awards:[],games:[]}';
+ const render=pets=>run('publicProfile46({...'+base+',publicPets:'+JSON.stringify(pets)+'},"5678")');
+ const empty=render([]);assert.doesNotMatch(empty,/class="publicPets46/);
+ const invalid=render([{key:"120",name:"Old cosmetic"},null,{key:"../banner",name:"Wrong path"}]);assert.doesNotMatch(invalid,/class="publicPets46|src="pets\//);
+ const single=render([{key:"foidka_romana",name:"Foidka"}]);assert.match(single,/class="publicPets46 publicPetSingle46"/);
+ assert.match(single,/src="pets\/foidka_romana.webp"/);assert.match(single,/class="publicPetLabel46">[^<]*Foidka/);
+ const multi=render([{key:"valera",name:"Cat"},{key:"lyudmila",name:"Unicorn"},{key:"foidka_romana",name:"Foidka"}]);
+ assert.match(multi,/class="publicPets46"/);assert.doesNotMatch(multi,/publicPetSingle46|publicPetLabel46/);
+ assert.equal((multi.match(/class="publicPet46"/g)||[]).length,3);
+ for(const key of ['valera','lyudmila','foidka_romana'])assert.match(multi,new RegExp('pets/'+key+'\.webp'));
+ const mixed=render([{key:"120",name:"legacy"},{key:"valera",name:"Cat"}]);assert.match(mixed,/publicPetSingle46/);assert.doesNotMatch(mixed,/pets\/120.webp|legacy/);
+});

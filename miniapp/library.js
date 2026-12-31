@@ -552,7 +552,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
     };
     Object.assign(frame.rewards,{ready:presentReady,notifications:()=>find('.arc-alerts').click(),initial,initialCategory,initialAction,tabChanged:tab=>{if(!sheet.hidden&&profileFrame===frame)window.MalfoidPages?.highlight(tab===3?"shop":tab===4?"market":"profile")},
       go:k=>{closeSheet();go(k)},trades:()=>{closeSheet();go('cases');document.getElementById('cases-trades-tab').click()},tradeWith:target=>{closeSheet();openTradesFor46(String(target))}});
-    frame.src='static/v40.html?v=4754';
+    frame.src='static/v40.html?v=4755';
     frame.addEventListener('load',()=>{
       installSharedTabMotion46(frame.contentDocument);
       // Compatibility with a cached older child: wait for actual content,
@@ -606,7 +606,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
       back:close,tabChanged:()=>{},ready:()=>{loading.hidden=true;frame.focus({preventScroll:true})},
       notifications:()=>{},album:async()=>null
     };
-    frame.src='static/v40.html?v=4754';
+    frame.src='static/v40.html?v=4755';
     overlay.append(frame,loading);document.body.append(overlay);
     overlay.addEventListener('close',()=>{
       overlay.remove();if(premiumOverlay46===overlay)premiumOverlay46=null;
@@ -639,7 +639,7 @@ function createGameLibrary({root,profile,api,guild,navLinks,launch}) {
       back:close,ready:()=>{loading.hidden=true;frame.focus({preventScroll:true})},
       tradeWith:target=>{if(proposed||String(target)!==request.target)return;proposed=true;close();if(typeof onTrade==='function')onTrade(request.target);else openTradesFor46(request.target)}
     };
-    frame.src='static/v40.html?v=4754';overlay.append(frame,loading);document.body.append(overlay);
+    frame.src='static/v40.html?v=4755';overlay.append(frame,loading);document.body.append(overlay);
     overlay.addEventListener('close',()=>{overlay.remove();if(publicOverlay46===overlay)publicOverlay46=null;if(!proposed&&previous?.isConnected)previous.focus({preventScroll:true})},{once:true});
     overlay.showModal();return true;
   }

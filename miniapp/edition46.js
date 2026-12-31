@@ -165,7 +165,7 @@
     const info=el("div","m46alert"), balance=el("div","m46balance");
     info.setAttribute("role","status");
     panel.setAttribute("aria-label","Разделы Malfoid");
-    const close=()=>{if(!busy&&!forced)window.MalfoidPages?.leave()};
+    const close=()=>{if(!busy&&!forced){if(active==="workshop"&&!panel.hidden){if(workshopReturnTop46===null)workshopTop46=panel.scrollTop||0;else workshopTop46=workshopReturnTop46;workshopReturnTop46=null;settleWorkshopMotion46()}window.MalfoidPages?.leave()}};
     const avatar=el("span","m46avatar46",(playerName||"M").slice(0,1).toUpperCase());
     const profileButton=btn(avatar,()=>{if(busy||forced)return;close();lobby.library?.openProfile(()=>lobby.library.journal?.())},false,"m46profile46");profileButton.title="Профиль игрока";profileButton.append(el("span","m46profileName46",playerName||"M"));profileButton.setAttribute("aria-label","Профиль игрока");
     const bell=btn(icon46("bell",18),()=>{if(busy||forced)return;lobby.querySelector(".arc-alerts")?.click()},false,"m46alerts46");bell.setAttribute("aria-label","Уведомления");
@@ -184,6 +184,21 @@
     panel.hidden=true;
     (document.querySelector("#activity-content")||document.body).append(panel);
     let active="",banner="character",busy=false,forced=false,last,previous=null,mode="daily",bankPage="overview",operationFilter46="all";
+    // Retain the actual workshop scene while refreshing its authoritative inventory.
+    // A revisit with identical state must not recreate the DOM, restart its animations,
+    // reset a filter/selection, or repeat any previous game operation.
+    let workshopCache46=null,workshopTop46=0,workshopReturnTop46=null;
+    const workshopKey46=s=>JSON.stringify([workshopTab,s.sparks,s.meter,s.used,s.owned,s.list,s.auto,s.history]);
+    function settleWorkshopMotion46(){
+      const node=workshopCache46?.node;if(!node)return;
+      // A finite transition is already logically applied; finish it before parking
+      // the scene, rather than letting a canceled CSS animation restart on show.
+      for(const animation of node.getAnimations?.({subtree:true})||[]){
+        const timing=animation.effect?.getComputedTiming?.();if(timing&&Number.isFinite(timing.endTime))try{animation.finish()}catch{}
+      }
+      for(const mark of node.querySelectorAll?.(".slidingMark46")||[])mark.classList.remove("slidingMark46");
+    }
+    panel.addEventListener("scroll",()=>{if(active==="workshop"&&!panel.hidden&&workshopReturnTop46===null)workshopTop46=panel.scrollTop||0});
     let taskClockOffset46=0;
     let bankArchiveOrigin46="savings";
     let folio="",folioLine=0,summonTab="";
@@ -199,8 +214,9 @@
     header.prepend(caption);
     window.editionPages46={open,locked:()=>forced||busy,rail,panel};
     let cardIndex=0,skip=false,timer;
-    panel.addEventListener("close",()=>{if(panel.hidden){readEpoch++;stopReveal();forced=false;section.inert=false;panel.removeAttribute("aria-busy")}});
+    panel.addEventListener("close",()=>{if(panel.hidden){if(active==="workshop")settleWorkshopMotion46();readEpoch++;stopReveal();forced=false;section.inert=false;panel.removeAttribute("aria-busy")}});
     function open(key,view=""){
+      if(active==="workshop"&&!panel.hidden){if(workshopReturnTop46===null)workshopTop46=panel.scrollTop||0;if(key!=="workshop"){workshopReturnTop46=null;settleWorkshopMotion46()}}
       const route=view==="marketLedger"?"economy":view==="fund"&&key==="bank"?"bank":view||key;
       if(window.MalfoidPages){
         if(busy||forced)return;
@@ -208,17 +224,19 @@
       }
       if(busy||forced)return;
       panel.hidden=false;
-      active=key;study="";workshopTab="recycle";summonTab="";folio=view==="characters"?"portrait":"";
+      active=key;study="";summonTab="";folio=view==="characters"?"portrait":"";
       if(key==="bank"){bankPage=view==="marketLedger"?"operations":view==="economy"?"economy":view==="fund"?"fund":"overview";operationFilter46=view==="marketLedger"?"market":"all";}
       panel.dataset.route=route;
-      if(key==="workshop"){panel.dataset.currency46="spark";balance.replaceChildren(el("b","sparkBalance46","—"));}
+      if(key==="workshop"){panel.dataset.currency46="spark";balance.replaceChildren(el("b","sparkBalance46",workshopCache46?spark(workshopCache46.sparks):"—"));decorateCurrency46(balance);}
       title46(tabs[key]);
-      panel.scrollTop=0;focusTab46=false;
+      focusTab46=false;
       panel.dataset.folio="";
       if(key==="workshop"){
-        section.replaceChildren(el("div","workshopPage46 m46stack",workshopNav46(),sub("Загружаем…")));
+        const cached=workshopCache46&&(!previous||previous.section===key)?workshopCache46.node:null;
+        if(cached){workshopReturnTop46=workshopTop46;if(section.children[0]!==cached)section.replaceChildren(cached);panel.scrollTop=workshopReturnTop46;}
+        else{workshopReturnTop46=null;section.replaceChildren(el("div","workshopPage46 m46stack",workshopNav46(),sub("Загружаем…")));panel.scrollTop=0;}
         syncCollectionGutter46();
-      }else section.replaceChildren(sub("Загружаем…"));
+      }else{workshopReturnTop46=null;section.replaceChildren(sub("Загружаем…"));panel.scrollTop=0;}
       send("state");
     }
     function fail(t){info.textContent=t}
@@ -283,6 +301,7 @@
         if(body.action!=="state"||last.notices?.length||last.discoveries?.length)void lobby.library?.player?.sync?.();
       }catch(error){
         if(epoch!==readEpoch)return;
+        if(body.section==="workshop"&&body.action==="state")workshopReturnTop46=null;
         if(body.action!=="state"&&(!error.status||error.status>=500)){
           previous=body; showRetry();
         }else{
@@ -328,12 +347,26 @@
       panel.dataset.currency46=["tasks","summon","workshop"].includes(route)&&!inFolio?"spark":inFolio?"both":"coin";
       balance.replaceChildren(el("b","coinBalance46",fmt(last.coins)),el("b","sparkBalance46",spark(last.sparks)));decorateCurrency46(balance);
       window.MalfoidPages?.highlight(route);
-      section.replaceChildren(inFolio?folioContent(last):fn(last));decorateCurrency46(section);
+      if(active==="workshop"){
+        const key=workshopKey46(last);
+        // Only reuse the scene after a successful matching server read. If eligibility,
+        // balance, meter, history, or settings changed, redraw from the fresh response.
+        if(!workshopCache46||workshopCache46.key!==key){
+          const node=workshop(last);workshopCache46={key,node,sparks:last.sparks};
+        }
+        if(section.children[0]!==workshopCache46.node){section.replaceChildren(workshopCache46.node);decorateCurrency46(section);}
+      }else{section.replaceChildren(inFolio?folioContent(last):fn(last));decorateCurrency46(section);}
       // Workshop shares the collection rail with the document-scrolling zoo.
       // Compensate a classic OS scrollbar inside this fixed pane, not on phones
       // with overlay scrollbars (where the measured gutter is zero).
       syncCollectionGutter46();
-      panel.scrollTop=sameView?previousTop:0;
+      if(active==="workshop"&&workshopReturnTop46!==null){
+        const top=workshopReturnTop46;panel.scrollTop=top;
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          if(active!=="workshop"||panel.hidden||workshopReturnTop46!==top)return;
+          panel.scrollTop=top;workshopTop46=panel.scrollTop||0;workshopReturnTop46=null;
+        }));
+      }else panel.scrollTop=sameView?previousTop:0;
       // Keep the shared chrome still. After a tab state change animate the selected
       // pill and only the newly rendered body, using the same-family reference fade.
       const nextTabs=section.querySelector?.(tabSelector);
