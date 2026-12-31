@@ -156,4 +156,12 @@ test("current patch notes use one release date and describe the automatic gift a
   assert.match(chapter("Задания и Искры"),/\/work и \/daily/);
   assert.match(chapter("Главная и события"),/Слоты и Рулетка показываются после готовности сцены/);
   assert.match(chapter("Банк, цели и кредит"),/100 последних операций или 500 с Premium/);
+  const mines=chapter("Минное поле");
+  assert.match(mines,/99% до 97%/);
+  assert.match(mines,/1% до 3%/);
+  assert.match(mines,/×24,75 → ×24,25/);
+  assert.match(mines,/10 000 000 монет, включая ставку/);
+  assert.match(mines,/825 082.*412 371/);
+  assert.match(mines,/автоматически фиксирует текущую выплату/);
+  assert.match(mines,/вероятность открытия безопасной клетки не изменилась/);
 });
