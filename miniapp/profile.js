@@ -7,7 +7,7 @@ const ic=k=>icons[k]?`<svg width="20" height="20" viewBox="0 0 24 24" fill="none
 const btn=(a,t,c='')=>`<button type="button" class="${c}" data-p34="${a}">${t}</button>`,coin='<i class="coin34"></i>',fmt=n=>Math.abs(n).toLocaleString('ru-RU'),sign=n=>(n<0?'−':n>0?'+':'')+fmt(n);
 const games={poker:'Покер',rocket:'Ракетка',blackjack:'Блэкджек',mines:'Минное поле',words:'Слово дня',slots:'Слоты',roulette:'Рулетка',durak:'Дурак',coinflip:'Орёл или решка',cases:'Зверушник'};
 const events=announcements.events;
-$('.arc-feature').insertAdjacentHTML('afterend',`<section class="events34" aria-label="Ближайшие события">${events.map(([tag,title,date],i)=>btn('event'+i,`<small>${tag}</small><b>${title}</b><span>${date}</span><strong class="time34"></strong><i>${ic('chev')}</i>`,'event34')).join('')}</section>`);
+$('.arc-feature').insertAdjacentHTML('afterend',`<section class="events34" aria-label="Ближайшие события">${events.map(([tag,title,date,time],i)=>btn('event'+i,`<small>${tag}</small><b>${title}</b>${time?`<span>${date}</span>`:''}<strong class="time34">${announcements.countdown(i)}</strong><i>${ic('chev')}</i>`,'event34')).join('')}</section>`);
 function tick(){
  $$('.time34').forEach((el,i)=>el.textContent=announcements.countdown(i));
 }
@@ -291,7 +291,7 @@ document.addEventListener('keydown',e=>{if(page.hidden||$('dialog[open]'))return
  if(e.key==='Escape'){e.stopImmediatePropagation();show(false)}
  if(e.key==='/')e.stopImmediatePropagation()
 },true);
-const lastEvent=Math.max(...events.map(e=>Date.parse(e[3])));
+const lastEvent=Math.max(...events.map(e=>Date.parse(e[3])).filter(Number.isFinite));
 if(Date.now()<lastEvent){
  const eventClock=setInterval(()=>{
    tick();

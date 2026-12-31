@@ -106,7 +106,7 @@ test("patch search filters individual items, clears, folds and releases listener
   assert.equal(index.children.length,18)
   assert.equal(progress.style.transform,"scaleX(0.5)")
   assert.equal(scene.style["--show"],1)
-  for(const [text,expected] of [["КИТАЙ-город   10:00",1],["__empty__",0],["",18]]){
+  for(const [text,expected] of [["КИТАЙ-город   Скоро",1],["КИТАЙ-город   10:00",0],["__empty__",0],["",18]]){
     input.value=text
     input.oninput()
     assert.equal(rows.filter(s=>!s.hidden).length,expected)

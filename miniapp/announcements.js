@@ -1,17 +1,20 @@
 'use strict';
 const announcements = (() => {
   const events = [
-    ['Roblox · Релиз игры','Китай-город','31 декабря · 10:00 по Киеву','2026-12-31T10:00:00+02:00'],
+    ['Roblox · Релиз игры','Китай-город','Скоро',null],
   ];
   const utc = ms => new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   function countdown(i) {
-    const n = Math.ceil((Date.parse(events[i][3])-Date.now())/1000);
+    const start = Date.parse(events[i][3]);
+    if(!Number.isFinite(start)) return events[i][2];
+    const n = Math.ceil((start-Date.now())/1000);
     if(n<=0) return 'Время релиза наступило';
     const pad = x => String(Math.floor(x)).padStart(2,'0');
     return Math.floor(n/86400)+' д '+pad(n/3600%24)+':'+pad(n/60%60)+':'+pad(n%60);
   }
   function calendar(i) {
     const [tag,title,,time] = events[i], start = Date.parse(time);
+    if(!Number.isFinite(start)) return null;
     const from = utc(start), to = utc(start+30*60000);
     const url = new URL('https://calendar.google.com/calendar/render');
     url.search = new URLSearchParams({action:'TEMPLATE',text:title,dates:from+'/'+to,details:tag});
@@ -21,7 +24,9 @@ const announcements = (() => {
     return {link:url.href,ics};
   }
   function show(i, modal, openExternal) {
-    const [tag,title,date] = events[i], {link,ics} = calendar(i);
+    const [tag,title,date] = events[i], entry = calendar(i);
+    if(!entry) return modal(title,`<div class="poster34" role="img" aria-label="${title}"></div><small>${tag}</small><h3>${date}</h3><p>Релиз игры «Китай-город» в Roblox. Дату релиза объявим позже.</p>`);
+    const {link,ics} = entry;
     const box = modal(title,`<div class="poster34" role="img" aria-label="${title}"></div>
       <small>${tag}</small><h3>${date}</h3><div id="remain34">${countdown(i)}</div>
       <p>Релиз игры «Китай-город» в Roblox. Зимняя Москва ждёт вас ${date.replace(' · ',' в ')}.</p>
