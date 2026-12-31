@@ -4,26 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Игры Malfoid</title>
-  <link rel="stylesheet" href="static/style.css?v=7">
-  <link rel="stylesheet" href="static/cases.css?v=4603">
-  <link rel="stylesheet" href="static/cases-trades.css?v=1">
-  <link rel="stylesheet" href="static/word-rating.css?v=3902">
-  <link rel="stylesheet" href="static/rocket.css?v=11">
-  <link rel="stylesheet" href="static/forecasts.css?v=1">
-  <link rel="stylesheet" href="static/exchange.css?v=4612">
-  <link rel="stylesheet" href="static/casino.css?v=39">
+  <link rel="stylesheet" href="static/style.css?v=4754">
+  <link rel="stylesheet" href="static/cases.css?v=4754">
+  <link rel="stylesheet" href="static/relic46.css?v=4712">
+  <link rel="stylesheet" href="static/cases-trades.css?v=4754">
+  <link rel="stylesheet" href="static/word-rating.css?v=4754">
+  <link rel="stylesheet" href="static/rocket.css?v=4754">
+  <link rel="stylesheet" href="static/forecasts.css?v=4739">
+  <link rel="stylesheet" href="static/exchange.css?v=4754">
+  <link rel="stylesheet" href="static/casino.css?v=4754">
   <link rel="stylesheet" href="static/poker.css?v=4616">
   <link rel="stylesheet" href="static/roulette.css?v=5">
   <link rel="stylesheet" href="static/coinflip.css?v=2">
   <link rel="stylesheet" href="static/durak.css?v=3">
   <link rel="stylesheet" href="static/durak_online.css?v=37">
-  <link rel="stylesheet" href="static/winter46.css?v=4605">
-  <link rel="stylesheet" href="static/edition46.css?v=4612">
-  <link rel="stylesheet" href="static/recap46.css?v=4618">
-  <link rel="stylesheet" href="static/ai-chat.css?v=4612">
-  <link rel="stylesheet" href="static/libertify.css?v=5">
-  <link rel="stylesheet" href="static/weather.css?v=2">
-  <link rel="stylesheet" href="static/library.css?v=38">
+  <link rel="stylesheet" href="static/winter46.css?v=4754">
+  <link rel="stylesheet" href="static/edition46.css?v=4754">
+  <link rel="stylesheet" href="static/recap46.css?v=4754">
+  <link rel="stylesheet" href="static/ai-chat.css?v=4754">
+  <link rel="stylesheet" href="static/libertify.css?v=4739">
+  <link rel="stylesheet" href="static/weather.css?v=4730">
+  <link rel="stylesheet" href="static/library.css?v=4754">
 </head>
 <body>
   <div class="splash" id="splash">
@@ -45,23 +46,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <section class="ai-sidebar-chats" aria-labelledby="ai-history-title">
-        <button class="ai-new-chat" id="ai-new-chat" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          Новый чат
-        </button>
-        <div class="ai-filters">
-          <button type="button" id="ai-favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5L6 21.5l1-7-5-5 7-1z"/></svg>Избранное</button>
-          <button type="button" id="ai-projects" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/></svg>Проекты</button>
-        </div>
-        <h2 class="ai-sidebar-label" id="ai-history-title">История чатов</h2>
-        <div class="ai-history">
-          <input id="ai-history-search" type="search" aria-label="Поиск по названию чата" placeholder="Поиск чатов">
-          <p id="ai-history-status" role="status"></p>
-          <button class="ai-text-button" id="ai-history-retry" type="button" hidden>Обновить</button>
-          <ul id="ai-history-list"></ul>
-        </div>
-      </section>
       <div class="activity-navigation">
         <nav class="activity-sections" aria-label="Разделы Malfoid">
           <button id="activity-ai-link" type="button" data-game="ai" aria-controls="ai-chat" aria-pressed="false" hidden>
@@ -88,6 +72,7 @@
         <nav class="game-switch" id="game-switch" aria-label="Выбор игры" lang="ru">
           <h2 class="ai-sidebar-label ai-games-title">Игры</h2>
           <button type="button" data-game="lobby" aria-controls="game-lobby" aria-pressed="false"><span aria-hidden="true">▦</span>Все игры</button>
+          <button type="button" class="pnav34" data-p34="profile" aria-pressed="false"><span aria-hidden="true"></span>Мой профиль</button>
           <button type="button" data-game="cases" aria-controls="cases" aria-pressed="false"><span aria-hidden="true">⬡</span>Зверушник</button>
           <button type="button" data-game="words" aria-controls="app" aria-pressed="false"><span aria-hidden="true">Aa</span>Слово дня</button>
           <button type="button" data-game="rocket" aria-controls="rocket" aria-pressed="false"><span aria-hidden="true">↗</span>Ракетка</button>
@@ -100,15 +85,17 @@
           <button type="button" data-game="coinflip" aria-controls="coinflip" aria-pressed="false"><span aria-hidden="true">◐</span>Орёл или решка</button>
         </nav>
       </div>
-      <div class="game-audio" id="game-audio" role="group" aria-label="Звук игр и меню">
-        <button id="game-audio-toggle" type="button" aria-label="Звук игр и меню" aria-pressed="false">Звук</button>
-        <input id="game-audio-volume" aria-label="Громкость" type="range" min="0" max="100" value="50">
-      </div>
       <div class="ai-profile" id="ai-profile">
         <span class="game-player-avatar" aria-hidden="true"><span id="ai-profile-initial">?</span><img id="ai-profile-avatar" alt="" hidden></span>
         <div><strong id="ai-profile-name">Игрок Discord</strong><span>Discord</span></div>
       </div>
     </aside>
+    <div id="game-audio-holder" hidden>
+      <div class="game-audio" id="game-audio" role="group" aria-label="Звуковые эффекты игр">
+        <button id="game-audio-toggle" type="button" aria-label="Звуковые эффекты игр" aria-pressed="false">Звук</button>
+        <input id="game-audio-volume" aria-label="Громкость" type="range" min="0" max="100" value="50">
+      </div>
+    </div>
 
     <div class="activity-content" id="activity-content">
       <div class="game-menu-bar">
@@ -277,7 +264,7 @@
       </main>
       <main class="ai-chat" id="ai-chat" aria-labelledby="ai-title" data-mode="welcome" lang="ru" hidden>
         <header class="ai-topbar">
-          <h1 id="ai-title" tabindex="-1">Malfoid AI</h1>
+          <h1 id="ai-title" tabindex="-1">Malfoid AI</h1><button type="button" class="ai-icon-button ai-history-toggle46" id="ai-history-toggle46" aria-label="История чатов" aria-expanded="false" aria-controls="ai-history-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 12V5m0 7h7M12 7v5l3 2"/></svg></button>
           <button class="ai-picker-toggle" type="button" aria-haspopup="dialog"><span>Авто</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           <button id="ai-compose-new" class="ai-icon-button" type="button" aria-label="Новый чат" title="Новый чат"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-8M9 15l1-4L19 2l3 3-9 9Z"/></svg></button>
           <dialog id="ai-organize" class="ai-modal" aria-labelledby="ai-organize-title">
@@ -306,20 +293,20 @@
                   <option value="music">Libertify · любимые треки</option><option value="web">Google Поиск · с источниками</option>
                 </select>
               </label>
-              <small>Выбранные данные и историю получит провайдер модели. Uncensored использует StarIMG, остальные модели — Google. Поиск может передать запрос Google. Для приватных тем используйте отдельный чат.</small>
+              <small>Сообщения, файлы и выбранные данные обрабатывает Google; текстовые запросы в Uncensored — StarIMG. Новый чат не отключает общую память. Не отправляйте конфиденциальные данные. Поиск исключает игровые данные.</small>
               <label>Память во всех моих чатах
                 <textarea id="ai-memory" maxlength="1500" rows="3" placeholder="Как ко мне обращаться, что учитывать в ответах"></textarea>
               </label>
               <small>Эти заметки получает выбранная модель, кроме запросов с поиском. Чтобы удалить их, очистите поле и сохраните.</small>
-              <section><strong>40 энергии в сутки · 80 с Premium</strong>
-                <small>Malfoid Air · 2<br>Malfoid Pro · 20<br>Malfoid Ultra · 40<br>Malfoid Uncensored · 40</small>
+              <section><span id="ai-summary46"></span><strong>40 энергии в сутки · 80 с Premium</strong>
+                <small>Malfoid Air · 2<br>Malfoid Pro · 20<br>Malfoid Ultra · 40<br>Malfoid Uncensored · 20</small>
                 <small>Авто сначала пробует обычную модель, при сбое может перейти на Pro. Списание только за сохранённый ответ. Сброс в 00:00 МСК.</small>
               </section>
               <small role="alert" id="ai-settings-error"></small>
-              <button id="ai-apply" type="submit">Сохранить</button>
+              <fieldset id="ai-personal46" hidden><legend>Персонализация · Premium</legend><label>Имя AI<input id="ai-personal-name46" maxlength="32" placeholder="Малфоид"></label><label>Характер<select id="ai-personality46"><option value="classic">Классический</option><option value="sarcastic">Саркастичный</option><option value="friendly">Дружелюбный</option><option value="cold">Холодный</option><option value="professional">Профессиональный</option><option value="custom">Свой стиль</option></select></label><label>Объём<select id="ai-length46"><option value="short">Коротко</option><option value="detailed">Подробно</option></select></label><label>Предпочтения ответа<textarea id="ai-personal-notes46" maxlength="500" rows="2"></textarea></label><label>Тема<select id="ai-theme46"><option value="emerald">Изумруд</option><option value="amethyst">Аметист</option><option value="amber">Янтарь</option></select></label><small>Имя и тема сохраняются на устройстве; предпочтения ответа передаются выбранной модели. Поиск не получает пользовательские инструкции.</small><button type="button" id="ai-export46">Экспорт текущего чата</button></fieldset><label>Период данных<select id="ai-period46"><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></label><button id="ai-apply" type="submit">Сохранить</button>
             </form>
           </dialog>
-          <dialog id="ai-picker" class="ai-modal" aria-labelledby="ai-picker-title">
+          <dialog id="ai-sources46" class="ai-modal ai-source-dialog46" aria-labelledby="ai-source-title46"><div class="ai-source-head46"><h2 id="ai-source-title46">Источники контекста</h2><button type="button" id="ai-source-close46" aria-label="Закрыть">×</button></div><p id="ai-source-count46"></p><div id="ai-source-grid46"></div><small>Данные текущего игрока и выбранный период передаются модели для следующего ответа. Google Поиск нельзя сочетать с игровыми данными.</small><button type="button" id="ai-source-save46">Применить</button></dialog><dialog id="ai-picker" class="ai-modal" aria-labelledby="ai-picker-title">
             <h2 id="ai-picker-title">Модель</h2>
             <select id="ai-model" hidden aria-label="Модель">
               <option value="auto" selected>Авто</option>
@@ -333,7 +320,7 @@
               <button type="button" data-choice="flash_lite"><b>Malfoid Air</b><small>Быстрые ответы</small><span>2</span></button>
               <button type="button" data-choice="hydrogen"><b>Malfoid Pro</b><small>Сложные задачи</small><span>20</span></button>
               <button type="button" data-choice="ultra"><b>Malfoid Ultra</b><small>Флагман для глубокого анализа</small><span>40</span></button>
-              <button type="button" data-choice="uncensored"><b>Malfoid Uncensored</b><small>Текстовый диалог без веб-поиска и файлов</small><span>40</span></button>
+              <button type="button" data-choice="uncensored"><b>Malfoid Uncensored</b><small>Текстовый диалог без веб-поиска и файлов</small><span>20</span></button>
             </div>
             <div class="ai-choices">
                 <label for="ai-thinking">
@@ -351,8 +338,25 @@
             <button type="button" id="ai-picker-done">Готово</button>
           </dialog>
         </header>
-        <div class="ai-workspace">
-          <div class="ai-greeting" id="ai-greeting">
+        <div class="ai-page-layout46">
+      <section class="ai-sidebar-chats" aria-labelledby="ai-history-title">
+        <button class="ai-new-chat" id="ai-new-chat" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Новый чат
+        </button>
+        <div class="ai-filters">
+          <button type="button" id="ai-favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5L6 21.5l1-7-5-5 7-1z"/></svg>Избранное</button>
+          <button type="button" id="ai-projects" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/></svg>Проекты</button>
+        </div>
+        <h2 class="ai-sidebar-label" id="ai-history-title">История чатов</h2>
+        <div class="ai-history">
+          <input id="ai-history-search" type="search" aria-label="Поиск по названию чата" placeholder="Поиск чатов">
+          <p id="ai-history-status" role="status"></p>
+          <button class="ai-text-button" id="ai-history-retry" type="button" hidden>Обновить</button>
+          <ul id="ai-history-list"></ul>
+        </div>
+      </section>
+        <div class="ai-workspace"><div class="ai-greeting" id="ai-greeting">
             <svg class="ai-star" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 3 Q46 30 77 40 Q46 49 40 77 Q33 49 3 40 Q33 30 40 3Z"/><path d="M28 49h6m12 0h6M31 49V31l9 15 9-15v18M27 31h4m18 0h4"/></svg>
             <h2 id="ai-greeting-title">Добро пожаловать</h2>
             <p>Чем займёмся сегодня?</p>
@@ -369,7 +373,7 @@
               <p id="ai-status" role="status"></p>
               <button class="ai-text-button" id="ai-chat-retry" type="button" hidden>Загрузить снова</button>
             </div>
-            <form class="ai-composer" id="ai-composer">
+            <div class="ai-context-chips46" id="ai-context-chips46"></div><form class="ai-composer" id="ai-composer">
               <div class="ai-preview" id="ai-preview" hidden>
                 <img id="ai-preview-image" alt="" hidden>
                 <span id="ai-preview-name"></span>
@@ -398,8 +402,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
               <span id="ai-quota" class="ai-quota" role="status">Проверяем энергию…</span>
               <span class="ai-meter-track" aria-hidden="true"><span id="ai-charge"></span></span>
+              <button type="button" class="ai-premium46" id="ai-premium46">Premium</button>
             </div>
+            <small id="ai-context-status46"></small>
           </div>
+        </div>
         </div>
       </main>
       <main class="game-lobby" id="game-lobby" hidden>
@@ -474,24 +481,25 @@
 
       <main class="pet-cases" id="cases" aria-labelledby="cases-title" lang="ru" hidden>
         <header class="cases-header">
+          <div class="collectionTitle46" aria-hidden="true">Кейсы</div>
           <nav class="cases-nav" aria-label="Разделы Зверушника">
             <a id="cases-home" href="#cases-title" aria-current="page"><span aria-hidden="true">⬡</span> Кейсы</a>
             <button type="button" id="cases-warehouse-tab" aria-controls="cases-warehouse"><span aria-hidden="true">▦</span> Склад</button>
-            <button type="button" id="market44">Рынок</button>
+            <button type="button" id="market44" hidden>Рынок</button>
             <button type="button" id="cases-trades-tab" aria-controls="cases-trades"><span aria-hidden="true">⇄</span> Трейды</button>
-            <button type="button" id="cases-upgrade" aria-controls="cases-upgrade-panel"><span aria-hidden="true">⇧</span> Апгрейд</button>
+            <button type="button" id="cases-upgrade" aria-controls="cases-upgrade-panel"><span aria-hidden="true">⇧</span> Апгрейдер</button>
             <button type="button" id="cases-contract" aria-controls="cases-contract-panel"><span aria-hidden="true">▤</span> Контракт</button>
             <button type="button" id="cases-leaderboard" aria-controls="cases-leaderboard-panel"><span aria-hidden="true">🏆</span> Топ игроков</button>
           </nav>
           <div class="cases-profile">
-            <span class="cases-avatar" aria-hidden="true">
+            <button type="button" class="caseProfileButton46" aria-label="Профиль игрока"><span class="cases-avatar" aria-hidden="true">
               <span id="cases-initial">?</span>
               <img id="cases-avatar" alt="" hidden>
-            </span>
+            </span><strong id="cases-name">Игрок Discord</strong></button>
             <div class="cases-profile-text">
-              <strong id="cases-name">Игрок Discord</strong>
               <span class="cases-balance" role="group" aria-label="Баланс в монетах"><span class="cases-coin" aria-hidden="true"></span><span id="cases-balance">—</span></span>
             </div>
+            <button type="button" class="caseAlerts46" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
           </div>
         </header>
 
@@ -543,7 +551,7 @@
           <section class="case-view cases-inventory" id="cases-warehouse" aria-labelledby="cases-warehouse-title" hidden>
             <div class="inventory-header">
               <h1 id="cases-warehouse-title" tabindex="-1">Склад</h1>
-              <span class="inventory-hourly">Общий доход <strong id="inventory-hourly">—</strong></span>
+              <span class="inventory-hourly"><strong id="inventory-hourly">—</strong></span>
               <span class="inventory-count" id="inventory-count"></span>
               <button class="inventory-collect" id="inventory-collect" type="button" disabled>
                 <span class="cases-coin" aria-hidden="true"></span> Собрать доход
@@ -691,6 +699,7 @@
             <dialog aria-labelledby="trade-create-title">
               <form>
                 <h3 id="trade-create-title">Создать трейд</h3>
+                <label>Тип предложения <select name="kind"><option value="trade">Обмен</option><option value="gift">Подарок</option></select></label>
                 <label>Вы отдаёте <select name="offered" required></select></label>
                 <label>Участник <select name="recipient" required></select></label>
                 <label>Вы получаете <select name="requested" required></select></label>
@@ -745,11 +754,13 @@
           <section class="case-view case-theme" id="cases-case" aria-labelledby="cases-case-title" hidden>
             <button class="case-back" id="cases-back" type="button"><span aria-hidden="true">←</span> К списку кейсов</button>
             <div class="case-stage">
-              <h1 id="cases-case-title" tabindex="-1"></h1>
-              <div class="case-art case-stage-art" aria-hidden="true"></div>
-              <div class="case-open-actions" id="cases-open-actions">
+              <div class="case-display46"><small id="cases-stage-caption46"></small><div class="case-art case-stage-art" aria-hidden="true"></div><h1 id="cases-case-title" tabindex="-1"></h1><p id="cases-stage-subtitle46"></p></div>
+              <div class="case-open-actions case-opening46" id="cases-open-actions">
+                <div class="case-opening-head46"><h2>Открытие</h2><small id="cases-opening-capacity46"></small></div>
+                <div id="cases-opening-pity46" class="case-opening-pity46" hidden></div>
+                <div class="caseQuantity46"><span>Количество</span><div class="caseCount46"><button type="button" data-case-count="1" aria-pressed="true">×1</button><button type="button" data-case-count="10" aria-pressed="false">×10 · Premium</button></div></div>
                 <button class="case-open-button" id="cases-open" type="button">
-                  <span id="cases-open-label">Открыть</span>
+                  <span id="cases-open-label">Открыть ×1</span>
                   <span class="case-open-price">
                     <span class="cases-coin" aria-hidden="true"></span>
                     <span id="cases-open-price"></span>
@@ -757,6 +768,7 @@
                   </span>
                 </button>
                 <button class="case-fast-open" type="button" data-fast-open>Быстро открыть</button>
+                <div class="caseTools46"><button type="button" data-case-sounds>Звуки</button><button type="button" data-case-history>Открытия</button></div>
               </div>
               <div class="case-reel" id="cases-reel" aria-hidden="true" hidden>
                 <div class="case-reel-window">
@@ -796,15 +808,16 @@
             </div>
 
             <section class="case-contents" aria-labelledby="cases-contents-title">
-              <h2 id="cases-contents-title">Содержимое кейса</h2>
+              <div class="caseContentsHead46"><h2 id="cases-contents-title">Внутри кейса</h2><span>Шансы по видам</span></div>
               <p id="cases-pity46" aria-live="polite" hidden></p>
-              <ul class="case-pets" id="cases-pets" role="list"></ul>
+              <div id="cases-pets" class="caseRarities46"></div>
               <template id="cases-pet-template">
                 <li class="case-pet">
                   <span class="case-pet-art" aria-hidden="true">
                     <span data-pet-emoji></span><img data-pet-image alt="" hidden>
                   </span>
                   <strong class="case-pet-name"></strong>
+                  <small class="case-pet-detail46"></small>
                   <span class="case-pet-rarity"></span>
                 </li>
               </template>
@@ -814,19 +827,22 @@
       </main>
 
   <!-- Кто сегодня играет на сервере: аватарка и цвета догадок, обновляется само -->
-  <aside class="players" id="players" aria-label="Игроки" hidden></aside>
-
   <main id="app" hidden>
     <header class="top">
       <h1 id="game-name">5 Buchstaben</h1>
-      <div class="langs" aria-label="Язык">
-        <button class="lang" data-lang="de" title="5 Buchstaben — немецкие слова">DE</button>
-        <button class="lang" data-lang="ru" title="5 Букв — русские слова">RU</button>
-        <button class="lang" data-lang="en" title="5 Letters — английские слова">EN</button>
-      </div>
       <div class="wallet" id="wallet" hidden><span id="balance">0</span> 🪙</div>
-      <button class="mode help-button" id="help-button" title="Как играть">?</button>
     </header>
+    <div class="wordLayout46">
+      <aside class="players" id="players" aria-label="Игроки" hidden></aside>
+    <div class="wordPlay46">
+      <div class="wordOptions46">
+        <div class="langs" role="group" aria-label="Язык слова дня">
+          <button class="lang" data-lang="ru" title="5 Букв — русские слова">Русский</button>
+          <button class="lang" data-lang="de" title="5 Buchstaben — немецкие слова">Deutsch</button>
+          <button class="lang" data-lang="en" title="5 Letters — английские слова">English</button>
+        </div>
+        <button class="mode help-button" id="help-button" title="Как играть" aria-label="Как играть">?</button>
+      </div>
 
     <section class="board" id="board" aria-label="Поле игры"></section>
 
@@ -834,8 +850,8 @@
     <button class="mode words-retry" id="words-retry" type="button" hidden>Загрузить слово дня</button>
 
     <section class="keyboard" id="keyboard" aria-label="Клавиатура"></section>
-  </main>
-  <aside class="word-rating" id="word-rating" aria-labelledby="word-rating-title" lang="ru" hidden>
+    </div>
+    <aside class="word-rating" id="word-rating" aria-labelledby="word-rating-title" lang="ru" hidden>
     <header><h2 id="word-rating-title">Слово дня</h2><input type="month" aria-label="Месяц рейтинга" placeholder="ГГГГ-ММ" pattern="[0-9]{4}-[0-9]{2}"></header>
     <div class="rating-tabs" aria-label="Игра"><button type="button" data-rating-lang="ru" aria-pressed="false">5 Букв</button><button type="button" data-rating-lang="de" aria-pressed="false">5 Buchstaben</button><button type="button" data-rating-lang="en" aria-pressed="false">5 Letters</button></div>
     <div class="word-tabs">
@@ -851,6 +867,8 @@
     </table>
     <p role="status"></p>
   </aside>
+    </div>
+  </main>
 
   <main class="rocket" id="rocket" aria-labelledby="rocket-title" data-phase="idle" lang="ru" hidden>
     <header class="rocket-header">
@@ -957,40 +975,41 @@
       <button class="mode" id="help-close">Понятно</button>
     </div>
   </div>
-  <script src="static/audio.js?v=7"></script>
+  <script src="static/audio.js?v=4754"></script>
   <script src="static/game_avatars.js"></script>
   <script src="static/rocket.js?v=441"></script>
-  <script src="static/mines.js?v=4612"></script>
+  <script src="static/mines.js?v=4754"></script>
   <script src="static/dealer.js?v=4617"></script>
   <script src="static/poker.js?v=4616"></script>
-  <script src="static/casino_slots.js?v=3"></script>
-  <script src="static/table_blackjack.js?v=39"></script>
-  <script src="static/roulette.js?v=40"></script>
-  <script src="static/coinflip.js?v=36"></script>
+  <script src="static/casino_slots.js?v=4754"></script>
+  <script src="static/table_blackjack.js?v=4754"></script>
+  <script src="static/roulette.js?v=4754"></script>
+  <script src="static/coinflip.js?v=4754"></script>
   <script src="static/durak_online.js?v=39"></script>
   <script src="static/durak.js?v=33"></script>
-  <script src="static/cases-inventory.js?v=4603"></script>
-  <script src="static/cases-upgrade.js?v=441"></script>
-  <script src="static/cases-contract.js?v=2"></script>
+  <script src="static/relic46.js?v=4754"></script>
+  <script src="static/cases-inventory.js?v=4754"></script>
+  <script src="static/cases-upgrade.js?v=4754"></script>
+  <script src="static/cases-contract.js?v=4754"></script>
   <script src="static/cases-leaderboard.js?v=4"></script>
-  <script src="static/cases-trades.js?v=441"></script>
-  <script src="static/cases.js?v=4609"></script>
-  <script src="static/ai-chat.js?v=4612"></script>
+  <script src="static/cases-trades.js?v=4754"></script>
+  <script src="static/cases.js?v=4754"></script>
+  <script src="static/ai-chat.js?v=4754"></script>
   <script src="static/libertify-player.js?v=2"></script>
-  <script src="static/libertify.js?v=4604"></script>
-  <script src="static/weather.js?v=1"></script>
-  <script src="static/word-rating.js?v=3901"></script>
+  <script src="static/libertify.js?v=4739"></script>
+  <script src="static/weather.js?v=4730"></script>
+  <script src="static/word-rating.js?v=4754"></script>
   <script src="static/lightweight-charts-5.0.9.js"></script>
-  <script src="static/terminal46.js?v=4612"></script>
-  <script src="static/exchange.js?v=4614"></script>
-  <script src="static/forecasts.js?v=1"></script>
-  <script src="static/library.js?v=4606"></script>
-  <script src="static/announcements.js?v=4616"></script>
-  <script src="static/profile.js?v=4616"></script>
-  <script src="static/winter46.js?v=4605"></script>
-  <script src="static/bank-extra46.js?v=4612"></script>
-  <script src="static/edition46.js?v=4612"></script>
-  <script src="static/recap46.js?v=4618"></script>
-  <script src="static/app.js?v=4612"></script>
+  <script src="static/terminal46.js?v=4754"></script>
+  <script src="static/exchange.js?v=4754"></script>
+  <script src="static/forecasts.js?v=4754"></script>
+  <script src="static/library.js?v=4754"></script>
+  <script src="static/announcements.js?v=4754"></script>
+  <script src="static/profile.js?v=4733"></script>
+  <script src="static/winter46.js?v=4754"></script>
+  <script src="static/bank-extra46.js?v=4754"></script>
+  <script src="static/edition46.js?v=4754"></script>
+  <script src="static/recap46.js?v=4754"></script>
+  <script src="static/app.js?v=4754"></script>
 </body>
 </html>

@@ -75,12 +75,31 @@
   root.append(header, layout);
   const journal = window.roundJournal?.(root);
 
+  function setText(node, text) {
+    if (!text.includes("🪙")) {
+      delete node.dataset.coinText46;
+      if (node.textContent !== text) node.textContent = text;
+      return;
+    }
+    if (node.dataset.coinText46 === text) return;
+    node.dataset.coinText46 = text;
+    node.replaceChildren();
+    text.split("🪙").forEach((part,i) => {
+      if (i) {
+        const coin=document.createElement("span");
+        coin.className="gameCoin46";coin.setAttribute("role","img");coin.setAttribute("aria-label","монет");
+        node.append(coin);
+      }
+      if (part) node.append(part);
+    });
+  }
+
   function render() {
     const result = snapshot?.flip;
     const blocked = pending || reading || !snapshot;
     const canBet = snapshot && snapshot.balance >= snapshot.min_bet;
     if(visible && !animation) paintCoin(result?.result==="tails"?1:0);
-    wallet.textContent = snapshot ? `Баланс ${numbers.format(snapshot.balance)} 🪙` : "Баланс —";
+    setText(wallet,snapshot ? `Баланс ${numbers.format(snapshot.balance)} 🪙` : "Баланс —");
     for (const [key, button] of options) {
       button.setAttribute("aria-pressed", String(side === key));
       button.disabled = blocked;
@@ -94,7 +113,7 @@
     const message = pending ? "Монета в воздухе…" : reading ? "Загружаем результат…" :
       [error, outcome, snapshot && !canBet ? "Недостаточно монет для ставки." : ""].filter(Boolean).join(" ") ||
       "Угадайте сторону, чтобы удвоить ставку.";
-    if (feedback.textContent !== message) feedback.textContent = message;
+    setText(feedback,message);
   }
 
   async function sync() {
@@ -236,3 +255,5 @@ function paintCoin(face,t=1,from=face){
     },
   };
 };
+
+if(window.CasinoGames?.coinflip&&window.wrapArcadePractice46){const baseCoinflip46=window.CasinoGames.coinflip;window.CasinoGames.coinflip=opts=>window.wrapArcadePractice46('coinflip',opts,baseCoinflip46)}

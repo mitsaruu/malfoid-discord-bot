@@ -22,7 +22,7 @@ function createDurakSolo({ root, request, profile }) {
   const feedback = node("p", "", "casino-feedback durak-feedback");
   feedback.setAttribute("role", "status");
   feedback.tabIndex = -1;
-  const start = button("Начать игру", onStart, "casino-button");
+  const start = button("Начать тренировку", onStart, "casino-button");
   const retry = button("Обновить состояние", () => sync(), "casino-button");
   const cancel = button("Продолжить игру", cancelRestart);
   const restart = button("Да, начать заново", () => mutate("start", {}), "casino-button");
@@ -76,7 +76,10 @@ function createDurakSolo({ root, request, profile }) {
     if (motion && !game) table.reset();
 
     start.hidden = confirming || !ready;
-    start.textContent = !game ? "Начать игру" : game.status === "playing" ? "Начать заново" : "Сыграть ещё";
+    const training = ready && !game;
+    root.dataset.training = String(training);
+    title.className = training ? "durak-training-title" : "durak-sr-only";
+    start.textContent = !game ? "Начать тренировку" : game.status === "playing" ? "Начать заново" : "Сыграть ещё";
     retry.hidden = ready || !notice;
     cancel.hidden = restart.hidden = !confirming;
     for (const control of [start, cancel, restart]) control.setAttribute("aria-disabled", String(blocked));
@@ -86,7 +89,7 @@ function createDurakSolo({ root, request, profile }) {
     if (pending) message = "Ждём ответ от игры…";
     else if (reading || (!ready && !notice)) message = "Загружаем партию…";
     else if (confirming) message = "Текущая партия завершится. Начать заново?";
-    else if (!game && !notice) message = "Начните партию с ботом.";
+    else if (!game && !notice) message = "36 карт · один бот · без списаний";
     if (feedback.textContent !== message) feedback.textContent = message;
     if ([start, retry, cancel, restart].includes(focused) && focused.hidden) {
       [cancel, retry, start, feedback].find(control => !control.hidden)?.focus();
@@ -220,8 +223,8 @@ function createDurakSolo({ root, request, profile }) {
   modes.className = "casino-toolbar casino-modes";
   modes.setAttribute("role", "group");
   modes.setAttribute("aria-label", "Режим игры");
-  header.append(heading, modes);
-  root.replaceChildren(header);
+  header.append(heading);
+  root.replaceChildren(header, modes);
 
   let visible = false;
   const tabs = [

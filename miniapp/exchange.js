@@ -1,11 +1,97 @@
 (() => {
 "use strict";
 const markets=[
-  ["Криптовалюты","BTC ETH SOL BNB XRP DOGE TON ADA LTC TRX AVAX LINK DOT SHIB PEPE"],
-  ["Акции США","NVDA AAPL MSFT GOOGL TSLA AMZN META AMD INTC NFLX KO MCD RBLX TTWO DIS"],
-  ["Акции США · кандидаты","JPM V MA WMT COST NKE PEP SBUX ORCL CRM QCOM AVGO UBER ABNB F"],
-  ["Мосбиржа · кандидаты","SBER VTBR GAZP LKOH ROSN NVTK TATN YDEX GMKN PLZL"]
-].flatMap(([sector,list])=>list.split(" ").map(symbol=>({symbol,sector})));
+  ["Криптовалюты","USD",[
+    ["BTC","Bitcoin"],
+    ["ETH","Ethereum"],
+    ["SOL","Solana"],
+    ["BNB","BNB"],
+    ["XRP","XRP"],
+    ["DOGE","Dogecoin"],
+    ["TON","Toncoin"],
+    ["ADA","Cardano"],
+    ["LTC","Litecoin"],
+    ["TRX","TRON"],
+    ["AVAX","Avalanche"],
+    ["LINK","Chainlink"],
+    ["DOT","Polkadot"],
+    ["SHIB","Shiba Inu"],
+    ["PEPE","Pepe"],
+  ]],
+  ["Акции США","USD",[
+    ["NVDA","NVIDIA"],
+    ["AAPL","Apple Inc."],
+    ["MSFT","Microsoft"],
+    ["GOOGL","Alphabet"],
+    ["TSLA","Tesla"],
+    ["AMZN","Amazon"],
+    ["META","Meta Platforms"],
+    ["AMD","AMD"],
+    ["INTC","Intel"],
+    ["NFLX","Netflix"],
+    ["KO","Coca-Cola"],
+    ["MCD","McDonald’s"],
+    ["RBLX","Roblox"],
+    ["TTWO","Take-Two"],
+    ["DIS","Disney"],
+    ["JPM","JPMorgan Chase"],
+    ["V","Visa"],
+    ["MA","Mastercard"],
+    ["WMT","Walmart"],
+    ["COST","Costco"],
+    ["NKE","Nike"],
+    ["PEP","PepsiCo"],
+    ["SBUX","Starbucks"],
+    ["ORCL","Oracle"],
+    ["CRM","Salesforce"],
+    ["QCOM","Qualcomm"],
+    ["AVGO","Broadcom"],
+    ["UBER","Uber"],
+    ["ABNB","Airbnb"],
+    ["F","Ford"],
+  ]],
+  ["Московская биржа","RUB",[
+    ["SBER","Сбербанк"],
+    ["VTBR","ВТБ"],
+    ["GAZP","Газпром"],
+    ["LKOH","Лукойл"],
+    ["ROSN","Роснефть"],
+    ["NVTK","НОВАТЭК"],
+    ["TATN","Татнефть"],
+    ["YDEX","Яндекс"],
+    ["GMKN","Норникель"],
+    ["PLZL","Полюс"],
+  ]],
+].flatMap(([sector,currency,items])=>items.map(([symbol,name])=>({symbol,name,sector,currency})));
+const sectors=[...new Set(markets.map(m=>m.sector))];
+const ranges46=[["1 день",60,24],["5 дней",60,120],["1 месяц",240,180],["3 месяца",1440,90],["6 месяцев",1440,180],["1 год",10080,52],["5 лет",43200,60]];
+const badge46=m=>{const i=markets.indexOf(m),bg=["#e78a26","#636ed0","#6943a0","#b5840f","#3977a1","#b89639","#2d8dcc","#3764bc","#7c8798","#aa464f","#d24955","#4658ac","#be438b","#e65d29","#387347","#598a36","#485653","#397db5","#2a8b77","#c23c4f"];return `<span class="tickerBadge46" style="background:${bg[i]||bg[(i*3)%bg.length]}">${["₿","Ξ","S","B","X","Ð"][i]||m.symbol.slice(0,2)}</span>`};
+const icon46=(name)=>`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${({star:"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9L12 3Z",search:"M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 5 5",bell:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4",chart:"M3 19V5m0 14h18M6 14l5-5 4 3 5-7",volume:"M4 20v-6m5 6V7m5 13v-9m5 9V3",full:"M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",pen:"m4 20 4-1L20 7l-4-4L4 15v5Z",gem:"M6 3h12l4 6-10 13L2 9l4-6ZM2 9h20M10.5 3 8 9l4 13 4-13-2.5-6",chevron:"m6 9 6 6 6-6",candles:"M8 3v3m0 8v7m8-18v5m0 8v5M5 6h6v8H5zM13 8h6v8h-6z"})[name]||""}"/></svg>`;
+// Exact tool order and Lucide outlines from the supplied Exchange drawing desk.
+const penIcons46=["mouse-pointer-2","trending-up","square","chart-no-axes-combined","list-filter","message-square","ruler","pencil"];
+const penOrder46=[7,1,2,3,4,5,6,0];
+const penGlyphs46={"mouse-pointer-2": "<path d=\"M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z\" />", "trending-up": "<path d=\"M16 7h6v6\" />\n  <path d=\"m22 7-8.5 8.5-5-5L2 17\" />", "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />", "chart-no-axes-combined": "<path d=\"M12 16v5\" />\n  <path d=\"M16 14.639V21\" />\n  <path d=\"M20 10.656V21\" />\n  <path d=\"m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15\" />\n  <path d=\"M4 18.463V21\" />\n  <path d=\"M8 14.656V21\" />", "list-filter": "<path d=\"M2 5h20\" />\n  <path d=\"M6 12h12\" />\n  <path d=\"M9 19h6\" />", "message-square": "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\" />", "ruler": "<path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\" />\n  <path d=\"m14.5 12.5 2-2\" />\n  <path d=\"m11.5 9.5 2-2\" />\n  <path d=\"m8.5 6.5 2-2\" />\n  <path d=\"m17.5 15.5 2-2\" />", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />\n  <path d=\"m15 5 4 4\" />", "gem": "<path d=\"M10.5 3 8 9l4 13 4-13-2.5-6\" />\n  <path d=\"M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z\" />\n  <path d=\"M2 9h20\" />", "undo-2": "<path d=\"M9 14 4 9l5-5\" />\n  <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />"};
+const penIcon46=(name,size=17)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${penGlyphs46[name]}</svg>`;
+function preparePenRail46(root){
+  const pens=root.querySelector("#ex-pens"),draw=root.querySelector("#ex-drawing"),shortcut=root.querySelector("#ex-draw-shortcut");
+  for(const i of penOrder46){
+    const b=pens.querySelector(`[data-pen="${i}"]`);
+    if(!b)continue;
+    const label=b.textContent;b.setAttribute("aria-label",label);b.title=label;
+    b.innerHTML=penIcon46(penIcons46[i]);pens.append(b);
+  }
+  const sync=()=>shortcut.setAttribute("aria-expanded",String(!draw.hidden));
+  new MutationObserver(sync).observe(draw,{attributes:true,attributeFilter:["hidden"]});sync();
+}
+function findMarkets(query,sector="",stars=null){
+  const normalize=text=>text.toLowerCase().replace(/[’'\s.]/g,"");
+  const needle=normalize(query);
+  return markets.filter(m=>(!sector||m.sector===sector)&&(!stars||stars.has(m.symbol))&&
+    [m.symbol,m.name,m.symbol+"/"+m.currency].some(text=>normalize(text).includes(needle)));
+}
+function livePrice(symbol,state){
+  return symbol==="BTC"&&state?.live===true&&Number.isSafeInteger(state.price)&&state.price>0?state.price:null;
+}
 const closed=new Set(["sell","close","take","stop","liquidation"]);
 function report(rows){
   let start=null,held=0,count=0,wins=0,total=0,peak=0,drawdown=0,fees=0,best=null,worst=null,trades=0;
@@ -28,7 +114,14 @@ function report(rows){
   }
   return {trades,wins,total:total/100,fees:fees/100,best,worst,drawdown:drawdown/100,seconds:count?Math.round(held/count):null,days,csv:lines.join("\r\n")};
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={markets,report};return}
+// Premium is a modal owned by the shared application; never navigate away from the desk.
+async function openExchangePremium46(library,refresh){
+  if(typeof library?.openPremium!=="function")return false;
+  await library.openPremium();
+  if(refresh)await refresh();
+  return true;
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={markets,report,findMarkets,livePrice,openExchangePremium46};return}
 function chartView(canvas, label) {
   const ctx=canvas.getContext("2d");
   let rows=[], interval=5, count=0, offset=0, cursor, drag, state;
@@ -117,62 +210,82 @@ function chartView(canvas, label) {
     latest(){offset=0;paint();}, load(data){rows=data;offset=Math.min(offset,Math.max(0,rows.length-count));if(state)tick(state);else paint();}};
 }
 
-function mount({root,request}) {
+function mount({root,request,profile,openProfile,openNotifications,openPatch}) {
   const num=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2}), usd=n=>n?(n/100).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
   const signed=n=>(n>0?"+":"")+num(n), btc=q=>(q/1e8).toFixed(8);
   const names={buy:"Покупка",sell:"Продажа",long:"Лонг",short:"Шорт",edit:"Изменение SL / TP",stop:"Стоп-лосс",take:"Тейк-профит",liquidation:"Ликвидация",close:"Закрытие"};
   const $=id=>root.querySelector("#ex-"+id);
-  const group=(id,items)=>`<div class="ex-group" id="ex-${id}">${items.map(([v,label])=>`<button type="button" value="${v}">${label}</button>`).join("")}</div>`;
+  const group=(id,items)=>`<div class="ex-group" id="ex-${id}">${items.map(([v,label])=>id==="page"&&v==="analytics"?`<button type="button" value="${v}" title="Функция Premium" aria-description="Функция Premium">${label}<span class="exPremiumTab46" aria-hidden="true">${penIcon46("gem",14)}</span></button>`:`<button type="button" value="${v}">${label}</button>`).join("")}</div>`;
   root.innerHTML=`
     <header class="ex-head">
       <div><h1>Malfoid <span>Exchange</span></h1><small>Игровая биржа · 1 монета = 1 USD</small></div>
-      <div class="ex-wallet"><small>Свободно монет</small><strong id="ex-balance">—</strong></div>
+      <div class="ex-account46"><button id="ex-profile" type="button" aria-label="Профиль игрока" title="Профиль игрока"><span id="ex-avatar" aria-hidden="true">M</span><span id="ex-profile-name"></span></button><div class="ex-wallet"><span class="ex-coin46" aria-hidden="true"></span><strong id="ex-balance">—</strong></div><button type="button" id="ex-bell" aria-label="Уведомления">${icon46("bell")}</button></div>
     </header>
+    <button id="ex-patch" type="button">Патчноут v45–46</button>
+    ${group("page",[["overview","Обзор"],["trading","Торговля"],["portfolio","Портфель"],["history","Сделки"],["analytics","Аналитика"]])}
     <div id="ex-notice" role="status" hidden><span></span><button aria-label="Прочитано">×</button></div>
-    <div class="ex-grid">
-      <section class="ex-chart">
-        <div class="ex-quote"><i>₿</i><div><h2>BTC / USD</h2><small>Kraken <span id="ex-change"></span></small></div>
-          <div class="ex-current"><strong id="ex-price">—</strong><small id="ex-live">Подключение…</small></div></div>
-        <details id="ex-catalog"><summary>Активы и избранное</summary>
-          <div class="ex-analysis"><input type="search" id="ex-search" aria-label="Поиск по тикеру" placeholder="Тикер"><button id="ex-stars" aria-pressed="false">★ Избранное</button></div>
-          <small>Торги открыты только для BTC/USD. Остальные активы ожидают проверки котировок.</small>
-          <div id="ex-list"></div>
-        </details>
-        <div class="ex-tools">
-          ${group("interval",[[1,"1м"],[5,"5м"],[15,"15м"],[30,"30м"],[60,"1ч"],[240,"4ч"],[1440,"1д"],[10080,"1н"],[43200,"1М"]])}
+    <div class="ex-overview46" id="ex-overview46" hidden><div class="ex-summary-cards46"><article><small>Портфель</small><strong id="ex-overview-value46">—</strong><small>Оценка активов и свободные монеты</small></article><article><small>Свободные монеты</small><strong id="ex-overview-balance46">—</strong><small>Доступно для торговли</small></article><article><small>Открытые позиции</small><strong id="ex-overview-positions46">—</strong><small id="ex-overview-result46"></small></article></div><div class="ex-movers46"><article><h2>Рост за 24 часа</h2><p id="ex-rising46">Нет подтверждённых котировок</p></article><article><h2>Снижение за 24 часа</h2><p id="ex-falling46">Нет подтверждённых котировок</p></article></div></div><div class="ex-grid">
+      <section id="ex-catalog" aria-label="Каталог инструментов">
+        <div class="ex-line"><h2>Котировки</h2><span class="ex-watch-tools46"><button id="ex-stars" aria-pressed="false" aria-label="Только избранные" title="Только избранные">${icon46("star")}</button><button id="ex-search-toggle" aria-label="Найти инструмент" aria-expanded="false" title="Найти инструмент">${icon46("search")}</button></span></div>
+        <div class="ex-analysis" id="ex-watch-filters" hidden>
+          <input type="search" id="ex-search" aria-label="Поиск по тикеру или названию" placeholder="Тикер или название">
+          <select id="ex-sector" aria-label="Рынок"><option value="">Все рынки</option>${sectors.map(name=>`<option>${name}</option>`).join("")}</select><small id="ex-count" role="status"></small>
+        </div>
+        <div class="ex-watch-legend46"><span>Тикер</span><span>Цена</span><span>24 ч</span></div>
+        <div id="ex-list" data-ai-no-swipe></div>
+        <div class="ex-watch-footer46"><div class="ex-line"><small>Портфель</small><b id="ex-watch-wallet">—</b></div><div class="ex-line"><small>Открытых позиций</small><b id="ex-watch-positions">—</b></div></div>
+      </section>
+      <section id="ex-detail" hidden aria-live="polite">
+        <small id="ex-market"></small><h2 id="ex-title"></h2><button id="ex-detail-star" type="button" aria-label="В избранное">${icon46("star")}</button>
+        <p>Нет данных о цене и её изменении за 24 ч. График недоступен.</p>
+        <button id="ex-back">Вернуться к BTC / USD</button>
+      </section>
+      <section class="ex-chart" id="ex-bitcoin">
+        <div class="ex-quote"><i>₿</i><div><h2>Bitcoin</h2><small>BTC / USD · Kraken</small></div>
+          <button type="button" class="ex-market-picker" id="ex-market-picker" aria-label="Выбрать инструмент" title="Выбрать инструмент">${icon46("chevron")}</button><button type="button" class="ex-identity-star46" id="ex-symbol-star" aria-label="В избранное">${icon46("star")}</button><button type="button" id="ex-open-ticket">Купить / Long / Short</button></div>
+        <div class="ex-dayquote46"><div class="ex-current"><strong id="ex-price">—</strong><small>USD <span id="ex-change"></span></small><small id="ex-live">Подключение…</small></div><div class="ex-daystats46"><span>Мин. за 24 ч<strong id="ex-low46">—</strong></span><span>Макс. за 24 ч<strong id="ex-high46">—</strong></span></div></div>
+        <div class="ex-toolbar46"><div class="ex-tools">
+          <button type="button" id="ex-asset-search46" aria-label="Выбрать актив" title="Выбрать актив">${icon46("search")}</button>
+          <select id="ex-timeframe" aria-label="Интервал графика">${[[1,"1м"],[5,"5м"],[15,"15м"],[30,"30м"],[60,"1ч"],[240,"4ч"],[1440,"1д"],[10080,"1н"],[43200,"1М"]].map(([n,label])=>`<option value="${n}">${label}</option>`).join("")}</select>
+          <div hidden>${group("interval",[[1,"1м"],[5,"5м"],[15,"15м"],[30,"30м"],[60,"1ч"],[240,"4ч"],[1440,"1д"],[10080,"1н"],[43200,"1М"]])}</div>
           <div><button id="ex-minus" aria-label="Отдалить">−</button><button id="ex-plus" aria-label="Приблизить">+</button><button id="ex-latest" title="К последней свече" aria-label="К последней свече">⇥</button></div>
         </div>
         <div id="ex-tv-group" hidden>
           <div class="ex-analysis">
-            <button id="ex-style" title="Переключить между свечами и линией">Свечи</button>
-            <button id="ex-volume">Объём</button>
-            <button id="ex-full">На весь экран</button>
-            <button id="ex-terminal-btn" hidden>TradingView</button>
+            <button id="ex-style" title="Переключить между свечами и линией" aria-label="Свечи или линия">${icon46("chart")}</button>
+            <button id="ex-volume" aria-label="Объём">${icon46("volume")}</button>
+            <button id="ex-draw-shortcut" title="Рисование доступно с Premium" aria-expanded="false" aria-controls="ex-drawing" disabled>${icon46("pen")} Рисовать ${icon46("gem")}</button>
+            <button id="ex-terminal-btn" hidden>${icon46("gem")} TradingView</button><button id="ex-premium-terminal46" type="button" hidden title="Расширенный TradingView доступен с Premium">${icon46("gem")} TradingView</button><button id="ex-full" aria-label="На весь экран">${icon46("full")}</button>
           </div>
-          <div id="ex-terminal" hidden>
-            <div class="ex-analysis">
-              <select id="ex-indicator" aria-label="Технический индикатор"></select>
-              <small id="ex-legend"></small>
-              <button id="ex-draw" aria-expanded="false">Рисовать</button>
-              <button id="ex-csv">CSV</button>
-              <select id="ex-layout" aria-label="Количество графиков BTC"><option value="1">1 график</option><option value="2">2 графика</option><option value="3">3 графика</option><option value="4">4 графика</option></select>
-            </div>
-            <div id="ex-drawing" hidden>
-              <div id="ex-pens" class="ex-analysis"></div>
-              <div class="ex-analysis">
-                <input id="ex-note" aria-label="Текст заметки" placeholder="Текст заметки" maxlength="40" hidden>
-                <small id="ex-hint" aria-live="polite"></small><button id="ex-undo">Отменить</button>
-              </div>
-            </div>
+        </div></div>
+        <div id="ex-terminal" hidden>
+          <div class="ex-analysis">
+            <select id="ex-indicator" aria-label="Технический индикатор"></select>
+            <select id="ex-compare46" aria-label="Сравнить интервалы BTC/USD" title="Доступна реальная история BTC/USD в разных интервалах"><option value="0">Сравнить</option><option value="5">BTC · 5 мин</option><option value="15">BTC · 15 мин</option><option value="60">BTC · 1 ч</option><option value="1440">BTC · 1 д</option></select>
+            <select id="ex-layout" aria-label="Количество графиков BTC"><option value="1">1 график</option><option value="2">2 графика</option><option value="3">3 графика</option><option value="4">4 графика</option></select>
+            <button id="ex-alert-toggle46" aria-label="Оповещение" title="Оповещение">${icon46("bell")}</button>
+            <details class="ex-export46"><summary aria-label="Дополнительные функции" title="Дополнительные функции">⋯</summary><button id="ex-csv">Экспорт CSV</button></details>
+            <button id="ex-draw" aria-expanded="false" aria-hidden="true" hidden>Рисовать</button>
+            <small id="ex-legend"></small>
           </div>
         </div>
-        <small id="ex-ohlc"></small>
-        <div class="ex-housing" data-ai-no-swipe hidden><div id="ex-tv"></div><svg id="ex-marks" aria-hidden="true"></svg></div>
-        <div id="ex-panels" hidden></div>
-        <small id="ex-attribution" hidden><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> © 2025 TradingView, Inc. · <a href="static/lightweight-charts-LICENSE.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a></small>
+        <div class="ex-desk-board46">
+          <aside id="ex-drawing" aria-label="Инструменты рисования" hidden>
+            <div id="ex-pens" role="group" aria-label="Инструменты графика"></div>
+          </aside>
+          <div class="ex-desk-chart46">
+            <div class="ex-pen-meta46"><b class="ex-plot-label46">BTC/USD</b><small id="ex-ohlc"></small><div class="ex-pen-actions46">
+              <button id="ex-undo" type="button" title="Удалить последнюю отметку">${penIcon46("undo-2",14)} Отменить</button>
+            </div></div>
+            <div class="ex-housing" data-ai-no-swipe hidden><div id="ex-tv"></div><svg id="ex-marks" aria-hidden="true"></svg><small id="ex-hint" aria-live="polite"></small></div>
+            <div id="ex-panels" hidden></div>
+          </div>
+        </div>
         <canvas id="ex-plot" data-ai-no-swipe aria-label="Свечи BTC/USD"></canvas>
+        <div id="ex-range" class="ex-range46">${ranges46.map(([label],i)=>`<button value="${i}" type="button">${label}<small id="ex-return-${i}">—</small></button>`).join("")}</div>
+        <small id="ex-attribution" hidden><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> © 2025 TradingView, Inc. · <a href="static/lightweight-charts-LICENSE.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a></small>
       </section>
-      <section class="ex-ticket">
+      <section class="ex-ticket" id="ex-ticket">
         ${group("mode",[["spot","Спот"],["margin","С плечом"]])}
         ${group("side",[[1,"Купить"],[-1,"Продать"]])}
         <form id="ex-form">
@@ -196,14 +309,12 @@ function mount({root,request}) {
           <p>Стоп и цель необязательны. Закрытие по первой сделке, пересёкшей уровень, даже когда приложение закрыто. При сбое торги приостанавливаются до сверки истории. Ввод и вывод реальных денег недоступны.</p>
         </details>
       </section>
+      <div id="ex-peers" class="ex-peers46" aria-label="Другие инструменты"></div>
       <section class="ex-assets">
+        <p id="ex-analytics-note">Расширенная аналитика и экспорт операций доступны с Premium. Реальные сделки отражаются в истории.</p>
         ${group("tab",[["portfolio","Портфель"],["history","История"],["top","Рейтинг"]])}
-        <div id="ex-alert" hidden>
-          <div class="ex-analysis"><input id="ex-target" inputmode="decimal" placeholder="Уровень BTC в USD" aria-label="Цена оповещения в USD">
-          <button id="ex-watch">Оповестить</button><button id="ex-cancel">Снять</button></div>
-          <small id="ex-signal" role="status"></small>
-        </div>
-        <div id="ex-portfolio">
+        <button type="button" id="ex-portfolio-alert46" hidden>${icon46("bell")} Оповещение</button>
+        <div id="ex-portfolio"><div class="ex-portfolio-summary46"><div><small>Оценка</small><h2 id="ex-portfolio-value46">—</h2></div><button type="button" class="ex-primary" id="ex-portfolio-buy46">Купить</button></div><div id="ex-empty46" class="ex-empty46" hidden><b>Пока нет активов</b><small>Купите BTC или откройте позицию, чтобы увидеть её здесь.</small></div>
           <div id="ex-allocation"></div><div id="ex-realized"></div>
           <div class="ex-asset"><b>Bitcoin <small>Спот</small></b><span id="ex-hold"></span></div>
           <div id="ex-position"></div>
@@ -213,13 +324,58 @@ function mount({root,request}) {
           <button id="ex-report" hidden>Аналитика и CSV</button></div><div id="ex-summary"></div></div>
         <div id="ex-table" hidden></div>
       </section>
-    </div>`;
+    </div>
+    <dialog id="ex-note-dialog46" aria-labelledby="ex-note-title46">
+      <form id="ex-note-form46">
+        <div class="ex-line"><h2 id="ex-note-title46">Заметка</h2><button type="button" id="ex-note-close46" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
+        <input id="ex-note" aria-label="Текст заметки" maxlength="40" required autofocus>
+        <button type="submit" id="ex-note-add46" class="ex-primary">Добавить</button>
+      </form>
+    </dialog>
+    <dialog id="ex-alert-dialog46" aria-labelledby="ex-alert-title46">
+      <div class="ex-line"><h2 id="ex-alert-title46">Оповещение BTC/USD</h2><button id="ex-alert-close46" type="button" aria-label="Закрыть">×</button></div>
+      <div id="ex-alert" hidden><div class="ex-analysis"><input id="ex-target" inputmode="decimal" placeholder="Уровень BTC в USD" aria-label="Цена оповещения в USD">
+      <button id="ex-watch" type="button">Оповестить</button><button id="ex-cancel" type="button">Снять</button></div>
+      <small id="ex-signal" role="status"></small><small id="ex-alert-error46" role="alert"></small></div>
+    </dialog>`;
+  $("profile").hidden=!profile||!openProfile;$("bell").hidden=!openNotifications;$("patch").hidden=!openPatch;
+  $("avatar").textContent=(profile?.name||"M").slice(0,1).toUpperCase();$("profile-name").textContent=profile?.name||"M";
+  $("profile").onclick=()=>openProfile?.();$("bell").onclick=()=>openNotifications?.();$("patch").onclick=()=>openPatch?.();
+  if(profile?.avatar)Promise.resolve(profile.avatar()).then(blob=>{if(blob){const img=document.createElement("img");img.alt="";img.src=URL.createObjectURL(blob);$("avatar").replaceChildren(img);addEventListener("unload",()=>URL.revokeObjectURL(img.src),{once:true})}}).catch(()=>{});
   const chart=window.LightweightCharts&&window.marketChart46?window.marketChart46(root,request):chartView($("plot"),$("ohlc"));
+  if(chart.sourceInterval)preparePenRail46(root);
   $("attribution").hidden=!chart.sourceInterval;
-  if(!chart.sourceInterval)for(const b of $("interval").children)b.hidden=[30,10080,43200].includes(+b.value);
+  if(!chart.sourceInterval){for(const b of $("interval").children)b.hidden=[30,10080,43200].includes(+b.value);for(const option of $("timeframe").options)option.disabled=[30,10080,43200].includes(+option.value);}
   let dayOpen=0,lastDayRead=0;
   let s,active=false,busy=false,polling=false,timer,chartTimer,chartToken=0,serial=0;
-  let mode="spot",side=1,leverage=2,interval=5,tab="portfolio",editing=0,pending=null;
+  let mode="spot",side=1,leverage=2,interval=60,tab="portfolio",editing=0,pending=null;
+  let page="trading",rangeIndex=1,chartRows=[];root.dataset.exchangePage=page;
+  select("range",rangeIndex);
+  function updateRanges(){
+    const latest=chartRows.at(-1);
+    ranges46.forEach(([,tf,count],i)=>{const label=$("return-"+i);if(!label)return;const start=latest?.[0]-tf*60*count;const prior=latest&&chartRows.findLast(row=>row[0]<=start);const pct=prior&&prior[4]>0&&start-prior[0]<=Math.max(60,interval*60)?100*(latest[4]/prior[4]-1):null;label.textContent=pct==null?"—":(pct>=0?"+":"")+pct.toFixed(2).replace(".",",")+"%";label.className=pct==null?"":pct>=0?"ex-gain":"ex-loss";});
+  }
+  let premiumPending46=false;
+  async function requestPremium46(){
+    if(premiumPending46)return;
+    premiumPending46=true;
+    try{
+      const library=typeof gameLobby!=="undefined"?gameLobby.library:null;
+      if(!await openExchangePremium46(library,()=>active?poll():null))msg("Не удалось открыть Premium. Попробуйте ещё раз.",true);
+    }catch(e){msg(e.message||"Не удалось открыть Premium.",true)}
+    finally{premiumPending46=false;}
+  }
+  function selectPage(view){
+    // Don't open Analytics or leave Exchange while entitlement is absent/unknown.
+    if(view==="analytics"&&!s?.premium){if(!s){void refresh().then(()=>{if(active&&s?.premium)selectPage(view);else if(active&&s)void requestPremium46()});}else void requestPremium46();return;}
+    if($("alert-dialog46").open)$("alert-dialog46").close();
+    page=view;root.dataset.exchangePage=page;select("page",page);$("overview46").hidden=page!=="overview";
+    if(view==="overview"||view==="portfolio")tab="portfolio";
+    else if(view==="history"||view==="analytics")tab="history";
+    if(view!=="trading"&&view!=="overview")void table();
+  }
+  select("page",page);
+
   const isSell=()=>mode==="spot"&&side===-1;
   const value=id=>$(id).value.trim().replace(",",".");
   const level=id=>!value(id)?0:/^\d+(\.\d{1,2})?$/.test(value(id))?Math.round(Number(value(id))*100):-1;
@@ -227,7 +383,7 @@ function mount({root,request}) {
     for(const btn of $(id).children) btn.setAttribute("aria-pressed",String(btn.value===String(v)));
   }
   function bind(id,fn){
-    $(id).onclick=e=>{if(e.target.tagName==="BUTTON")fn(e.target.value);};
+    $(id).onclick=e=>{const b=e.target.closest?.("button");if(b&&b.parentElement===$(id)&&!b.disabled)fn(b.value);};
   }
   function msg(text,bad=false){$("result").textContent=text;$("result").className=bad?"ex-loss":"";}
   function reset(){
@@ -250,33 +406,107 @@ function mount({root,request}) {
     $("submit").disabled=busy||!s?.live||(!editing&&!valid)||(margin&&!!s?.position&&!editing);
   }
   let scope="",favorites=new Set(),onlyStars=false,tableToken=0,reportToken=0;
+  let selected=markets[0];
+  function choose(m){
+    if(page!=="trading")selectPage("trading");
+    selected=m;
+    const bitcoin=m.symbol==="BTC";
+    $("bitcoin").hidden=!bitcoin;
+    $("ticket").hidden=!bitcoin;
+    $("detail").hidden=bitcoin;
+    $("market").textContent=m.sector;
+    $("title").textContent=m.name+" · "+m.symbol+" / "+m.currency;
+    for(const button of $("list").querySelectorAll("[data-symbol]"))
+      button.setAttribute("aria-pressed",String(button.dataset.symbol===m.symbol));
+    updateStars46();renderPeers46();
+  }
   function catalog(){
-    const query=value("search").toUpperCase();
-    $("list").replaceChildren();
-    for(const {symbol,sector} of markets){
-      const star=favorites.has(symbol);
-      if((onlyStars&&!star)||!symbol.includes(query))continue;
-      const row=document.createElement("div"),button=document.createElement("button");
-      row.className="ex-asset";button.textContent=(star?"★ ":"☆ ")+symbol;
-      button.setAttribute("aria-pressed",String(star));
-      button.onclick=()=>{
-        if(!scope)return;
-        star?favorites.delete(symbol):favorites.add(symbol);
-        try{localStorage.setItem(scope,JSON.stringify([...favorites]))}catch{msg("Избранное сохранено только до закрытия страницы.",true)}
-        catalog();
-      };
-      row.append(button,symbol==="BTC"?"Bitcoin · Kraken":sector+" · недоступно");
-      $("list").append(row);
+    const items=findMarkets($("search").value,$("sector").value,onlyStars?favorites:null);
+    $("count").textContent=items.length+" из "+markets.length;
+    const list=$("list");
+    list.replaceChildren();
+    for(const sector of sectors){
+      const group=items.filter(m=>m.sector===sector);
+      if(!group.length)continue;
+      const heading=document.createElement("summary"),block=document.createElement("details");
+      heading.textContent=sector+" · "+group.length;
+      block.open=true;block.append(heading);
+      for(const m of group){
+        const row=document.createElement("div"),view=document.createElement("button"),star=document.createElement("button");
+        row.className="ex-instrument";
+        view.dataset.symbol=m.symbol;
+        view.setAttribute("aria-pressed",String(selected===m));
+        // Only static catalog labels are used as markup.
+        view.innerHTML=`<span class="ex-ticker46">${badge46(m)}<span>${m.symbol}<small>${m.name}</small></span></span><small${m.symbol==="BTC"?' id="ex-btc-row"':""} title="Нет текущей котировки">—</small><small${m.symbol==="BTC"?' id="ex-btc-move"':""} title="Нет изменения за 24 часа">—</small>`;
+        view.onclick=()=>choose(m);
+        const saved=favorites.has(m.symbol);
+        star.textContent=saved?"★":"☆";
+        star.setAttribute("aria-label",(saved?"Удалить из избранного ":"В избранное ")+m.symbol);
+        star.setAttribute("aria-pressed",String(saved));
+        star.onclick=()=>toggleFavorite46(m);
+        row.append(view,star);block.append(row);
+      }
+      list.append(block);
     }
-    if(!$("list").childElementCount)$("list").textContent="Нет активов";
+    if(!items.length)list.textContent=onlyStars&&!favorites.size?"Добавьте активы в избранное кнопкой ☆":"Нет активов по заданным условиям";
+    updateQuote();updateStars46();renderPeers46();
   }
-  $("search").oninput=catalog;
+  function toggleFavorite46(m){
+    favorites.has(m.symbol)?favorites.delete(m.symbol):favorites.add(m.symbol);
+    if(scope)try{localStorage.setItem(scope,JSON.stringify([...favorites]))}catch{msg("Избранное сохранено только до закрытия страницы.",true)}
+    catalog();
+  }
+  function updateStars46(){for(const key of ["symbol-star","detail-star"]){const b=$(key);const saved=favorites.has(selected.symbol);b.setAttribute("aria-pressed",String(saved));b.setAttribute("aria-label",saved?"Убрать из избранного":"В избранное");}}
+  function renderPeers46(){
+    const group=markets.filter(m=>m.sector===selected.sector),i=group.indexOf(selected);const box=$("peers");if(!box)return;
+    box.replaceChildren(...Array.from({length:Math.min(4,group.length-1)},(_,j)=>{const m=group[(i+j+1)%group.length],b=document.createElement("button");b.type="button";b.className="ex-peer46";
+      b.innerHTML=`<span>${badge46(m)} <b>${m.symbol}</b></span><span><strong>${livePrice(m.symbol,s)?usd(livePrice(m.symbol,s)):"—"}</strong><small>${m.symbol==="BTC"&&$("change").textContent?$("change").textContent:"Нет данных"}</small></span>`;b.onclick=()=>choose(m);return b;}));
+  }
+  function updateQuote(){
+    const price=livePrice("BTC",s);
+    const row=$("btc-row"),move=$("btc-move");
+    $("price").textContent=usd(price);
+    $("live").textContent=price?"● В эфире · "+new Date(s.time).toLocaleTimeString("ru-RU"):"Нет текущей цены";
+    $("live").className=price?"ex-gain":"";
+    $("change").textContent="";
+    if(price && dayOpen>0 && Date.now()-lastDayRead<360000){
+      const change=100*(price/dayOpen-1);
+      $("change").className=change>=0?"ex-gain":"ex-loss";
+      $("change").textContent=(change>0?"+":"")+change.toFixed(2).replace(".",",")+"% за 24 ч";
+      $("rising46").textContent=change>0?"BTC · "+$("change").textContent:"Нет подтверждённых растущих инструментов";
+      $("falling46").textContent=change<0?"BTC · "+$("change").textContent:"Нет подтверждённых снижающихся инструментов";
+    }
+    if(row){
+      const lastKnown=Number.isSafeInteger(s?.price)&&s.price>0?s.price:null;
+      row.textContent=price?usd(price):lastKnown?usd(lastKnown)+"*":"—";
+      row.title=price?"Текущая котировка":lastKnown?"Последняя известная котировка · торги приостановлены":"Нет текущей котировки";
+      row.classList.toggle("ex-stale46",!price&&!!lastKnown);
+    }
+    if(move){move.textContent=$("change").textContent.replace(" за 24 ч","")||"—";move.className=$("change").className;}
+  }
+  $("search").oninput=$("sector").onchange=catalog;
   $("stars").onclick=()=>{onlyStars=!onlyStars;$("stars").setAttribute("aria-pressed",String(onlyStars));catalog()};
-  async function watch(target){
-    try{await request("alert",{target});$("target").value="";await refresh()}
-    catch(e){msg(e.message,true)}
+  function toggleSearch46(show){$("watch-filters").hidden=!show;$("search-toggle").setAttribute("aria-expanded",String(show));if(show)$("search").focus({preventScroll:true});}
+  $("search-toggle").onclick=()=>toggleSearch46($("watch-filters").hidden);
+  $("symbol-star").onclick=$("detail-star").onclick=()=>toggleFavorite46(selected);
+  $("back").onclick=()=>choose(markets[0]);
+  const openCatalog46=()=>{$("catalog").scrollIntoView({block:"start"});toggleSearch46(true);};
+  $("market-picker").onclick=$("asset-search46").onclick=openCatalog46;
+  $("open-ticket").onclick=()=>{$("ticket").scrollIntoView({block:"start",behavior:"smooth"});if(!$("amount").disabled)$("amount").focus({preventScroll:true});};
+  catalog();
+  function showAlert46(){
+    if(!s?.premium&&!s?.alert){void requestPremium46();return;}
+    $("alert-error46").textContent="";if(!$("alert-dialog46").open)$("alert-dialog46").showModal();
   }
-  $("watch").onclick=()=>level("target")>0?watch(level("target")):msg("Введите цену в USD.",true);
+  $("alert-toggle46").onclick=$("portfolio-alert46").onclick=showAlert46;
+  $("alert-close46").onclick=()=>$("alert-dialog46").close();
+  $("alert-dialog46").onclick=e=>{if(e.target===$("alert-dialog46"))$("alert-dialog46").close()};
+  async function watch(target){
+    $("alert-error46").textContent="";
+    try{await request("alert",{target});$("target").value="";await refresh()}
+    catch(e){$("alert-error46").textContent=e.message;msg(e.message,true)}
+  }
+  $("watch").onclick=()=>level("target")>0?watch(level("target")):($("alert-error46").textContent="Введите цену в USD.");
   $("cancel").onclick=()=>watch(0);
   function render(){
     const margin=mode==="margin",sell=isSell(),a=s?.position;
@@ -294,6 +524,7 @@ function mount({root,request}) {
     $("submit").textContent=editing?"Сохранить уровни":margin?(a?"Уже есть позиция":side===1?"Открыть лонг":"Открыть шорт"):sell?"Продать BTC":"Купить BTC";
     $("submit").classList.toggle("ex-red",side<0&&!editing);
     estimate();
+    updateQuote();
     if(!s)return;
     const key="malfoid:stars:"+s.chartScope;
     if(scope!==key){
@@ -301,7 +532,20 @@ function mount({root,request}) {
       try{favorites=new Set(JSON.parse(localStorage.getItem(scope)))}catch{favorites=new Set()}
       catalog();
     }
-    $("alert").hidden=!s.premium&&!s.alert;
+    const hasTerminal=!!chart.sourceInterval, advanced=!!(s.premium&&s.chartScope);
+    $("draw-shortcut").disabled=!hasTerminal||(s.premium&&!advanced);
+    $("draw-shortcut").title=advanced?"Открыть инструменты рисования":s.premium?"Расширенный график пока недоступен":"Рисование доступно с Premium";
+    $("draw-shortcut").innerHTML=icon46("pen")+" Рисовать"+(advanced?"":" "+icon46("gem"));
+    $("premium-terminal46").hidden=!hasTerminal||!!s.premium;
+    $("overview-balance46").textContent=num(s.balance)+" мон.";
+    const total=Number(s.balance)+Number(s.net||0)+Number(a?Math.max(0,a.stake+a.pnl):0);
+    $("overview-value46").textContent=$("portfolio-value46").textContent=num(total)+" мон.";
+    $("overview-positions46").textContent=String((s.sats?1:0)+(a?1:0));
+    $("overview-result46").textContent=Number.isFinite(s.realizedDay)?"Результат за 24 ч · "+signed(s.realizedDay)+" мон.":"";
+    $("empty46").hidden=Boolean(s.sats||a);
+    $("alert").hidden=!s.premium&&!s.alert;$("portfolio-alert46").hidden=tab!=="portfolio"||$("alert").hidden;
+    $("alert-toggle46").setAttribute("aria-pressed",String(!!s.alert));
+    if($("alert-dialog46").open&&$("alert").hidden)$("alert-dialog46").close();
     $("target").hidden=$("watch").hidden=$("report").hidden=!s.premium;
     $("cancel").hidden=!s.alert;
     $("watch").disabled=!s.live;
@@ -310,6 +554,7 @@ function mount({root,request}) {
       alert?`BTC ${alert.up?"≥":"≤"} ${usd(alert.target)} USD · уведомление здесь`:"Одно оповещение внутри биржи";
     if($("signal").textContent!==signal)$("signal").textContent=signal;
     const marginValue=a?a.stake+a.pnl:0,assets=s.net+marginValue;
+    $("watch-wallet").textContent=Number.isFinite(assets)?num(assets)+" мон.":"—";$("watch-positions").textContent=a?"1":"0";renderPeers46();
     $("allocation").textContent=s.live&&assets>0?`После закрытия · ${num(assets)} мон. · Спот ${num(s.net*100/assets)}% · Позиция ${num(marginValue*100/assets)}%`:"";
     $("realized").innerHTML=Number.isFinite(s.realizedDay)
       ? "Закрыто за 24 ч · "+s.closedDay+"<br>Результат с учётом комиссий · "+pnl(s.realizedDay) : "";
@@ -318,6 +563,8 @@ function mount({root,request}) {
       const change=100*(s.price/dayOpen-1);
       $("change").className=change>=0?"ex-gain":"ex-loss";
       $("change").textContent=(change>0?"+":"")+change.toFixed(2).replace(".",",")+"% за 24 ч";
+      $("rising46").textContent=change>0?"BTC · "+$("change").textContent:"Нет подтверждённых растущих инструментов";
+      $("falling46").textContent=change<0?"BTC · "+$("change").textContent:"Нет подтверждённых снижающихся инструментов";
     }
     $("live").textContent=s.live?"● В эфире · "+new Date(s.time).toLocaleTimeString("ru-RU"):"Торги приостановлены";
     $("live").className=s.live?"ex-gain":"ex-loss";
@@ -334,6 +581,8 @@ function mount({root,request}) {
       $("notice").firstChild.textContent=`${names[kind]} по ${usd(p)} USD · ${signed(result)} монет`;
     }
     chart.tick(s);
+    // terminal46 is the state owner; this only paints the current control glyph.
+    syncStyleIcon46();
   }
   function pnl(n){return `<span class="${n>=0?"ex-gain":"ex-loss"}">${signed(n)} мон.</span>`;}
   async function table(cursors=[]){
@@ -343,6 +592,7 @@ function mount({root,request}) {
     $("filters").hidden=tab!=="history";
     const view=tab;select("tab",tab);
     $("portfolio").hidden=tab!=="portfolio";$("table").hidden=tab==="portfolio";
+    $("portfolio-alert46").hidden=tab!=="portfolio"||(!s?.premium&&!s?.alert);
     if(tab==="portfolio")return;
     $("table").textContent="Загружаем…";
     try{
@@ -443,7 +693,10 @@ function mount({root,request}) {
     try{
       const rows=await request("chart",{interval:chart.sourceInterval?.(interval)??interval});
       if(token!==chartToken)return;
-      chart.load(rows);
+      chartRows=rows;updateRanges();chart.load(rows);
+      const end=rows.at(-1)?.[0],day=rows.filter(r=>r[0]>=end-86400);const covered=day.length>1&&rows[0][0]<=end-86400&&interval<=60;
+      $("low46").textContent=covered?usd(Math.min(...day.map(r=>r[3]))):"—";
+      $("high46").textContent=covered?usd(Math.max(...day.map(r=>r[2]))):"—";
       if(Date.now()-lastDayRead>300000){
         const reference=interval===5?rows:await request("chart",{interval:5}).catch(()=>[]);
         const yesterday=(s?.time || Date.now())/1000-86400;
@@ -469,11 +722,22 @@ function mount({root,request}) {
       await refresh();busy=false;render();table();
     }
   }
-  bind("interval",v=>{interval=+v;select("interval",v);chart.reset(interval);candles();});
+  function changeInterval(v,index=-1){interval=+v;rangeIndex=index;$("timeframe").value=String(interval);select("interval",interval);select("range",rangeIndex);chartRows=[];updateRanges();chart.reset(interval,index>=0?ranges46[index][2]:null);candles();}
+  $("range").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=Number(b.value);changeInterval(ranges46[i][1],i);};
+  function syncStyleIcon46(){
+    const style=$("style"),name=style.getAttribute?.("aria-label")==="Свечи"?"candles":"chart";
+    if(style.dataset.glyph!==name){style.dataset.glyph=name;style.innerHTML=icon46(name);}
+  }
+  $("style").addEventListener("click",syncStyleIcon46);
+  $("premium-terminal46").onclick=()=>requestPremium46();
+  $("draw-shortcut").onclick=()=>{if(!s)return;if(!s.premium){void requestPremium46();return;}if(!s.chartScope)return;chart.toggleDrawing?.();};
+  bind("interval",changeInterval);$("timeframe").value=String(interval);$("timeframe").onchange=()=>changeInterval($("timeframe").value);
   bind("side",v=>{side=+v;reset();});
   bind("mode",v=>{mode=v;side=1;reset();});
   bind("leverage",v=>{leverage=+v;select("leverage",v);estimate();});
-  bind("tab",v=>{tab=v;table();});
+  bind("page",selectPage);
+  $("portfolio-buy46").onclick=()=>{choose(markets[0]);selectPage("trading")};
+  bind("tab",v=>{if(!["portfolio","history","top"].includes(v))return;tab=v;table();});
   bind("pct",v=>{
     if(!s)return;
     $("amount").value=isSell()?btc(Math.floor(s.sats*v/100)):String(Math.floor(Math.min(1e7,s.balance)*v/100));estimate();
@@ -496,6 +760,7 @@ function mount({root,request}) {
     if(e.target.dataset.do==="edit"){
       if(editing)return reset();
       editing=a.id;mode="margin";side=Math.sign(a.leverage);
+      choose(markets[0]);selectPage("trading");
       $("sl").value=a.sl?a.sl/100:"";$("tp").value=a.tp?a.tp/100:"";
       msg("");render();$("sl").focus();
     }
@@ -504,8 +769,8 @@ function mount({root,request}) {
     try{await request("ack",{id:s.notice[0]});await refresh();}catch(e){msg(e.message,true);}
   };
   return {
-    show(){active=true;select("interval",interval);chart.reset(interval);render();table();poll();candles();timer=setInterval(poll,2000);},
-    hide(){reportToken++;tableToken++;chart.hide?.();active=false;serial++;chartToken++;clearTimeout(chartTimer);clearInterval(timer);if(s)s.live=false;}
+    show(){active=true;select("interval",interval);chart.reset(interval,rangeIndex>=0?ranges46[rangeIndex][2]:null);render();table();poll();candles();timer=setInterval(poll,2000);},
+    hide(){if($("alert-dialog46").open)$("alert-dialog46").close();reportToken++;tableToken++;chart.hide?.();active=false;serial++;chartToken++;clearTimeout(chartTimer);clearInterval(timer);if(s)s.live=false;}
   };
 }
 

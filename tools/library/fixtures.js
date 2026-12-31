@@ -51,9 +51,9 @@ function collection(path,b){
     const pet=draw(pack),item=entry(pet,1,owned.filter(x=>x.active).length<activeLimit);
     balance-=Number(pack.cost);owned.unshift(item);
     openings.unshift({id:next(),name:'Влад',me:true,pet,case_key:b.case});
-    if(pet.rarity==='secret')secret=true;
+    if(pet.key==='stellochka')secret=true;
     const outcome={balance:format(balance),pet,income:item.income_rate,sale_price:format(item.sale_price),
-      inventory_full:owned.length>=capacity,sprite:pet.rarity==='secret'?sprite():null};
+      inventory_full:owned.length>=capacity,sprite:pet.key==='stellochka'?sprite():null};
     orders.set(b.request_id,outcome);
     return outcome;
   }
@@ -76,7 +76,7 @@ function collection(path,b){
   owned=owned.map(p=>entry(p.pet,+p.level,p.active,p.id));
   return {...info,balance:format(balance),hourly_income:String(owned.reduce((n,p)=>p.active?n+p.rate:n,0)),
     inventory_full:owned.length>=capacity,capacity,active_limit:activeLimit,pets:owned,secret_sprite:sprite(),
-    upgrade_targets:pets.filter(p=>p.rarity!=='secret').map(pet=>({pet,sale_price:String(pet.income*valueRate),income:format(pet.income)+'/ч'}))};
+    upgrade_targets:pets.filter(p=>!['secret','beyond'].includes(p.rarity)).map(pet=>({pet,sale_price:String(pet.income*valueRate),income:format(pet.income)+'/ч'}))};
 }
 function word(path,b){
   if(path.includes('rating')){

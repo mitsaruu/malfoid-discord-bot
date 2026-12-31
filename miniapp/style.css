@@ -479,3 +479,25 @@ h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .04em; }
   .splash, .progress-bar { transition: none; }
   .splash-logo span { animation: none; }
 }
+
+/* A non-auto standardized scrollbar-width/color makes Chromium ignore its
+   ::-webkit-scrollbar pseudo-elements and retain native Windows arrow buttons.
+   Force custom rendering; retain the former 10px layout gutter while drawing
+   a 6px rounded thumb (with 2px transparent border), and no end buttons. */
+:where(html,body,*){scrollbar-width:auto!important;scrollbar-color:auto!important}
+*::-webkit-scrollbar{width:10px!important;height:10px!important;background:transparent!important}
+*::-webkit-scrollbar-thumb{background:#465a50!important;border:2px solid transparent!important;background-clip:padding-box!important;border-radius:999px!important}
+*::-webkit-scrollbar-thumb:hover{background:#688376!important;background-clip:padding-box!important}
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-track-piece,*::-webkit-scrollbar-corner{background:transparent!important;border:0!important}
+*::-webkit-scrollbar-button,*::-webkit-scrollbar-button:single-button,*::-webkit-scrollbar-button:double-button,*::-webkit-scrollbar-button:start:decrement,*::-webkit-scrollbar-button:end:increment{display:none!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;background:none!important;border:0!important}
+@media(forced-colors:active){*::-webkit-scrollbar-thumb{background:CanvasText!important;background-clip:padding-box!important}}
+/* Those rails were intentionally thumb-free already, not disabled scroll. */
+:where(.players,.v-strip,.events34,#pm-categories,#game-lobby .arc-tools nav,body.shell46 #cases>.cases-header>.cases-nav,body.shell46 .workshopPage46>.collectionNav46){scrollbar-width:none!important}
+@media(max-width:600px){.arc-tools nav{scrollbar-width:none!important}}
+@media(max-width:780px){#cases .cases-nav{scrollbar-width:none!important}}
+
+/* One Malfoid virtual-currency glyph, matching the global wallet rim and fill.
+   Size stays appropriate for each row; Sparks and game coin artwork are untouched. */
+body.shell46 .cases-coin,body.shell46 .coin34,body.shell46 .m46 .bankCoin46,body.shell46 #exchange .ex-account46 .ex-coin46{
+ box-sizing:border-box;border-radius:50%;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;box-shadow:inset 0 0 0 1px #885d29;
+}

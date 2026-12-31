@@ -1,6 +1,6 @@
 use crate::{
     db::Wallet,
-    v46::{add_xp, change_sparks, coins, error, grant, premium},
+    v46::{add_xp, change_sparks, error, grant, premium},
 };
 use rusqlite::{params, Connection, OptionalExtension, Result, Transaction};
 use serde_json::{json, Value};
@@ -16,6 +16,34 @@ pub use loan::tick;
 pub use products::{extra_slots, set_collect_cap_hours};
 pub use schema::prepare;
 const DAY: i64 = 86400;
+// coins40_log runs synchronously on the wallet update. Label that exact posting
+// inside the same transaction, including automatic repayments in loan::tick.
+fn coins(tx: &Transaction, w: Wallet, n: i64, reason: &str) -> Result<bool> {
+    if !crate::v46::coins(tx, w, n, reason)? {
+        return Ok(false);
+    }
+    if n != 0 {
+        label_posting(tx, w.guild as i64, w.user as i64, reason)?;
+    }
+    Ok(true)
+}
+
+fn label_posting(tx: &Transaction, g: i64, u: i64, reason: &str) -> Result<()> {
+    tx.execute(
+        "INSERT INTO b46_wallet_labels(id,category,reason)
+         SELECT id,'bank',?3 FROM coins40 WHERE g=?1 AND u=?2 ORDER BY id DESC LIMIT 1",
+        params![g, u, reason],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn reading_room(c: &Connection, g: i64) -> Result<bool> {
+    c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM b46_library WHERE g=? AND opened IS NOT NULL)",
+        [g],
+        |r| r.get(0),
+    )
+}
 fn table(c: &Connection, name: &str) -> Result<bool> {
     c.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)",
@@ -45,7 +73,7 @@ fn savings(tx: &Transaction, w: Wallet, now: i64, rate: i64) -> Result<()> {
             "UPDATE b46_savings SET closed=?,paid=interest WHERE id=? AND closed IS NULL",
             [now, id],
         )?;
-        coins(tx, w, n, "Возврат вклада")?;
+        coins(tx, w, n, if bond { "Погашение облигаций" } else { "Возврат вклада" })?;
         let reason = if bond {
             "Купон облигации"
         } else {
@@ -88,6 +116,9 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
     let n = b["amount"].as_i64().unwrap_or(0);
     let id = b["id"].as_i64().unwrap_or(-1);
     let cap = if premium(tx, w.guild, w.user)? { 10 } else { 3 };
+    if action == "state" && b["operations"] == true {
+        return report::operations(tx, g, u, cap == 10);
+    }
     // Only funded treasuries can promise interest. No synthetic deposits or project sponsors.
     let reserve = credit::funds(tx, g)?.for_interest;
     let (start, opened) = tx
@@ -106,6 +137,7 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
             .collect::<Result<Vec<_>>>()?;
         for (uid, amount) in refunds {
             crate::db::change_balance(tx, w.guild, uid as u64, amount)?;
+            label_posting(tx, g, uid, "Возврат взноса в библиотеку")?;
         }
         tx.execute(
             "UPDATE b46_pledges SET refunded=? WHERE g=? AND start=? AND refunded IS NULL",
@@ -156,7 +188,7 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
                     "В казне пока не хватает резерва для выплаты процентов.",
                 ));
             }
-            if !coins(tx, w, -n, "Открытие вклада")? {
+            if !coins(tx, w, -n, if bond { "Покупка облигаций" } else { "Открытие вклада" })? {
                 return Ok(error("Не хватает монет."));
             }
 
@@ -190,11 +222,15 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
         }
         "goal" => {
             let name = b["name"].as_str().unwrap_or("").trim();
-            let count: i64 = tx.query_row(
-                "SELECT count(*) FROM b46_goals WHERE g=? AND u=?",
+            let pct = b.get("pct").map_or(0, |v| v.as_i64().unwrap_or(-1));
+            let (count, allocated): (i64, i64) = tx.query_row(
+                "SELECT count(*),coalesce(sum(pct),0) FROM b46_goals WHERE g=? AND u=?",
                 [g, u],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
+            if !(0..=100 - allocated).contains(&pct) {
+                return Ok(error("Сумма долей автопополнения не может превышать 100%."));
+            }
             if count >= cap
                 || name.is_empty()
                 || name.chars().count() > 40
@@ -203,9 +239,18 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
                 return Ok(error("Проверь название, сумму и количество целей."));
             }
             tx.execute(
-                "INSERT INTO b46_goals(g,u,name,target,pct) VALUES(?,?,?,?,0)",
-                params![g, u, name, n],
+                "INSERT INTO b46_goals(g,u,name,target,pct) VALUES(?,?,?,?,?)",
+                params![g, u, name, n, pct],
             )?;
+        }
+        "withdraw_partial" => {
+            if n <= 0 || tx.execute(
+                "UPDATE b46_goals SET saved=saved-?1 WHERE g=?2 AND u=?3 AND id=?4 AND saved>=?1",
+                [n, g, u, id],
+            )? != 1 {
+                return Ok(error("Проверь цель и доступную сумму снятия."));
+            }
+            coins(tx, w, n, "Снятие с цели")?;
         }
         "save" | "withdraw" => {
             let Some((saved, target)) = tx
@@ -266,9 +311,14 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
     let goals=q.query_map([g,u],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"target":r.get::<_,i64>(2)?,"saved":r.get::<_,i64>(3)?,"pct":r.get::<_,i64>(4)?,"color":r.get::<_,i64>(5)?})))?.collect::<Result<Vec<_>>>()?;
     let mut q=tx.prepare("SELECT id,n,bond,interest,due,renew,days,rate FROM b46_savings WHERE g=? AND u=? AND closed IS NULL ORDER BY due")?;
     let accounts=q.query_map([g,u],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"n":r.get::<_,i64>(1)?,"bond":r.get::<_,bool>(2)?,"interest":r.get::<_,i64>(3)?,"due":r.get::<_,i64>(4)?,"renew":r.get::<_,bool>(5)?,"days":r.get::<_,i64>(6)?,"rate":r.get::<_,i64>(7)?})))?.collect::<Result<Vec<_>>>()?;
-    let can_claim:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM b46_pledges WHERE g=? AND u=? AND start=? AND claimed IS NULL AND refunded IS NULL)",[g,u,start],|r|r.get(0))?;
+    let (pledge, unclaimed): (i64, bool) = tx.query_row(
+        "SELECT n,claimed IS NULL FROM b46_pledges WHERE g=? AND u=? AND start=? AND refunded IS NULL",
+        [g, u, start],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    ).optional()?.unwrap_or((0, false));
+    let room = reading_room(tx, g)?;
     Ok(
-        json!({"extra":report::view(tx,g,u,now,cap==10)?,"accounts":accounts,"goals":goals,"cap":cap,"rate":rate,"policy":policy,"free":credit::funds(tx,g)?.free,"credit":loan::view(tx,w,now,rate)?,"quote":quoted,"reserve":credit::funds(tx,g)?.for_interest,"raised":total,"until":start+7*DAY,"can_claim":can_claim&&total==100000}),
+        json!({"extra":report::view(tx,g,u,now,cap==10)?,"accounts":accounts,"goals":goals,"cap":cap,"rate":rate,"policy":policy,"free":credit::funds(tx,g)?.free,"credit":loan::view(tx,w,now,rate)?,"quote":quoted,"reserve":credit::funds(tx,g)?.for_interest,"raised":total,"until":start+7*DAY,"can_claim":unclaimed&&room,"pledge":pledge,"reading_room":room,"server_now":now}),
     )
 }
 

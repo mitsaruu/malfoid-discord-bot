@@ -55,6 +55,10 @@ pub(super) fn parse(body: &Value) -> Result<Vec<String>, Error> {
                 | "music"
                 | "profile"
                 | "market"
+                | "bank"
+                | "summon"
+                | "tasks"
+                | "trades"
                 | "economy"
                 | "words"
                 | "poker"
@@ -74,15 +78,26 @@ pub(super) fn parse(body: &Value) -> Result<Vec<String>, Error> {
     Ok(keys)
 }
 
-pub(super) fn snapshot(data: &Data, w: Wallet<'_>, keys: &[String]) -> Result<Value, Error> {
-    if keys.is_empty() {
-        return Ok(Value::Null);
-    }
-    let limits = Limits::new(capacity(&data.db.lock(), w.user)?);
+pub(super) fn snapshot(
+    data: &Data,
+    w: Wallet<'_>,
+    keys: &[String],
+    period_days: Option<i64>,
+) -> Result<Value, Error> {
+    let mut limits = Limits::new(capacity(&data.db.lock(), w.user)?);
     if keys.len() > limits.sources {
         return Err(Error::Invalid(
             "Доступен один источник, с Premium — до пяти.",
         ));
+    }
+    if let Some(days) = period_days {
+        if !matches!(days, 7 | 30 | 90) || days > limits.days {
+            return Err(Error::Invalid("Периоды 30 и 90 дней доступны с Premium."));
+        }
+        limits.days = days;
+    }
+    if keys.is_empty() {
+        return Ok(Value::Null);
     }
     let mut result = json!({"days":limits.days});
     for key in keys {
@@ -152,7 +167,48 @@ fn source(
             if premium {v["daily"]=rows("SELECT json_array(date(stamp,'unixepoch','+3 hours'),sum(delta)) FROM coins40 WHERE g=? AND u=? AND stamp>=? GROUP BY date(stamp,'unixepoch','+3 hours') ORDER BY stamp DESC LIMIT 91")?}
             v
         }
-        "market"=>json!({"sellerFeePercent":3,"myLots":rows("SELECT json_object('level',lvl,'price',price,'status',status,'fee',fee,'selling',seller=?2) FROM lots44 WHERE g=?1 AND (seller=?2 OR buyer=?2 OR target=?2) AND (status='open' OR (status='sold' AND stamp>=?3)) ORDER BY stamp DESC LIMIT 50")?}),
+        // Never call the mutating bank/quest screens to prepare an AI snapshot.
+        // Include current holdings even if opened before the selected history window.
+        "bank" => json!({
+            "rating":c.query_row("SELECT coalesce((SELECT total FROM b46_score WHERE g=? AND u=? ORDER BY id DESC LIMIT 1),600)",[g,u],|r|r.get::<_,i64>(0))?,
+            "lastPublishedRate":rows("SELECT json_object('at',ends,'basisPoints',rate) FROM b46_weeks
+                WHERE g=? AND ends<=unixepoch() ORDER BY ends DESC LIMIT 1")?,
+            "loans":rows("SELECT json_object('principal',n,'remainingPrincipal',rest,'rateBps',rate,'closed',closed)
+                FROM b46_loans WHERE g=? AND u=? AND (closed IS NULL OR closed>=?) ORDER BY id DESC LIMIT 20")?,
+            "savings":rows("SELECT json_object('bond',bond,'principal',n,'due',due,'interest',interest,'closed',closed,'paid',paid)
+                FROM b46_savings WHERE g=? AND u=? AND (closed IS NULL OR closed>=?) ORDER BY id DESC LIMIT 30")?,
+            "goals":rows("SELECT json_object('target',target,'saved',saved) FROM b46_goals WHERE g=? AND u=? ORDER BY id LIMIT 20")?
+        }),
+        "summon" => json!({
+            "sparks":rows("SELECT json_quote(sparks) FROM v46_players WHERE g=? AND u=?")?,
+            "banners":rows("SELECT json_object('banner',CASE banner WHEN 0 THEN 'character' ELSE 'wand' END,
+                'untilFiveMax',90-five,'untilFourOrBetterMax',10-four,'guaranteed',guaranteed,'copies',copies,'level',level)
+                FROM summon46_lines WHERE guild_id=? AND user_id=? ORDER BY banner")?,
+            "draws":rows("SELECT json_object('banner',CASE banner WHEN 0 THEN 'character' ELSE 'wand' END,
+                'count',count(*),'fiveStars',sum(reward<=3),'refunded',sum(refund))
+                FROM summon46_draws WHERE guild_id=? AND user_id=? AND at>=? GROUP BY banner")?
+        }),
+        "tasks" => json!({
+            "sparks":rows("SELECT json_quote(sparks) FROM v46_players WHERE g=? AND u=?")?,
+            "completed":rows("SELECT json_object('weekly',period%2,'periodStartMSK',date((period/2)*86400,'unixepoch'),
+                'count',count(*),'sparks',sum(amount)) FROM v46_claims WHERE g=? AND u=? AND at>=?
+                GROUP BY period ORDER BY period DESC LIMIT 105")?,
+            "prizes":rows("SELECT json_object('kind',kind,'count',count(*)) FROM v46_prizes
+                WHERE g=? AND u=? AND at>=? GROUP BY kind")?
+        }),
+        // pet_trade_offers has no timestamp. Only report current offers to/from this user.
+        "trades" => json!({
+            "gifts":rows("SELECT json_object('incoming',target=?2,'level',lvl,'status',status,'at',stamp)
+                FROM lots44 WHERE g=?1 AND target>0 AND (seller=?2 OR target=?2)
+                AND (status='open' OR (status='sold' AND stamp>=?3)) ORDER BY stamp DESC LIMIT 50")?,
+            "pending":rows("SELECT json_object('incoming',recipient=?2,'count',count(*))
+                FROM pet_trade_offers WHERE guild=?1 AND (sender=?2 OR recipient=?2) AND status='pending'
+                GROUP BY recipient=?2")?,
+            "offers":rows("SELECT json_object('incoming',recipient=?2,'offeredLevel',offered_level,
+                'requestedLevel',requested_level) FROM pet_trade_offers
+                WHERE guild=?1 AND (sender=?2 OR recipient=?2) AND status='pending' ORDER BY id DESC LIMIT 30")?
+        }),
+        "market"=>json!({"sellerFeePercent":3,"myLots":rows("SELECT json_object('level',lvl,'price',price,'status',status,'fee',fee,'selling',seller=?2) FROM lots44 WHERE g=?1 AND target=0 AND (seller=?2 OR buyer=?2) AND (status='open' OR (status='sold' AND stamp>=?3)) ORDER BY stamp DESC LIMIT 50")?}),
         "profile"=>{
             let xp:i64=c.query_row("SELECT coalesce((SELECT xp FROM levels WHERE guild_id=? AND user_id=?),0)",[g,u],|r|r.get(0))?;
             let (level,done,total)=crate::levels::level_info(xp);

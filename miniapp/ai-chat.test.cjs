@@ -322,7 +322,7 @@ test("projects and favorites persist on the device for only the current Discord 
     t.after(() => view.disconnect("Disconnected"));
     view.show();
     await settle();
-    assert.match(get("ai-greeting-title").textContent, /, Кирилл$/);
+    assert.match(get("ai-greeting-title").textContent, /^(Доброй ночи|Доброе утро|Добрый день|Добрый вечер), /);
     return get;
   }
   const first = await login("a");
@@ -359,9 +359,10 @@ test("stream frames survive split UTF-8 bytes and unconfirmed results fail", asy
 });
 
 for (const key of ["ultra", "uncensored"]) {
-  test(key + " costs 40, stays selected and does not fall back to Air", async t => {
+  const cost = key === "uncensored" ? 20 : 40;
+  test(key + " costs " + cost + ", stays selected and does not fall back to Air", async t => {
     const calls = [];
-    const budget = { ...quota, energy:40, capacity:40, basic_cost:2, pro_cost:20, remaining:2, ultra_cost:40, uncensored_cost:40 };
+    const budget = { ...quota, energy:cost, capacity:40, basic_cost:2, pro_cost:20, remaining:cost/20, ultra_cost:40, uncensored_cost:20 };
     const {view,get}=fixture(async(path,body)=>{
       if(path==="api/ai")return {chats:[],memory:"",quota:budget};
       calls.push(body);
@@ -371,7 +372,7 @@ for (const key of ["ultra", "uncensored"]) {
     view.show();await settle();
     change(get("ai-model"),key);
     change(get("ai-prompt"),"Hi","input");
-    assert.match(get("ai-quota").textContent,/40\/40.*40/);
+    assert.match(get("ai-quota").textContent,new RegExp(cost+"/40.*"+cost));
     assert.equal(get("ai-thinking").disabled,false);
     assert.equal(get("ai-thinking").value,"medium");
     get("ai-composer").dispatchEvent(new Event("submit",{cancelable:true}));

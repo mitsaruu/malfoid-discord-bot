@@ -190,7 +190,7 @@ test('switching games hides the previous view and stops refreshing word data', a
     show() { request('state'); },
     hide() { calls.push(`hide ${game}`); },
   });
-  const document = { body: { dataset: { game: 'lobby' } }, documentElement: {}, getElementById: id => panels[id] };
+  const document = { body: { dataset: { game: 'lobby' } }, documentElement: {}, getElementById: id => panels[id], addEventListener() {} };
   const context = vm.createContext({
     crypto: require("node:crypto").webcrypto,
     document, activeGame: null, session: 'test', lang: 'ru', reloadWords: false, gameAvatar: () => null,
@@ -217,7 +217,7 @@ test('switching games hides the previous view and stops refreshing word data', a
   });
   vm.runInContext(polling, context);
   vm.runInContext(app.slice(app.indexOf('const casinoTitles'), app.indexOf('const casinoViews')), context);
-  vm.runInContext(app.slice(app.indexOf('function openGame('), app.indexOf('\nfor (const button of gameLinks', app.indexOf('function openGame('))), context);
+  vm.runInContext(app.slice(app.indexOf('function ensureCasinoView46('), app.indexOf('\nfor (const button of gameLinks', app.indexOf('function openGame('))), context);
   await vm.runInContext('refreshPlayers()', context);
   vm.runInContext('openGame("rocket"); openGame("roulette"); openGame("coinflip"); openGame("rocket");', context);
   await vm.runInContext('refreshPlayers()', context);

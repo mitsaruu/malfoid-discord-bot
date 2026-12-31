@@ -3,7 +3,7 @@
 use super::{add_xp, change_sparks, coins, error, grant, premium};
 use crate::{db::Wallet, economy::EconomySettings};
 use rand::Rng;
-use rusqlite::{params, Connection, Result, Transaction};
+use rusqlite::{params, Connection, OptionalExtension, Result, Transaction};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,6 +31,20 @@ fn day(now: i64) -> i64 {
 }
 fn monday(d: i64) -> i64 {
     d - (d + 3).rem_euclid(7)
+}
+/// Read-only sidebar indicator; never settles quests, pays rewards or creates entries.
+pub(crate) fn sidebar_pending(c: &Connection, g: i64, u: i64, now: i64) -> Result<bool> {
+    let d = day(now);
+    let mon = monday(d);
+    let done: i64 = c.query_row(
+        "SELECT count(*) FROM v46_claims WHERE g=?1 AND u=?2 AND period IN (?3,?4) AND slot BETWEEN 0 AND 2",
+        params![g,u,d*2,mon*2+1], |r| r.get(0))?;
+    if done < 6 { return Ok(true); }
+    let first = c.query_row("SELECT day FROM v46_entry WHERE g=? AND u=?", params![g,u], |r| r.get::<_,i64>(0)).optional()?;
+    let Some(first) = first else { return Ok(false); };
+    let begin = monday(first)+14*(mon-monday(first)).div_euclid(14);
+    if begin != mon { return Ok(false); }
+    c.query_row("SELECT NOT EXISTS(SELECT 1 FROM v46_prizes WHERE g=? AND u=? AND kind='assignment' AND seq=?)",params![g,u,begin], |r|r.get(0))
 }
 fn notify(tx: &Transaction, w: Wallet, text: String, now: i64) -> Result<()> {
     tx.execute(
@@ -387,18 +401,20 @@ fn settle(tx: &Transaction, w: Wallet, now: i64, swap: Option<&Value>) -> Result
     let assignments = [
         (
             "Выполни 15 ежедневных заданий",
+            "daily",
             a.iter().map(|d| d.completed.len() as i64).sum::<i64>(),
             15,
             30000,
         ),
-        ("Заверши слово на трёх языках", languages(&a), 3, 25000),
+        ("Заверши слово на трёх языках", "words", languages(&a), 3, 25000),
         (
             "Проведи пять исследований",
+            "daily",
             a.iter().filter(|d| d.completed.contains(&2)).count() as i64,
             5,
             20000,
         ),
-        ("Заверши три задания недели", weekly_done, 3, 35000),
+        ("Заверши три задания недели", "weekly", weekly_done, 3, 35000),
     ];
     // A newcomer on a short week can finish the adapted weekly set.
     let index = if cycle == 0 && first > begin + 2 {
@@ -406,7 +422,7 @@ fn settle(tx: &Transaction, w: Wallet, now: i64, swap: Option<&Value>) -> Result
     } else {
         cycle.rem_euclid(4) as usize
     };
-    let (title, n, target, cash) = assignments[index];
+    let (title, route, n, target, cash) = assignments[index];
     if active
         && n >= target
         && tx.execute(
@@ -430,7 +446,7 @@ fn settle(tx: &Transaction, w: Wallet, now: i64, swap: Option<&Value>) -> Result
     }
     Ok(
         json!({"list":list,"limit":limit,"full":full,"milestones":MILESTONES,
-        "special":{"active":active,"title":title,"n":if paid{target}else if active{n}else{0},
+        "special":{"active":active,"route":route,"title":title,"n":if paid{target}else if active{n}else{0},
         "target":target,"coins":cash,"xp":cash/100,"until":(begin+7)*DAY-MSK,"next":(begin+14)*DAY-MSK,"total":total,"done":paid},
         "seen":a[today].events}),
     )
@@ -491,7 +507,14 @@ pub(super) fn tasks(
         return Ok(out);
     }
     out["earned"] = json!(earned);
-    out["work"] = json!(w.open(tx)?.1 as i64 + e.work_cooldown);
+    // Slash commands use fractional seconds, so round the shared cooldown up, never early.
+    out["server_now"] = json!(now);
+    out["work"] = json!((w.open(tx)?.1 + e.work_cooldown as f64).ceil() as i64);
+    out["work_range"] = json!([e.work_min,e.work_max]);
+    out["work_cooldown"] = json!(e.work_cooldown);
+    out["work_bonus"] = json!(economy::work_bonus(tx,w,now as f64)?);
+    out["work_last"] = json!(economy::last_work_receipt(tx,w)?.map(|(job,total)|json!({"job":job,"total":total})));
+    out["daily_base"] = json!(e.daily_bonus);
     out["bonus"] = json!(tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM daily_bonus WHERE guild_id=? AND user_id=? AND last_day=?)",
         params![w.guild as i64, w.user as i64, date.to_string()],
@@ -510,4 +533,30 @@ pub(super) fn tasks(
     }
     out["periods"] = json!(periods);
     Ok(out)
+}
+
+#[cfg(test)]
+mod sidebar_tests {
+    use super::*;
+    #[test]
+    fn attention_tracks_only_current_player_and_period_without_settling() -> Result<()> {
+        let c=Connection::open_in_memory()?;
+        prepare(&c)?;
+        c.execute_batch("CREATE TABLE v46_claims(g INTEGER,u INTEGER,period INTEGER,slot INTEGER,amount INTEGER,at INTEGER,PRIMARY KEY(g,u,period,slot));")?;
+        let now=1_798_640_000; let d=day(now); let mon=monday(d);
+        assert!(sidebar_pending(&c,1,2,now)?);
+        for period in [d*2,mon*2+1] { for slot in 0..3 {
+            c.execute("INSERT INTO v46_claims VALUES(?,?,?,?,0,0)",params![1,2,period,slot])?;
+        }}
+        assert!(!sidebar_pending(&c,1,2,now)?);
+        assert!(sidebar_pending(&c,2,2,now)?);
+        assert!(sidebar_pending(&c,1,3,now)?);
+        assert!(sidebar_pending(&c,1,2,now+86_400)?);
+        c.execute("INSERT INTO v46_entry VALUES(1,2,?)",[mon])?;
+        assert!(sidebar_pending(&c,1,2,now)?);
+        c.execute("INSERT INTO v46_prizes VALUES(1,2,'assignment',?,0)",[mon])?;
+        assert!(!sidebar_pending(&c,1,2,now)?);
+        assert_eq!(c.query_row("SELECT count(*) FROM v46_claims",[],|r|r.get::<_,i64>(0))?,6);
+        Ok(())
+    }
 }

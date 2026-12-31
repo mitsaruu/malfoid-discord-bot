@@ -12,7 +12,7 @@
 #exchange h1 span, #ex-result { color: var(--mint); }
 #exchange h2 { font-size: 19px; }
 #exchange small, #exchange details { color: var(--muted); font-size: 12px; line-height: 1.5; }
-#exchange button, #exchange input {
+#exchange button:not(.snowBtn46,.shellShortcut46), #exchange input {
   background: var(--inset);
   border: 1px solid var(--line);
   padding: 8px 10px;
@@ -22,12 +22,12 @@
   font: inherit;
   color: inherit;
 }
-#exchange button { font-weight: 610; font-size: 13px; transition: background .15s; }
-#exchange button:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--line-strong); }
-#exchange button:disabled { opacity: .48; cursor: default; }
+#exchange button:not(.snowBtn46,.shellShortcut46) { font-weight: 610; font-size: 13px; transition: background .15s; }
+#exchange button:not(.snowBtn46,.shellShortcut46):hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--line-strong); }
+#exchange button:not(.snowBtn46,.shellShortcut46):disabled { opacity: .48; cursor: default; }
 #exchange :focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
-#exchange button[aria-pressed=true] { color: var(--mint); background: #283c32; border-color: #466350; }
-#exchange :is(.ex-head,.ex-quote,.ex-asset,.ex-line,.ex-tools,#ex-notice,.ex-field) {
+#exchange button:not(.snowBtn46,.shellShortcut46)[aria-pressed=true] { color: var(--mint); background: #283c32; border-color: #466350; }
+#exchange :is(.ex-quote,.ex-asset,.ex-line,.ex-tools,#ex-notice,.ex-field) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -62,23 +62,9 @@
 #exchange .ex-tools button[aria-pressed=false] { background: none; border-color: transparent; color: var(--muted); }
 #ex-ohlc { display: block; min-height: 20px; white-space: pre-wrap; }
 #ex-plot { display: block; width: 100%; height: clamp(300px,38vh,520px); margin-top: 8px; touch-action: none; cursor: crosshair; }
-.ex-ticket { grid-column: 2; grid-row: 1 / span 2; }
-.ex-ticket, #ex-form, .ex-actions { display: grid; gap: 14px; }
-.ex-group, #ex-levels, .ex-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px; }
-#exchange #ex-side button { min-height: 43px; }
-#exchange #ex-side button:first-child[aria-pressed=true] { color: var(--gain); }
-#exchange #ex-side button:last-child[aria-pressed=true] { color: var(--loss); background: #41282b; border-color: #77464c; }
-#exchange .ex-field { border: 1px solid var(--line-strong); padding-right: 12px; border-radius: 10px; color: var(--muted); background: var(--inset); margin-top: -6px; }
+#ex-catalog { grid-column: 2; grid-row: 1 / span 2; }
+.ex-group, .ex-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px; }
 #exchange input { width: 100%; color: var(--text); user-select: text; font-size: 16px; }
-#exchange #ex-amount { font-size: 21px; min-height: 48px; border: 0; }
-#exchange :is(#ex-leverage,#ex-pct) button { padding: 5px 0; color: var(--muted); }
-#exchange #ex-leverage button[aria-pressed=true] { color: var(--mint); }
-#ex-leverage, #ex-levels input { margin-top: 7px; }
-#ex-levels label { min-width: 0; font-size: 13px; }
-#ex-estimate { font-size: 13px; color: var(--muted); }
-#exchange #ex-submit { background: var(--gain); color: var(--accent-ink); min-height: 48px; font-size: 16px; }
-#exchange #ex-submit.ex-red { background: var(--loss); color: #381a1d; }
-#exchange #ex-submit:hover:not(:disabled) { filter: brightness(1.09); }
 #ex-result:empty { display: none; }
 #exchange summary { cursor: pointer; }
 #exchange details { border-top: 1px solid var(--line); padding-top: 12px; }
@@ -92,7 +78,7 @@
 #ex-table .ex-asset { color: var(--text); }
 @container (max-width: 815px) {
   .ex-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .ex-ticket { grid-column: auto; grid-row: auto; }
+  #ex-catalog { grid-column: auto; grid-row: auto; }
   .ex-grid section { padding: 14px; }
   #ex-plot { height: clamp(210px,32vh,360px); }
 }
@@ -139,13 +125,314 @@
 #exchange #ex-interval button{flex-shrink:0}
 @media(max-width:580px){#exchange .ex-analysis button{font-size:12px;padding:6px 8px}#ex-ohlc{min-height:36px;font-size:11px}}
 
-#ex-list {max-height:230px;overflow:auto}
-#ex-list button {min-width:94px;text-align:left}
-#ex-alert input,#ex-catalog input {flex:1 1 124px;width:124px}
-#ex-allocation,#ex-summary,#ex-alert {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#ex-catalog input {flex:1 1 100%;width:100%}
+#ex-sector {flex:1;min-width:0}
+#ex-list {max-height:clamp(280px,58vh,680px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#exchange #ex-list details {padding-top:0}
+#ex-list summary {padding:9px 2px;font-weight:650}
+.ex-instrument {display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:4px;margin-bottom:4px}
+#exchange .ex-instrument button {padding:7px;min-height:44px}
+#exchange .ex-instrument button:last-child {font-size:19px}
+#exchange .ex-instrument [data-symbol] {display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;color:var(--text)}
+#exchange .ex-instrument [aria-pressed=true] {color:var(--mint)}
+.ex-instrument small {display:block;font-weight:400;overflow-wrap:anywhere}
+.ex-instrument>button>small {text-align:right}
+#ex-detail h2 {margin-top:8px}
+#ex-detail p {color:var(--muted);line-height:1.55}
+@container (max-width:815px) {
+  #ex-list {max-height:clamp(160px,30vh,300px)}
+}
+#ex-allocation,#ex-summary {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 #ex-summary details {max-height:185px;overflow:auto}
 #ex-summary button,#ex-allocation:not(:empty) {display:block;margin-block:10px}
 #ex-filters select {max-width:100%}
 
 #ex-panels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:8px}
 #ex-panels > div {min-width:0}
+
+.ex-ticket, #ex-form, .ex-actions { display: grid; gap: 14px; }
+.ex-group, #ex-levels, .ex-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px; }
+#exchange #ex-side button { min-height: 43px; }
+#exchange #ex-side button:first-child[aria-pressed=true] { color: var(--gain); }
+#exchange #ex-side button:last-child[aria-pressed=true] { color: var(--loss); background: #41282b; border-color: #77464c; }
+#exchange .ex-field { border: 1px solid var(--line-strong); padding-right: 12px; border-radius: 10px; color: var(--muted); background: var(--inset); margin-top: -6px; }
+#exchange #ex-amount { font-size: 21px; min-height: 48px; border: 0; }
+#exchange :is(#ex-leverage,#ex-pct) button { padding: 5px 0; color: var(--muted); }
+#exchange #ex-leverage button[aria-pressed=true] { color: var(--mint); }
+#ex-leverage, #ex-levels input { margin-top: 7px; }
+#ex-levels label { min-width: 0; font-size: 13px; }
+#ex-estimate { font-size: 13px; color: var(--muted); }
+#exchange #ex-submit { background: var(--gain); color: var(--accent-ink); min-height: 48px; font-size: 16px; }
+#exchange #ex-submit.ex-red { background: var(--loss); color: #381a1d; }
+#exchange #ex-submit:hover:not(:disabled) { filter: brightness(1.09); }
+.ex-grid .ex-ticket[hidden]{display:none}
+.ex-grid .ex-assets{grid-column:1/-1}
+
+/* Trading-first mobile layout from approved v45–46. */
+#exchange .ex-market-picker {display:none}
+@container (max-width:815px) {
+  #exchange .ex-grid {display:flex;flex-direction:column;align-items:stretch}
+  #exchange .ex-grid > #ex-bitcoin,#exchange .ex-grid > #ex-detail {order:0}
+  #exchange .ex-grid > #ex-ticket {order:1}
+  #exchange .ex-grid > #ex-catalog {order:2}
+  #exchange .ex-grid > .ex-assets {order:3}
+  #exchange .ex-market-picker {display:inline-flex;margin-top:8px;align-items:center;gap:6px;min-height:34px}
+}
+
+/* Approved exchange section navigation */
+#exchange #ex-page{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;border:1px solid #303b35;border-radius:13px;width:fit-content;max-width:100%;margin:0 0 16px;background:#151c18}
+#exchange #ex-page button{border:0;background:transparent;color:#aab8ad;padding:9px 16px;min-height:36px;font-size:13px;border-radius:9px}
+#exchange #ex-page button[aria-pressed=true]{background:#284638;color:#a6e2c2}
+#exchange[data-exchange-page="trading"] .ex-assets{display:none}
+#exchange:not([data-exchange-page="trading"]) :is(#ex-bitcoin,#ex-detail,#ex-ticket){display:none!important}
+#exchange[data-exchange-page="overview"] #ex-catalog{grid-row:auto;grid-column:1/-1}
+#exchange:is([data-exchange-page="portfolio"],[data-exchange-page="history"],[data-exchange-page="analytics"]) #ex-catalog{display:none!important}
+#ex-analytics-note{display:none;color:var(--muted);font-size:13px;line-height:1.55}
+#exchange[data-exchange-page="analytics"] #ex-analytics-note{display:block}
+@container(max-width:530px){#exchange #ex-page{width:100%;gap:3px}#exchange #ex-page button{padding:9px 6px;font-size:12px;flex:1 1 28%}}
+
+/* Desktop trading layout from approved HTML */
+#exchange .ex-quote{justify-content:flex-start}
+#exchange #ex-open-ticket{margin-left:auto;background:#a6e2c2;color:#13271e;border:0;border-radius:8px;min-height:40px;padding:8px 14px;white-space:nowrap;font-weight:700}
+#exchange .ex-current{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;text-align:left;gap:8px;margin:12px 0 0}
+#exchange .ex-current small{margin:0}
+#exchange .ex-current #ex-live{margin-left:auto}
+#exchange #ex-timeframe{min-width:120px;max-width:180px;background:#19221e;color:#b5edcd;font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#exchange #ex-price{font-weight:760}
+@container(min-width:816px){
+ #exchange .ex-grid{grid-template-columns:minmax(0,1fr) clamp(270px,20%,336px);column-gap:0}
+ #exchange[data-exchange-page="trading"] #ex-bitcoin,#exchange[data-exchange-page="trading"] #ex-detail{border-radius:16px 0 0 16px}
+ #exchange[data-exchange-page="trading"] #ex-catalog{border-radius:0 16px 16px 0;border-left:0;background:#171e1a;padding:14px 12px}
+ #exchange #ex-list .ex-instrument{grid-template-columns:minmax(0,1fr) 32px;gap:1px;margin:0}
+ #exchange #ex-list .ex-instrument button{min-height:32px;padding:4px 7px;line-height:1.2;border-color:transparent;border-radius:6px;background:transparent}
+ #exchange #ex-list .ex-instrument button[data-symbol] span small{display:none}
+ #exchange #ex-list .ex-instrument button[data-symbol][aria-pressed=true]{background:#263b32;border-color:#587462}
+ #exchange #ex-list .ex-instrument button:last-child{font-size:15px}
+ #exchange .ex-grid .ex-ticket{margin-top:14px;grid-column:1}
+}
+@container(max-width:530px){#exchange .ex-quote{flex-wrap:wrap;gap:10px}#exchange #ex-open-ticket{width:100%;margin-left:0}#exchange .ex-current #ex-live{margin-left:0}#exchange #ex-price{font-size:24px}#exchange #ex-timeframe{min-width:100px}}
+
+/* Malfoid exchange detailed parity */
+#exchange .ex-head{align-items:flex-start;gap:12px;margin:0 0 16px}
+#exchange .ex-account46{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+#exchange .ex-account46 button,#exchange .ex-wallet{display:flex;align-items:center;gap:8px;min-height:38px;border:1px solid #35443b;border-radius:22px;background:#202923;padding:7px 12px;color:#effaf4;font-size:13px;font-weight:700;white-space:nowrap}
+#exchange .ex-account46 #ex-bell{border-radius:11px;padding:8px}
+#ex-avatar{display:grid;place-items:center;width:22px;height:22px;background:#575ece;color:#fff;border-radius:50%;overflow:hidden;font-size:12px}
+#ex-avatar img{width:100%;height:100%;object-fit:cover}#ex-profile-name{max-width:100px;overflow:hidden;text-overflow:ellipsis}
+#exchange .ex-wallet strong{font-size:14px}.ex-coin46{color:#efc876}
+#exchange #ex-patch{float:right;min-height:34px;background:#1f352a;border-color:#223b30;color:#a6e2c2;font-size:12px;padding:7px 12px}
+#exchange #ex-page{margin-top:0}
+#exchange .ex-chart{background:#101815}
+#exchange .ex-toolbar46{display:flex;align-items:center;gap:8px;border-block:1px solid #303b36;padding:8px 0;margin-top:12px;flex-wrap:wrap}
+#exchange .ex-toolbar46 .ex-tools{margin:0;border:0;padding:0;gap:6px;flex:0 1 auto}
+#exchange .ex-toolbar46 .ex-tools>div:last-child,#exchange .ex-toolbar46 .ex-analysis{gap:4px}
+#exchange .ex-toolbar46 .ex-analysis{margin:0;flex-wrap:wrap}
+#exchange .ex-toolbar46 #ex-tv-group{flex:1;min-width:0}
+#exchange .ex-toolbar46 #ex-style,#exchange .ex-toolbar46 #ex-volume,#exchange .ex-toolbar46 #ex-full{display:grid;place-items:center;padding:6px;width:33px;min-height:33px;border:0;background:transparent;color:#aebfb4}
+#exchange #ex-draw-shortcut{display:inline-flex;align-items:center;gap:6px;background:#3c3020;color:#ffe1a0;border-color:#756344}
+#exchange #ex-terminal-btn{background:#332143;color:#e0cafc;border-color:#55406b;margin-left:0}
+#exchange #ex-full{margin-left:auto}
+#exchange .ex-housing{height:clamp(285px,37.5vh,440px);border-radius:0;margin-top:0}
+#exchange #ex-ohlc{background:#101815;padding:6px 0;color:#b9cbc2;font-size:11px;text-align:right;min-height:22px}
+#exchange .ex-range46{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;padding-top:6px;border-top:1px solid #303b36}
+#exchange .ex-range46 button{background:transparent;border:1px solid transparent;padding:8px 2px;font-size:11px;display:grid;gap:2px;justify-items:center;min-height:48px;color:#dce7df}
+#exchange .ex-range46 small{font-size:11px;line-height:1.2}
+#exchange .ex-range46 button[aria-pressed=true]{background:#263c32;border-color:#435d4b;color:#eff8f2}
+#exchange .tickerBadge46{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;flex:none;color:white;font-size:10px;font-weight:800;line-height:1}
+.ex-watch-tools46{display:flex;gap:4px;margin-left:auto}
+#exchange .ex-watch-tools46 button,#exchange .ex-identity-star46,#exchange #ex-detail-star{display:grid;place-items:center;min-height:32px;width:32px;background:transparent;border:0;color:#bfcfc4;padding:6px}
+#exchange .ex-watch-tools46 [aria-pressed=true],#exchange .ex-identity-star46[aria-pressed=true]{color:#ffe0a6}
+.ex-watch-legend46{display:grid;grid-template-columns:minmax(0,1fr) 70px 52px;gap:5px;border-block:1px solid #303b36;padding:8px 7px;margin:6px 0;color:#a6b8ad;font-size:11px}
+.ex-watch-legend46 span:not(:first-child){text-align:right}
+#exchange .ex-instrument [data-symbol]{display:grid;grid-template-columns:minmax(0,1fr) 70px 52px;align-items:center;gap:5px;padding:5px 6px}
+#exchange .ex-ticker46{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}
+#exchange .ex-instrument [data-symbol]>small{text-align:right;font-size:11px;white-space:nowrap}
+#exchange .ex-instrument button:last-child{padding:3px;min-width:24px}
+#exchange .ex-watch-footer46{display:grid;gap:8px;border-top:1px solid #303b36;padding:10px 0 0}
+#exchange #ex-list{max-height:clamp(230px,48vh,540px)}
+#exchange #ex-list summary{font-size:12px;font-weight:600;color:#b6c8bd;padding:7px 2px}
+#exchange .ex-peers46{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+#exchange .ex-peer46{border:1px solid #303b36;border-radius:11px;background:#191e1b;display:grid;gap:10px;text-align:left;padding:12px;min-width:0}
+#exchange .ex-peer46>span{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#exchange .ex-peer46>span:first-child{justify-content:flex-start}
+#exchange:not([data-exchange-page="trading"]) #ex-peers{display:none}
+@container(min-width:816px){
+ #exchange[data-exchange-page="trading"] #ex-catalog{grid-row:1;align-self:stretch;border-radius:0 16px 16px 0}
+ #exchange[data-exchange-page="trading"] #ex-bitcoin,#exchange[data-exchange-page="trading"] #ex-detail{grid-row:1;grid-column:1;align-self:stretch}
+ #exchange[data-exchange-page="trading"] #ex-peers{grid-row:2}
+ #exchange[data-exchange-page="trading"] .ex-ticket{grid-row:3;grid-column:1/-1;margin-top:0}
+ #exchange #ex-list .ex-instrument{grid-template-columns:minmax(0,1fr) 25px;position:relative}
+ #exchange #ex-list .ex-instrument button:last-child{opacity:0;transition:opacity .15s}
+ #exchange #ex-list .ex-instrument:hover button:last-child,#exchange #ex-list .ex-instrument:focus-within button:last-child,#exchange #ex-list .ex-instrument button[aria-pressed=true]:last-child{opacity:1}
+ #exchange .ex-watch-legend46{padding-right:32px}
+}
+@container(max-width:815px){#exchange .ex-grid>#ex-peers{order:1}#exchange .ex-grid>#ex-ticket{order:2}#exchange .ex-grid>#ex-catalog{order:3}#exchange .ex-grid>.ex-assets{order:4}#exchange .ex-peers46{grid-template-columns:repeat(2,minmax(0,1fr))}#exchange .ex-range46{grid-template-columns:repeat(4,minmax(0,1fr))}#exchange .ex-account46 #ex-profile-name{display:none}#exchange #ex-patch{display:none}#exchange .ex-toolbar46 #ex-tv-group{flex-basis:100%}}
+
+/* Compact phone trading header and instrument picker, in the same row as the ticker. */
+@container(max-width:530px){
+ #exchange .ex-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;margin-bottom:10px}
+ #exchange .ex-head h1{font-size:clamp(16px,5vw,22px);line-height:1.15;letter-spacing:-.03em}
+ #exchange .ex-head small{font-size:11px;line-height:1.2;max-width:175px}
+ #exchange .ex-account46{flex-wrap:nowrap;gap:4px}
+ #exchange .ex-account46 #ex-profile{display:none}
+ #exchange .ex-account46 .ex-wallet{padding:6px 8px;min-height:32px;gap:4px}
+ #exchange .ex-wallet strong{font-size:12px}
+ #exchange .ex-account46 #ex-bell{padding:6px;min-height:32px}
+ #exchange .ex-quote{display:grid;grid-template-columns:30px minmax(0,1fr) 24px 28px;gap:5px;text-align:left;align-items:center}
+ #exchange .ex-quote h2{font-size:17px}
+ #exchange .ex-quote small{margin-top:0;font-size:11px}
+ #exchange .ex-quote .ex-market-picker{margin:0;padding:4px;justify-content:center;min-height:28px;border:none;background:transparent;font-size:18px}
+ #exchange .ex-quote .ex-identity-star46{width:28px;padding:4px;min-height:28px}
+ #exchange .ex-quote #ex-open-ticket{grid-column:1/-1;width:100%;margin:5px 0 0;min-height:36px}
+ #exchange .ex-toolbar46{gap:4px;padding:5px 0;margin-top:8px}
+ #exchange .ex-toolbar46 .ex-tools{gap:3px}
+ #exchange .ex-toolbar46 #ex-tv-group{flex-basis:auto;min-width:0}
+ #exchange .ex-tools button,#exchange .ex-analysis button{min-height:32px;padding:5px 7px;font-size:11px}
+ #exchange .ex-housing{height:clamp(250px,37vh,350px)}
+}
+
+#exchange .ex-stale46{color:#a7b9af}
+
+/* The account belongs to the far-right title row. Snow/AI form a separate row. */
+#exchange .ex-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;justify-content:stretch;gap:8px 12px}
+#exchange .ex-head>div:first-child{grid-column:1;grid-row:1;min-width:0}
+#exchange .ex-head .ex-account46{grid-column:2;grid-row:1;justify-self:end;align-self:center;justify-content:flex-end;flex-wrap:nowrap;margin-inline-start:auto;gap:8px}
+#exchange .ex-head>.shellToolbar46{grid-column:1/-1;grid-row:2;justify-self:start;width:auto;margin:0;padding:0;border:0}
+#exchange .ex-account46 #ex-profile:not([hidden]){display:grid;place-items:center;width:38px;height:38px;min-width:38px;min-height:38px;padding:5px;border-radius:50%}
+#exchange #ex-avatar{width:26px;height:26px;flex:none;border-radius:50%}
+#exchange .ex-account46 #ex-profile[hidden],#exchange .ex-account46 #ex-bell[hidden]{display:none!important}
+@container(max-width:530px){
+ #exchange .ex-head{gap:7px 5px}
+ #exchange .ex-head .ex-account46{gap:4px}
+ #exchange .ex-account46 #ex-profile:not([hidden]){width:32px;height:32px;min-width:32px;min-height:32px;padding:3px}
+ #exchange #ex-avatar{width:24px;height:24px}
+ #exchange .ex-account46 #ex-bell:not([hidden]){width:32px;height:32px;min-width:32px;padding:5px}
+ #exchange .ex-account46 .ex-wallet{padding:5px 7px;min-height:32px;gap:3px}
+ #exchange .ex-head h1{overflow-wrap:normal;word-break:normal}
+}
+
+#exchange .ex-account46 #ex-profile:not([hidden]){display:flex;align-items:center;justify-content:center;width:auto;height:44px;min-width:0;padding:8px 14px;gap:8px;border-radius:28px;background:#202923}
+#exchange #ex-avatar{width:24px;height:24px}
+#exchange #ex-profile-name{max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:750}
+@container(max-width:530px){#exchange .ex-account46 #ex-profile:not([hidden]){width:32px;height:32px;padding:3px;border-radius:50%}#exchange #ex-profile-name{display:none}}
+#exchange .ex-overview46{display:grid;gap:14px;margin-bottom:16px}#exchange .ex-overview46[hidden]{display:none}#exchange .ex-summary-cards46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}#exchange .ex-summary-cards46 article,#exchange .ex-movers46 article{background:#181e1a;border:1px solid #35443d;border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0}#exchange .ex-summary-cards46 strong{font-size:clamp(20px,2.2vw,30px);overflow-wrap:anywhere}#exchange .ex-summary-cards46 small{color:#abc3b5}#exchange .ex-movers46{display:grid;grid-template-columns:1fr 1fr;gap:14px}#exchange .ex-movers46 h2{margin:0;font-size:18px}#exchange .ex-movers46 p{margin:0;color:#a9c2b4}#exchange[data-exchange-page=overview] .ex-grid{display:none}#exchange[data-exchange-page=overview] .ex-assets{display:none}#exchange .ex-portfolio-summary46{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #35443d;border-radius:14px;padding:19px;margin-bottom:12px}#exchange .ex-portfolio-summary46 h2{margin:5px 0 0;font-size:26px}#exchange .ex-portfolio-summary46 button{width:auto;padding:10px 24px}#exchange .ex-empty46{padding:30px;text-align:center;border:1px solid #35443d;border-radius:14px;display:grid;gap:8px;justify-content:center}#exchange .ex-empty46[hidden]{display:none}#exchange .ex-empty46:not([hidden])~.ex-asset,#exchange .ex-empty46:not([hidden])~#ex-position{display:none}#exchange .ex-daystats46{display:flex;flex-wrap:wrap;gap:12px;color:#a8bcb0;font-size:12px;padding:8px 0}
+@media(max-width:780px){#exchange .ex-summary-cards46{grid-template-columns:1fr 1fr;gap:8px}#exchange .ex-summary-cards46 article:first-child{grid-column:1/-1}#exchange .ex-summary-cards46 article,#exchange .ex-movers46 article{padding:12px}#exchange .ex-movers46{grid-template-columns:1fr;gap:9px}#exchange .ex-summary-cards46 strong{font-size:20px}}
+
+/* Trading desk parity: keep shared snow controls in the shared theme. */
+#exchange .ex-account46 .ex-coin46{display:inline-block;box-sizing:border-box;width:17px;height:17px;flex:none;border-radius:50%;background:#d6a245;border:2px solid #edcd82;box-shadow:inset 0 0 0 1px #b3863c}
+#exchange .ex-quote .ex-market-picker{display:grid;place-items:center;min-height:28px;width:28px;padding:4px;border:0;background:transparent;color:#becdc1;margin:0}
+#exchange .ex-quote .ex-market-picker svg{width:16px;height:16px}
+#exchange #ex-asset-search46{display:grid;place-items:center;min-height:33px;width:33px;border:0;padding:5px;background:transparent;color:#aebfb4}
+#exchange :is(#ex-terminal-btn,#ex-premium-terminal46){display:inline-flex;align-items:center;gap:6px;background:#332143;color:#e0cafc;border-color:#554365}
+#exchange :is(#ex-terminal-btn,#ex-premium-terminal46)[hidden]{display:none!important}
+#exchange #ex-terminal-btn[aria-pressed=true]{background:#263e34;color:#a7ebc7;border-color:#466350}
+#exchange :is(#ex-draw-shortcut,#ex-terminal-btn,#ex-premium-terminal46) svg{flex:none;width:15px;height:15px}
+#exchange .ex-dayquote46{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:10px 0 0}
+#exchange .ex-dayquote46 .ex-current{margin:0;min-width:0;flex:1;gap:8px;align-items:center}
+#exchange .ex-dayquote46 .ex-current #ex-live{margin:0}
+#exchange .ex-dayquote46 .ex-daystats46{display:flex;flex:none;gap:18px;margin:0}
+#exchange .ex-daystats46 span{display:grid;gap:3px;justify-items:start;white-space:nowrap}
+#exchange .ex-daystats46 span strong{font-size:13px;font-weight:600}
+@container(min-width:816px){
+ #exchange[data-exchange-page="trading"] #ex-bitcoin:not(.ex-expanded){padding:0 0 14px}
+ #exchange #ex-bitcoin:not(.ex-expanded)>:is(.ex-quote,.ex-dayquote46){padding-inline:18px}
+ #exchange #ex-bitcoin:not(.ex-expanded)>.ex-quote{padding-top:18px}
+ #exchange #ex-bitcoin .ex-quote i{width:53px;height:53px;font-size:28px}
+ #exchange #ex-bitcoin .ex-quote h2{font-size:22px}
+ #exchange #ex-bitcoin:not(.ex-expanded)>.ex-toolbar46{padding:7px 12px}
+ #exchange #ex-bitcoin:not(.ex-expanded)>:is(#ex-ohlc,#ex-range,#ex-attribution){padding-inline:16px}
+ #exchange #ex-bitcoin:not(.ex-expanded)>.ex-housing{height:clamp(285px,33.7vh,440px)}
+}
+@container(max-width:815px){
+ #exchange .ex-dayquote46{flex-wrap:wrap;align-items:start}
+ #exchange .ex-dayquote46 .ex-current{flex-basis:100%}
+ #exchange .ex-dayquote46 .ex-daystats46{justify-content:space-between;width:100%;gap:8px}
+ #exchange .ex-daystats46 span{font-size:11px}
+ #exchange .ex-daystats46 span strong{font-size:12px}
+}
+@container(max-width:530px){
+ #exchange .ex-account46 .ex-coin46{width:14px;height:14px}
+ #exchange #ex-asset-search46{width:28px;min-height:32px;padding:4px}
+ #exchange .ex-toolbar46 .ex-analysis{gap:3px}
+ #exchange :is(#ex-terminal-btn,#ex-premium-terminal46,#ex-draw-shortcut){gap:3px;padding:5px;font-size:11px}
+}
+
+#exchange #ex-page button[value="analytics"]{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#exchange #ex-page .exPremiumTab46{display:inline-flex;align-items:center;justify-content:center;color:#c5a5fa;flex:none;line-height:1}
+#exchange #ex-page .exPremiumTab46 svg{width:14px;height:14px;flex:none;pointer-events:none}
+@container(max-width:530px){#exchange #ex-page button[value="analytics"]{gap:4px}#exchange #ex-page .exPremiumTab46 svg{width:12px;height:12px}}
+
+/* Original v45–46 desk drawing rail: 50px beside the chart (never an overlay). */
+#exchange .ex-desk-board46{display:flex;align-items:stretch;min-width:0}
+#exchange .ex-desk-chart46{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+#exchange #ex-drawing{background:#131e19;border:solid #364739;border-width:0 1px 0 0;border-radius:0;padding:5px;display:grid;grid-template-rows:auto;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;width:50px;min-width:50px;flex:0 0 50px;gap:10px;box-sizing:border-box}
+#exchange #ex-drawing[hidden]{display:none!important}
+#exchange #ex-pens{display:grid;gap:3px;grid-template-columns:minmax(0,1fr);min-width:0}
+#exchange #ex-pens>button{display:grid;place-items:center;min-width:0;width:100%;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:#202923;color:#dce9e1;box-sizing:border-box;font-size:0;touch-action:manipulation}
+#exchange #ex-pens>button:hover{background:#304438}
+#exchange #ex-pens>button[aria-pressed=true]{background:#9ee3c6;color:#122320}
+#exchange #ex-pens svg{width:17px;height:17px;flex:none;pointer-events:none}
+#exchange #ex-hint{display:none;position:absolute;left:10px;bottom:30px;z-index:7;pointer-events:none;max-width:calc(100% - 78px);padding:7px 10px;border:1px solid #35493f;border-radius:9px;background:#17241fe8;color:#dfede6;font-size:12px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+#exchange .ex-desk-board46:has(#ex-drawing:not([hidden])) #ex-hint:not(:empty){display:block}
+#exchange .ex-plot-label46{font-size:13px;color:#e4efe8;white-space:nowrap;flex:none;margin-right:auto}
+#exchange .ex-pen-meta46{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;min-width:0;padding:0 8px}
+#exchange .ex-pen-meta46 #ex-ohlc{flex:1 1 auto;min-width:0}
+#exchange .ex-pen-actions46{display:none;align-items:center;justify-content:flex-end;gap:6px;min-width:0;flex-wrap:wrap}
+#exchange .ex-desk-board46:has(#ex-drawing:not([hidden])) .ex-pen-actions46{display:flex}
+#exchange .ex-pen-actions46 #ex-note{min-width:0;max-width:180px;padding:6px 8px;flex:1 1 120px}
+#exchange .ex-pen-actions46 #ex-undo{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:5px 9px;font-size:12px;margin-left:auto}
+#exchange #ex-marks *{pointer-events:none}
+#exchange #ex-marks.drawing{user-select:none;overscroll-behavior:contain}
+#exchange #ex-draw-shortcut[aria-expanded=true]{background:#365344;color:#c5f6db;border-color:#436e56}
+#exchange #ex-page button[value="analytics"]{gap:4px;color:#ddcfff}
+#exchange #ex-page .exPremiumTab46{margin-inline:0;color:#c8a6ff;filter:drop-shadow(0 0 4px #ba8aff88)}
+#exchange #ex-page button[value="analytics"][aria-pressed=true]{color:#e9dcff}
+#exchange #ex-page .exPremiumTab46 svg{width:14px;height:14px}
+#exchange .ex-expanded .ex-desk-board46{flex:1 0 270px;min-height:270px}
+#exchange .ex-expanded .ex-desk-chart46{flex:1 1 auto}
+@container(min-width:816px){
+ #exchange #ex-bitcoin:not(.ex-expanded) .ex-desk-board46:not(:has(#ex-drawing:not([hidden]))) .ex-housing{height:clamp(285px,33.7vh,440px)}
+ #exchange #ex-bitcoin:not(.ex-expanded) .ex-desk-board46:has(#ex-drawing:not([hidden])) .ex-housing{height:clamp(395px,51vh,650px)}
+}
+@container(max-width:815px){
+ #exchange .ex-desk-board46{flex-direction:column}
+ #exchange #ex-drawing{width:100%;min-width:0;flex:0 0 auto;border-width:0 0 1px;padding:6px;grid-template-rows:auto;gap:5px}
+ #exchange #ex-pens{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #exchange #ex-pens>button{padding:3px}
+ #exchange #ex-hint{left:7px;bottom:28px;max-width:calc(100% - 55px);padding:6px 8px;font-size:11px;line-height:1.3}
+ #exchange .ex-pen-meta46{padding-inline:4px}
+ #exchange .ex-pen-actions46{width:100%}
+}
+@container(max-width:530px){#exchange #ex-page .exPremiumTab46 svg{width:12px;height:12px}}
+
+/* Stable main desk bar; the advanced TradingView row is a sibling, as in the reference HTML. */
+#exchange #ex-terminal{padding:6px 10px;background:#121c18;border-block:0 solid #28352f;border-bottom-width:1px;min-width:0}
+#exchange #ex-terminal .ex-analysis{margin:0;gap:5px;align-items:center;justify-content:flex-start}
+#exchange #ex-terminal .ex-analysis select{min-width:0;max-width:100%;padding:5px 7px;min-height:32px}
+#exchange #ex-alert-toggle46{padding:5px;min-height:32px;width:33px;background:transparent;border-color:transparent;display:grid;place-items:center}
+#exchange #ex-legend:empty{display:none}
+#exchange #ex-legend{flex-basis:100%;color:#b2c1b8}
+#exchange .ex-export46{position:relative;padding:0;border:0}
+#exchange .ex-export46>summary{list-style:none;border-radius:7px;display:grid;place-items:center;width:30px;height:32px;color:#aebfb4;font-size:19px}
+#exchange .ex-export46>summary::-webkit-details-marker{display:none}
+#exchange .ex-export46[open]>button{position:absolute;top:100%;right:0;z-index:10;white-space:nowrap;background:#202c25;box-shadow:0 4px 16px #0008}
+#exchange #ex-tab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:column}
+#exchange #ex-portfolio-alert46{margin-bottom:12px;display:inline-flex;align-items:center;gap:6px}
+#exchange #ex-alert-dialog46{width:min(440px,calc(100% - 28px));padding:20px;border:1px solid #405148;border-radius:16px;color:var(--text);background:#181f1b}
+#exchange #ex-alert-dialog46::backdrop{background:#080b09a8}
+#exchange #ex-alert-dialog46 .ex-analysis{align-items:center}
+#exchange #ex-alert-dialog46 #ex-target{flex-basis:100%}
+#exchange #ex-alert-close46{min-height:32px;width:32px;padding:0;font-size:21px}
+#exchange #ex-alert-error46{display:block;color:var(--loss)}
+@container(max-width:530px){#exchange #ex-terminal .ex-analysis{gap:4px}#exchange #ex-terminal .ex-analysis select{font-size:11px;padding:5px 4px}#exchange #ex-terminal{padding:6px 0}}
+
+/* Reference note dialog, independent of the advanced TradingView toolbar. */
+#exchange #ex-note-dialog46{width:min(94vw,560px);max-width:min(94vw,560px);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:22px;margin:auto;background:#161c19;color:#fff;border:1px solid #49594e;border-radius:20px}
+#exchange #ex-note-dialog46::backdrop{background:#020907ba;backdrop-filter:blur(7px)}
+#exchange #ex-note-form46{display:grid;gap:12px}
+#exchange #ex-note-form46 .ex-line{justify-content:space-between;align-items:center}
+#exchange #ex-note-title46{font-size:20px}
+#exchange #ex-note-close46{display:grid;place-items:center;min-height:34px;width:34px;padding:6px;border-radius:10px;background:#25312b;border:1px solid #435149;color:#fff}
+#exchange #ex-note-dialog46 #ex-note{width:100%;max-width:100%;min-height:42px;padding:10px 12px;background:#25312b;border:1px solid #435149;border-radius:10px;color:#fff;font-size:16px}
+#exchange #ex-note-add46{width:100%;min-height:42px;padding:10px 12px;background:#a6e2c2;border:1px solid #a6e2c2;color:#12251b;font-weight:700;border-radius:10px}
+#exchange #ex-note-add46:hover:not(:disabled){background:#b9ebd0;color:#12251b}

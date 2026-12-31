@@ -313,3 +313,5 @@
 @media (prefers-reduced-motion: reduce) {
   .rocket *, .rocket-scene { animation: none !important; transition: none !important; }
 }
+
+body.shell46 #rocket:has(.gameAccount46:not([hidden]))>.rocket-header>.rocket-wallet{display:none!important}

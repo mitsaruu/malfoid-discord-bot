@@ -19,8 +19,8 @@ function fixture(saved, fetchAmbient) {
   const toggle = makeNode('toggle');
   const volume = makeNode('volume');
   const param = () => ({ value: 0, setValueAtTime() {}, cancelScheduledValues() {},
-    setTargetAtTime(...args) { targets.push(args); } });
-  const node = () => ({ connect() {}, disconnect() {}, gain: param(), frequency: param() });
+    setTargetAtTime(...args) { this.value=args[0];targets.push(args); } });
+  const node = () => ({ connect(destination) {this.output=destination;}, disconnect() {}, gain: param(), frequency: param() });
   class AudioContext {
     state = 'suspended';
     currentTime = 3;
@@ -92,7 +92,7 @@ test('hover and focus never start playback, and hiding stops active audio', asyn
   assert.equal(f.listeners.has('focusin'), false);
   assert.equal(f.events.length, 0);
   await f.listeners.get('click')(event);
-  assert.equal(f.events.length, 1);
+  assert.equal(f.events.length, 0);
   f.volume.value = '32';
   f.listeners.get('volume:input')();
   assert.deepEqual(f.saved(), { enabled: true, volume: 32 });
@@ -103,7 +103,7 @@ test('hover and focus never start playback, and hiding stops active audio', asyn
   f.listeners.get('visibilitychange')();
   assert.ok(f.events.every(({ stopAt }) => stopAt === 0));
   f.audio.play('roulette.tick');
-  assert.equal(f.events.length, 3);
+  assert.equal(f.events.length, 2);
 });
 
 test('slots navigation and controls are silent', async () => {
@@ -118,66 +118,19 @@ test('slots navigation and controls are silent', async () => {
   assert.equal(f.events.length, 0);
 });
 
-test('menu waits for audio unlock, plays the intro once and crossfades a single bed', async () => {
-  const f = fixture();
-  const event = { isTrusted: true, target: { closest: () => null } };
-  f.audio.setLobby(true);
-  f.audio.menuReady();
-  assert.equal(f.events.length, 0);
+test('lobby never fetches or starts music, even after audio unlock and navigation', async () => {
+  const requests = [];
+  const f = fixture(undefined, async url => { requests.push(url); return { ok:false }; });
+  const event = { isTrusted:true, target:{ closest:()=>null } };
+  f.audio.setLobby(true); f.audio.menuReady();
   await f.listeners.get('click')(event);
-  const [intro, bed] = f.events;
-  assert.equal(intro.loop, false);
-  assert.equal(bed.loop, true);
-  assert.ok(bed.startAt > intro.startAt);
-  assert.ok(bed.buffer.duration >= 10);
-  const pad = bed.buffer.getChannelData(0);
-  assert.ok(Math.abs(pad[0] - pad.at(-1)) < .015, 'the loop joins without a hard edge');
-  f.audio.stopGame();
-  f.audio.setLobby(false);
-  assert.equal(f.targets.at(-1)[0], 0);
-  assert.notEqual(bed.stopAt, 0);
-  f.audio.setLobby(true);
-  assert.ok(f.targets.at(-1)[0] > 0);
-  assert.equal(f.events.length, 2);
-});
-
-test('menu loads and loops the supplied track once, even if it arrives during a game', async () => {
-  const requested = [];
-  let respond;
-  const f = fixture(undefined, (url) => {
-    requested.push(url);
-    return new Promise(resolve => { respond = resolve; });
-  });
-  const track = { duration: 60 };
-  f.audio.setLobby(true);
-  f.audio.menuReady();
-  await f.listeners.get('click')({ isTrusted: true, target: { closest: () => null } });
-  assert.deepEqual(requested, ['static/menu-ambient.mp3']);
-  assert.equal(f.events.length, 1);
-  f.audio.setLobby(false);
-  respond({ ok: true, arrayBuffer: async () => track });
   await new Promise(setImmediate);
+  f.audio.setLobby(false); f.audio.setLobby(true); f.audio.menuReady();
+  assert.deepEqual(requests, []);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.audio.play('menu.ready'), false);
+  assert.equal(f.audio.play('mines.safe'), true);
   assert.equal(f.events.length, 1);
-  f.audio.setLobby(true);
-  assert.ok(f.events[1].loop);
-  assert.equal(f.events[1].buffer, track);
-  assert.equal(requested.length, 1);
-});
-
-test('menu keeps its synthesized loop when the supplied track is unavailable', async () => {
-  let requests = 0;
-  const f = fixture(undefined, async () => { requests++; return { ok: false }; });
-  f.audio.setLobby(true);
-  f.audio.menuReady();
-  await f.listeners.get('click')({ isTrusted: true, target: { closest: () => null } });
-  await new Promise(setImmediate);
-  const bed = f.events[1];
-  assert.ok(bed.loop);
-  assert.equal(bed.buffer.duration, 16);
-  f.audio.setLobby(false);
-  f.audio.setLobby(true);
-  assert.equal(requests, 1);
-  assert.equal(f.events.length, 2);
 });
 
 test('keyboard focus stays silent until activation, and fast repeated sounds are limited', async () => {
@@ -188,7 +141,8 @@ test('keyboard focus stays silent until activation, and fast repeated sounds are
   f.listeners.get('keydown')({ isTrusted: true, key: 'Tab' });
   assert.equal(f.events.length, 0);
   await f.listeners.get('click')(event);
-  assert.equal(f.events.length, 1);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.audio.play('ui.click'), false);
   for (let i = 0; i < 20; i++) f.audio.play('roulette.tick');
   assert.ok(f.events.length < 10);
 });
@@ -227,4 +181,87 @@ test('safe and mine outcomes differ at the same volume and have soft edges', asy
   const safeCrossings = tail.reduce((count, sample, index) => count + (index > 0 && sample * tail[index - 1] < 0), 0);
   assert.ok(safeCrossings > 40, 'the wooden safe-cell cue retains a distinct tonal tail');
   assert.notDeepEqual(safe, blast);
+});
+
+
+test('Premium confirmation is one short original sound, not a click; mute and effects volume respected', async () => {
+  const f = fixture();
+  await f.audio.preparePremiumPurchase();
+  assert.equal(f.events.length, 0, 'preparing a real checkout is silent');
+  await f.audio.premiumPurchased();
+  assert.equal(f.events.length, 1);
+  const clip=f.events[0].buffer.getChannelData(0);
+  assert.ok(f.events[0].buffer.duration > .65 && f.events[0].buffer.duration < 1.5);
+  assert.ok(clip.some(x=>Math.abs(x)>.035));
+  assert.equal(clip[0],0);assert.ok(Math.abs(clip.at(-1))<.001);
+  assert.ok(clip.every(x=>Number.isFinite(x)&&Math.abs(x)<.55));
+  await f.audio.premiumPurchased();assert.equal(f.events.length,1,'duplicate confirmation cannot stack sound');
+  f.audio.channels(100,0);await f.audio.premiumPurchased();assert.equal(f.events.length,1);
+  const disabled=fixture('{"enabled":false,"volume":50}');
+  await disabled.audio.preparePremiumPurchase();await disabled.audio.premiumPurchased();assert.equal(disabled.events.length,0);
+});
+
+test("discrete case star impact starts one buffer, respects mute and effects slider",async()=>{
+ const f=fixture('{"enabled":true,"volume":50}');
+ await f.listeners.get('click')({isTrusted:true,target:{closest:()=>null}});
+ const before=f.events.length;
+ f.audio.playCaseStar(0,1);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,before+1);
+ assert.ok(f.events.at(-1).buffer.duration>.15&&f.events.at(-1).buffer.duration<.5);
+ f.audio.channels(100,0);f.audio.playCaseStar(1,2);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,before+1);
+ f.audio.channels(100,100);await f.listeners.get('toggle:click')();
+ f.audio.playCaseStar(0,1);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,before+1);
+});
+
+
+test("Premium plays the downloaded ElevenLabs clip exactly once after success", async()=>{
+ const requested=[],clip={duration:2,channels:2};
+ const f=fixture(undefined,async url=>{requested.push(url);return {ok:true,arrayBuffer:async()=>clip}});
+ await f.audio.preparePremiumPurchase();
+ assert.deepEqual(requested,["static/premium-success46.wav"]);
+ assert.equal(f.events.length,0);
+ await Promise.all([f.audio.premiumPurchased(),f.audio.premiumPurchased()]);
+ assert.equal(f.events.length,1);assert.equal(f.events[0].buffer,clip);
+ assert.deepEqual(requested,["static/premium-success46.wav"]);
+ const muted=fixture('{"enabled":false,"volume":50}',async()=>{throw Error("unexpected fetch")});
+ await muted.audio.preparePremiumPurchase();await muted.audio.premiumPurchased();assert.equal(muted.events.length,0);
+});
+
+
+test("A second confirmed renewal plays even before the previous reward tail finishes", async()=>{
+ const clip={duration:2};const f=fixture(undefined,async()=>({ok:true,arrayBuffer:async()=>clip}));
+ await f.audio.preparePremiumPurchase();
+ await f.audio.premiumPurchased(1900000000000);
+ await f.audio.premiumPurchased(1900000000000);
+ await f.audio.premiumPurchased(1902600000000);
+ assert.equal(f.events.length,2);assert.ok(f.events[0].stopAt!==undefined);
+});
+
+test("summon plays through the same calibrated cue path as cases and mute prevents buffer starts", async()=>{
+ const clip={duration:10},f=fixture('{"enabled":true,"volume":50}',async()=>({ok:true,arrayBuffer:async()=>clip}));
+ await f.listeners.get('click')({isTrusted:true,target:{closest:()=>null}});
+ f.audio.playCaseSound('opening');f.audio.playCaseSound('summonGold');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,2);
+ const [opening,summon]=f.events;
+ assert.equal(opening.output.output,summon.output.output,'summon should not be double-attenuated by game bus');
+ assert.ok(opening.output.gain.value>=4);
+ assert.ok(summon.output.gain.value>=1);
+ assert.equal(summon.output.output.gain.value,.5);
+ f.audio.channels(100,0);
+ f.audio.playCaseSound('summonGold');f.audio.play('mines.safe');await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,2);
+ assert.equal(summon.output.output.gain.value,0);
+ f.audio.channels(100,100);f.volume.value='0';f.listeners.get('volume:input')();
+ f.audio.playCaseSound('opening');await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.events.length,2);
+ assert.equal(f.saved().volume,0);
+});
+test("ordinary effects gain obeys the user's actual selected slider value",async()=>{
+ const f=fixture('{"enabled":true,"volume":50}');
+ await f.listeners.get('click')({isTrusted:true,target:{closest:()=>null}});
+ f.audio.play('mines.safe');
+ assert.equal(f.events[0].output.output.output.gain.value,.5);
 });

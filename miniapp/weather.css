@@ -797,3 +797,33 @@ body[data-game="weather"] .activity-content { padding: 0; }
     background: #182c2aa0;
   }
 }
+
+/* Keep weather controls in their own header grid, not absolutely over the backdrop. */
+#weather .weather-main>header.top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:9px 16px;align-items:center;margin-bottom:22px}
+#weather .top>.heading{grid-row:1;grid-column:1;min-width:0;gap:9px}
+#weather .top>.heading .heading-icon{display:grid;place-items:center;flex:none;width:26px;height:26px}
+#weather .top>.heading .heading-icon svg{width:24px;height:24px}
+#weather .top>.tools{grid-row:1;grid-column:2;justify-self:end;display:flex;align-items:center;flex-wrap:nowrap;gap:9px}
+#weather .top>.shellToolbar46{grid-row:2;grid-column:1/-1;justify-self:start;width:auto;margin:0;padding:0;border:0}
+#weather .top :is(.search,.control,.units){height:45px;min-height:45px;box-sizing:border-box}
+#weather .top .control{display:inline-flex;align-items:center;justify-content:center}
+#weather .top .search svg,#weather .top .control svg{display:block;flex:none}
+@media(max-width:800px){
+ #weather .weather-main>header.top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:9px;margin-bottom:18px}
+ #weather .top>.heading{grid-column:1;grid-row:1;padding-inline-start:34px}
+ #weather .top>.shellToolbar46{grid-column:1;grid-row:2}
+ #weather .top>.tools{grid-column:1;grid-row:3;justify-self:stretch;width:100%;gap:7px}
+ #weather .top .heading-icon{width:20px;height:20px}
+ #weather .top .heading-icon svg{width:18px;height:18px}
+ #weather .top .search-wrap{min-width:0;flex:1 1 auto;width:auto}
+ #weather .top .control{flex:none;width:43px;padding:0}
+ #weather .top .units{flex:none}
+}
+
+/* Weather has native location/unit controls; global snow play and hide buttons do not belong here. */
+#weather .shellToolbar46 .snowTools46{display:none!important}
+@media(min-width:781px){
+ body.shell46 #weather .weather-main{padding:26px 36px 28px}
+ body.shell46 #weather .top>.heading .heading-icon{display:none}
+ body.shell46 #weather .top>.heading h1{font-size:30px;line-height:1.16}
+}

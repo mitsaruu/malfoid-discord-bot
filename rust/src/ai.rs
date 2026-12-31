@@ -39,6 +39,8 @@ pub struct AiSettings {
 pub const HYDROGEN_MODEL: &str = "gemini-4-hydrogen";
 pub const FLASH_LITE_MODEL: &str = "gemini-3.5-flash-lite";
 pub const HYDROGEN_DAILY_LIMIT: i64 = 5;
+pub const DISCORD_DAILY_LIMIT: i64 = 20;
+const DISCORD_REQUEST_QUOTA: &str = "discord_ai_request";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, poise::ChoiceParameter)]
 pub enum ModelChoice {
@@ -156,7 +158,7 @@ impl AiSettings {
             model,
             retries: settings.int("ai", "retries", 2).max(0),
             cooldown: settings.int("ai", "cooldown_seconds", 5).clamp(0, 86_400),
-            daily_limit: settings.int("ai", "daily_limit_per_user", 50),
+            daily_limit: settings.int("ai", "daily_limit_per_user", DISCORD_DAILY_LIMIT).clamp(0, DISCORD_DAILY_LIMIT),
             history_limit: settings.int("ai", "history_limit", 20).clamp(0, 100),
             google_daily_limit: settings.int("ai", "google_daily_limit", 500),
             google_minute_limit: settings.int("ai", "google_minute_limit", 15),
@@ -214,15 +216,18 @@ impl AiState {
     }
 
     /// Личный счётчик человека на сегодня: (сколько вопросов задал, время последнего).
-    pub fn usage_today(&self, user: u64) -> (i64, f64) {
-        usage_for(&locked(&self.usage), user, &local_day())
+    pub fn usage_today(&self, db: &db::Database, user: u64) -> rusqlite::Result<(i64, f64)> {
+        let usage = locked(&self.usage);
+        let day = moscow_day();
+        let (_, last) = usage_for(&usage, user, &day);
+        Ok((db.ai_model_usage(user, &day, DISCORD_REQUEST_QUOTA)?, last))
     }
 
-    /// Проверяет лимиты. Возвращает текст отказа или None, если спрашивать можно (и засчитывает вопрос).
-    pub fn limit_check(&self, user: u64) -> Option<String> {
+    /// Admit and count one Discord AI request atomically, across guilds and restarts.
+    pub fn limit_check(&self, db: &db::Database, user: u64) -> Option<String> {
         let mut usage = locked(&self.usage);
         let now = db::now();
-        let day = local_day();
+        let day = moscow_day();
         let (count, last) = usage_for(&usage, user, &day);
         if usage.len() >= 1024 && !usage.contains_key(&user) {
             usage.retain(|_, (date, _, last)| *date == day || now - *last < self.settings.cooldown as f64);
@@ -233,8 +238,10 @@ impl AiState {
         if now - last < self.settings.cooldown as f64 {
             return Some(format!("Не так быстро 🙂 Подожди {} сек.", (self.settings.cooldown as f64 - (now - last)) as i64 + 1));
         }
-        if count >= self.settings.daily_limit {
-            return Some(format!("На сегодня лимит вопросов ({}) закончился. Завтра продолжим!", self.settings.daily_limit));
+        match db.record_ai_request(user, &day, DISCORD_REQUEST_QUOTA, self.settings.daily_limit) {
+            Ok(true) => {},
+            Ok(false) => return Some(format!("На сегодня лимит вопросов ({}) закончился. Обновится в 00:00 МСК.", self.settings.daily_limit)),
+            Err(_) => return Some("Не удалось проверить дневной лимит ИИ. Попробуй позже.".to_string()),
         }
         usage.insert(user, (day, count + 1, now));
         None
@@ -311,11 +318,6 @@ impl<T> ConfigCache<T> {
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-/// Сегодняшний день по времени компьютера, на котором запущен бот.
-fn local_day() -> String {
-    chrono::Local::now().date_naive().to_string()
 }
 
 /// Сегодняшний день по тихоокеанскому времени — по нему Google считает дневной лимит.
@@ -1313,7 +1315,7 @@ mod tests {
         let ai = settings("");
         assert_eq!((ai.model.as_str(), ai.fallback_model.as_deref(), ai.thinking_level.as_deref()),
                    ("gemini-3.5-flash-lite", Some("gemini-4-hydrogen"), Some("medium")));
-        assert_eq!((ai.retries, ai.cooldown, ai.daily_limit, ai.history_limit, ai.one_line), (2, 5, 50, 20, true));
+        assert_eq!((ai.retries, ai.cooldown, ai.daily_limit, ai.history_limit, ai.one_line), (2, 5, 20, 20, true));
         let ai = settings("[ai]\nthinking_level = чушь\nfallback_model = none\none_line_answers = off\n");
         assert_eq!((ai.thinking_level.as_deref(), ai.fallback_model, ai.one_line), (Some("medium"), None, false));
         let ai = settings("[ai]\nthinking_level = off\nmodel = x\nfallback_model = x\n");
@@ -1378,15 +1380,32 @@ mod tests {
 
     #[test]
     fn limits() {
+        let db = db::Database::in_memory().unwrap();
         let ai = AiState::new(&crate::config::Settings::parse("[ai]\ncooldown_seconds = 0\ndaily_limit_per_user = 2\n"), Some("ключ".into()));
         assert!(ai.ready() && !AiState::new(&crate::config::Settings::default(), Some(String::new())).ready());
-        assert_eq!([ai.limit_check(1), ai.limit_check(1)], [None, None]);
-        assert!(ai.limit_check(1).unwrap().starts_with("На сегодня лимит вопросов (2)"));
-        assert_eq!(ai.usage_today(1).0, 2);
-        assert_eq!(ai.limit_check(2), None); // у другого человека свой счётчик
+        assert_eq!([ai.limit_check(&db, 1), ai.limit_check(&db, 1)], [None, None]);
+        assert!(ai.limit_check(&db, 1).unwrap().starts_with("На сегодня лимит вопросов (2)"));
+        assert_eq!(ai.usage_today(&db, 1).unwrap().0, 2);
+        assert_eq!(ai.limit_check(&db, 2), None); // у другого человека свой счётчик
         let slow = AiState::new(&crate::config::Settings::default(), None);
-        assert_eq!(slow.limit_check(1), None);
-        assert!(slow.limit_check(1).unwrap().starts_with("Не так быстро"));
+        assert_eq!(slow.limit_check(&db, 1), None);
+        assert!(slow.limit_check(&db, 1).unwrap().starts_with("Не так быстро"));
+    }
+
+    #[test]
+    fn discord_daily_quota_survives_state_restart() {
+        let db = db::Database::in_memory().unwrap();
+        let config = crate::config::Settings::parse("[ai]\ncooldown_seconds = 0\ndaily_limit_per_user = 50\n");
+        let ai = AiState::new(&config, None);
+        assert_eq!(ai.settings.daily_limit, 20);
+        for _ in 0..20 { assert_eq!(ai.limit_check(&db, 1), None); }
+        let restarted = AiState::new(&config, None);
+        assert_eq!(restarted.usage_today(&db, 1).unwrap().0, 20);
+        assert!(restarted.limit_check(&db, 1).unwrap().contains("(20)"));
+        assert_eq!(restarted.limit_check(&db, 2), None);
+        assert_eq!(db.ai_model_usage(1, &moscow_day(), HYDROGEN_MODEL).unwrap(), 0);
+        assert!(db.record_ai_request(1, "2099-01-01", DISCORD_REQUEST_QUOTA, 20).unwrap());
+        assert_eq!(db.ai_model_usage(1, "2099-01-01", DISCORD_REQUEST_QUOTA).unwrap(), 1);
     }
 
     /// Настоящий запрос к Gemini с ключом из GEMINI_API_KEY и моделями из config/settings.ini.

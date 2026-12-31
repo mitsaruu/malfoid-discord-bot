@@ -146,8 +146,9 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
     }
     match name.as_str() {
         "lightweight-charts-LICENSE.txt" => file(&app,&name,"text/plain; charset=utf-8").await,
-        "bank-extra46.js" | "terminal46.js" | "lightweight-charts-5.0.9.js" | "winter46.js" | "edition46.js" | "recap46.js" | "v44.js" => file(&app,&name,"application/javascript; charset=utf-8").await,
-        "winter46.css" | "edition46.css" | "recap46.css" | "v44.css" => file(&app,&name,"text/css; charset=utf-8").await,
+        "relic46.js" | "bank-extra46.js" | "terminal46.js" | "lightweight-charts-5.0.9.js" | "winter46.js" | "edition46.js" | "recap46.js" | "v44.js" => file(&app,&name,"application/javascript; charset=utf-8").await,
+        "drop46-legendary.wav" | "premium-success46.wav" => file(&app,&name,"audio/wav").await,
+        "relic46.css" | "winter46.css" | "edition46.css" | "recap46.css" | "v44.css" => file(&app,&name,"text/css; charset=utf-8").await,
         "stills.webp" => file(&app,&name,"image/webp").await,
         "v40.html" => file(&app,&name,"text/html; charset=utf-8").await,
         "v40-banner.png" | "v40-medals.png" => file(&app,&name,"image/png").await,
@@ -159,14 +160,14 @@ async fn static_file(State(app): State<App>, Path(name): Path<String>) -> Respon
             file(&app, &name, "text/javascript; charset=utf-8").await,
         "malfoid-dealer.glb" => file(&app, &name, "model/gltf-binary").await,
         "archive.svg" | "durak46.svg" => file(&app,&name,"image/svg+xml").await,
-        "malfoid46.png" | "thorn46.png" | "shadow21.png" | "shadow22.png" => file(&app,&name,"image/png").await,
-        "town46.webp" | "smirk46.webp" | "campus46.webp" | "emblem21.webp" | "emblem22.webp" | "library46.webp" | "night46.webp" |
+        "malfoid46.png" | "thorn46.png" | "wandphone46.png" | "summon-onyx46.png" | "shadow21.png" | "shadow22.png" => file(&app,&name,"image/png").await,
+        "summon-unicorn46.webp" | "summon-dragon46.webp" | "town46.webp" | "smirk46.webp" | "lunar46.webp" | "campus46.webp" | "emblem21.webp" | "emblem22.webp" | "library46.webp" | "night46.webp" |
         "forest.webp" | "events.webp" | "kitay-avatar.webp" | "dealer-hall.webp" | "lobby-games.webp" | "lobby-classic.webp" | "pet-cases.webp" | "secret-pet-silhouette.webp" => file(&app, &name, "image/webp").await,
         "starship16.png" | "slots-portrait.png" | "malfoid-portrait.png" => file(&app, &name, "image/png").await,
         "drop46-legendary.mp3" | "drop46-mythic.mp3" | "drop46-arcane.mp3" | "drop46-beyond.mp3" | "drop46-summonGold.mp3" | "drop46-summonWand.mp3" | "drop46-summonPurple.mp3" | "drop46-summonBlue.mp3" | "drop46-summonPet.mp3" | "drop46-summonStar.mp3" | "drop46-summonBook.mp3" |
         "menu-ambient.mp3" | "case-opening.mp3" | "case-secret.mp3" =>
             file(&app, &name, "audio/mpeg").await,
-        "case-secret-explosion.mp4" => file(&app, &name, "video/mp4").await,
+        "case-secret-explosion.mp4" | "snow-motion46.mp4" => file(&app, &name, "video/mp4").await,
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -306,7 +307,8 @@ async fn edition46(State(app):State<App>,headers:HeaderMap,Json(body):Json<Value
     if matches!(action,"work"|"daily"){check_game_channel(&app.data,&s,action)?;}
     let mut v=crate::v46::request(&app.data.db,s.wallet(&app.data),&app.data.economy,&body).map_err(failed)?;
     if let Some(reason)=v["error"].as_str(){return Err(json_error(reason,StatusCode::CONFLICT));}
-    if v["draws"].as_array().is_some_and(|items|items.iter().any(|d|d["id"]==2)) {
+    if v["discovered_pets"].as_array().is_some_and(|items|items.iter().any(|d|d=="stellochka"))
+        || v["draws"].as_array().is_some_and(|items|items.iter().any(|d|d["id"]==2)) {
         if let Some(art)=pets::secret_pet_art(&app.data).await {
             v["sprite"]=json!(base64::engine::general_purpose::STANDARD.encode(art));
         }
@@ -440,15 +442,20 @@ fn case_pet(pet: &pets::Species) -> Value {
 
 fn public_case_pet(pet: &pets::Species) -> Value {
     if pet.special() {
-        json!({ "name": format!("{} питомец",pets::rarity_of(pet).name), "rarity": pet.rarity, "emoji": "?" })
+        json!({ "name": format!("{} питомец",pets::rarity_of(pet).name), "rarity": pet.rarity, "mask":crate::pets46::mask(pet),"emoji": "?" })
     } else {
         case_pet(pet)
     }
 }
 
-fn inventory_full(data: &crate::Data, session: &Session) -> Result<bool, Response> {
+fn inventory_usage(data: &crate::Data, session: &Session) -> Result<(i64,i64), Response> {
     let count = crate::db::Database::pet_count_on(&data.db.lock(), session.guild, session.user).map_err(failed)?;
-    Ok(count >= crate::pets46::capacity(&data.db.lock(),session.guild,session.user,data.pets.max_pets).map_err(failed)?)
+    let cap = crate::pets46::capacity(&data.db.lock(),session.guild,session.user,data.pets.max_pets).map_err(failed)?;
+    Ok((count,cap))
+}
+fn inventory_full(data: &crate::Data, session: &Session) -> Result<bool, Response> {
+    let (count,cap)=inventory_usage(data,session)?;
+    Ok(count>=cap)
 }
 
 async fn cases_catalogue(State(app): State<App>, headers: HeaderMap) -> Reply {
@@ -469,6 +476,7 @@ async fn cases_catalogue(State(app): State<App>, headers: HeaderMap) -> Reply {
             let mut item=case_pet(pet);
             let count=pets::SPECIES.iter().filter(|s|s.rarity==pet.rarity).count();
             item["chance"]=json!(pets::rarity_of(pet).chances[case as usize]/count as f64);
+            item["income_per_hour"]=json!(pets::income(pet,1));
             let unlocked:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM pet_album WHERE guild_id=? AND user_id=? AND species=?)",rusqlite::params![session.guild as i64,session.user as i64,pet.key],|r|r.get(0))?;
             item["hidden"]=json!(pet.special() && !unlocked);
             Ok(item)
@@ -482,10 +490,11 @@ async fn cases_catalogue(State(app): State<App>, headers: HeaderMap) -> Reply {
             "pets": pets,
         }))
     }).collect::<rusqlite::Result<Vec<_>>>().map_err(failed)?;
+    let (count,cap)=inventory_usage(&app.data,&session)?;
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({
         "name": session.name, "balance": crate::text::number(balance), "cases": cases,
         "secret_unlocked": secret_unlocked, "secret_sprite": secret_sprite,
-        "inventory_full": inventory_full(&app.data, &session)?,
+        "inventory_full": count>=cap, "inventory_count":count,"inventory_capacity":cap,
     }))).into_response())
 }
 
@@ -499,25 +508,31 @@ async fn cases_open(State(app): State<App>, headers: HeaderMap, Json(body): Json
     let price = body.get("expected_price").and_then(Value::as_str).and_then(|price| price.parse::<i64>().ok())
         .filter(|price| *price > 0).ok_or_else(bad)?;
 
+    let options = pets::BatchOptions {
+        count: body.get("count").map_or(Some(1), Value::as_i64).filter(|n|(1..=10).contains(n)).ok_or_else(bad)?,
+        fast: body.get("fast").map_or(Some(false), Value::as_bool).ok_or_else(bad)?,
+        finish: body.get("finish").map_or(Some(false), Value::as_bool).ok_or_else(bad)?,
+    };
     let (_, session) = app.authorized(&headers, Some("case"), true).await?;
     let wallet = session.wallet(&app.data);
-    let opening = pets::buy_case(&app.data.db, wallet, &session.face, &app.data.pets, kind,
-        Some(pets::CaseRequest { id, price }))
-        .map_err(failed)?;
-    let full = inventory_full(&app.data, &session)?;
-    let (pet, balance) = opening.map_err(|message| json_error(
-        if full { "у вас полный склад, продайте лишних питомцев" } else { &message },
-        StatusCode::CONFLICT,
-    ))?;
-    let mut response = json!({
-        "pet": case_pet(pet),
-        "pity":crate::pets46::progress(&app.data.db.lock(),session.guild,session.user,kind).map_err(failed)?,
-        "balance": crate::text::number(balance),
+    let batch = pets::buy_cases(&app.data.db, wallet, &session.face, &app.data.pets, kind,
+        Some(pets::CaseRequest { id, price }),options).map_err(failed)?
+        .map_err(|message| json_error(&message,StatusCode::CONFLICT))?;
+    let (count,cap)=inventory_usage(&app.data,&session)?;
+    let results=batch.items.iter().map(|&(pet,recycled)| json!({
+        "pet": case_pet(pet), "recycled":recycled,
         "income": format!("{}/ч", crate::text::money_text(pets::income(pet, 1))),
         "sale_price": crate::text::money_text(pets::value(pet, 1)),
-        "inventory_full": full,
-    });
-    if pet.key == "stellochka" {
+    })).collect::<Vec<_>>();
+    let mut response=results[0].clone();
+    response["results"]=json!(results);
+    response["auto_pending"]=json!(batch.pending);
+    response["balance"]=json!(crate::text::number(batch.balance));
+    response["pity"]=crate::pets46::progress(&app.data.db.lock(),session.guild,session.user,kind).map_err(failed)?;
+    response["inventory_full"]=json!(count>=cap);
+    response["inventory_count"]=json!(count);
+    response["inventory_capacity"]=json!(cap);
+    if batch.items.iter().any(|(pet,_)|pet.key=="stellochka") {
         if let Some(art) = pets::secret_pet_art(&app.data).await {
             response["sprite"] = json!(base64::engine::general_purpose::STANDARD.encode(art));
         }
@@ -531,8 +546,11 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
     let owned = app.data.db.user_pets(session.guild, session.user).map_err(failed)?;
     let capacity=crate::pets46::capacity(&app.data.db.lock(),session.guild,session.user,app.data.pets.max_pets).map_err(failed)?;
     let full = owned.len() as i64 >= capacity;
+    let premium=crate::v46::premium(&app.data.db.lock(),session.guild,session.user).map_err(failed)?;
     let owned = pets::sorted_pets(owned);
-    let perks=crate::summon46::benefits(&app.data.db.lock(),session.guild,session.user).map_err(failed)?;
+    let (perks,cap_hours)=crate::summon46::pet_terms(&app.data.db.lock(),session.guild,session.user,app.data.pets.collect_cap_hours).map_err(failed)?;
+    let pending_payout=perks.income(pets::pending_total(&owned,crate::db::now(),cap_hours).map_err(failed)?);
+    let vouchers=crate::styles46::vouchers(&app.data.db.lock(),session.guild,session.user).map_err(failed)?;
     let hourly_income: i128 = owned.iter().filter(|(pet, _)| pet.inactive_since.is_none())
         .map(|(pet, species)| i128::from(perks.income(pets::income(species, pet.level)))).sum();
     let album: Vec<Value> = {
@@ -542,19 +560,24 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(failed)?.iter()
             .filter_map(|key| pets::find_species(key)).map(case_pet).collect()
     };
-    let secret_sprite = if album.iter().any(|pet| pet["rarity"] == "secret") {
+    let secret_sprite = if album.iter().any(|pet| pet["key"] == "stellochka") {
         pets::secret_pet_art(&app.data).await.map(|art| base64::engine::general_purpose::STANDARD.encode(art))
     } else {
         None
     };
-    let animals: Vec<_> = owned.iter().map(|(pet, species)| {
+    let db=app.data.db.lock();
+    let animals = owned.iter().map(|(pet, species)| ->rusqlite::Result<Value> {
+        let bound:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM v46_bound WHERE g=? AND u=? AND pet=?)",
+            [session.guild as i64,session.user as i64,pet.id],|r|r.get(0))?;
+        let locked=crate::pets46::locked(&db,session.guild,session.user,pet.id)?;
         let level = pet.level.max(1);
         let active = pet.inactive_since.is_none();
         let income_rate = perks.income(pets::income(species, level));
         let upgrade_price = (level < pets::MAX_PET_LEVEL)
             .then(|| crate::text::money_text(perks.feed(pets::feed_cost(species, level))));
-        json!({
-            "id": pet.id.to_string(),
+        Ok(json!({
+            "id": pet.id.to_string(),"bound":bound,"locked":locked,
+            "feed_cost":(level<pets::MAX_PET_LEVEL).then(||perks.feed(pets::feed_cost(species,level))),
             "pet": case_pet(species),
             "level": level.to_string(),
             "active": active,
@@ -562,16 +585,17 @@ async fn cases_inventory(State(app): State<App>, headers: HeaderMap) -> Reply {
             "income_rate": format!("{}/ч", crate::text::money_text(income_rate)),
             "upgrade_price": upgrade_price,
             "sale_price": pets::value(species, level).to_string(),
-        })
-    }).collect();
+        }))
+    }).collect::<rusqlite::Result<Vec<_>>>().map_err(failed)?;
+    drop(db);
     let targets: Vec<_> = pets::SPECIES.iter().filter(|species| !species.special()).map(|species| json!({
         "pet": case_pet(species), "sale_price": pets::value(species, 1).to_string(),
         "income": format!("{}/ч", crate::text::money_text(pets::income(species, 1))),
     })).collect();
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({
         "album": album, "pets": animals, "balance": crate::text::number(balance), "secret_sprite": secret_sprite,
-        "hourly_income": hourly_income.to_string(),
-        "inventory_full": full, "capacity": capacity, "active_limit": pets::ACTIVE_PET_LIMIT,
+        "hourly_income": hourly_income.to_string(),"pending_payout":pending_payout.to_string(),"cap_hours":cap_hours,"vouchers":vouchers,
+        "inventory_full": full, "capacity": capacity, "active_limit": pets::ACTIVE_PET_LIMIT, "premium":premium,
         "upgrade_targets": targets,
     }))).into_response())
 }
@@ -589,6 +613,7 @@ async fn cases_leaderboard(State(app): State<App>, headers: HeaderMap) -> Reply 
         json!({
             "id": player.user.to_string(), "name": player.name, "me": player.user == session.user,
             "xp": player.xp.to_string(), "chat_level": chat_level,
+            "premium":player.premium,"display_color":player.display_color,"glow":player.glow,
             "income": player.hourly_income.to_string(), "balance": player.balance.to_string(), "pets": best_pets,
         })
     }).collect();
@@ -635,7 +660,12 @@ async fn cases_pet_upgrade(State(app): State<App>, headers: HeaderMap, Json(body
     };
     let stakes = pet_stake_selection(entries).ok_or_else(bad)?;
     let target = body.get("target").and_then(Value::as_str).and_then(pets::find_species).ok_or_else(bad)?;
+    let fast=match body.get("fast"){None=>false,Some(value)=>value.as_bool().ok_or_else(bad)?};
     let (_, session) = app.authorized(&headers, Some("case"), true).await?;
+    if fast && !crate::v46::premium(&app.data.db.lock(),session.guild,session.user).map_err(failed)? {
+        return Err(json_error("Быстрый апгрейд доступен с Premium.", StatusCode::FORBIDDEN));
+    }
+
     let result = pets::upgrade_pet(&app.data.db, session.wallet(&app.data), &session.face, &stakes, target,
         app.data.pets.collect_cap_hours, || rand::random_range(0..pets::UPGRADE_SCALE))
         .map_err(failed)?.map_err(|message| json_error(message, StatusCode::CONFLICT))?;
@@ -718,7 +748,8 @@ async fn cases_inventory_upgrade(State(app): State<App>, headers: HeaderMap, Jso
     let id = body.get("id").and_then(positive_integer).ok_or_else(bad)?;
     let level = body.get("level").and_then(positive_integer).ok_or_else(bad)?;
     let (_, session) = app.authorized(&headers, Some("pet_feed"), true).await?;
-    let result = pets::feed_owned_pet(&app.data.db, session.wallet(&app.data), id, &app.data.pets, Some(level))
+    let voucher=body.get("voucher").map(|v|v.as_i64().filter(|n|matches!(n,2000|10000)).ok_or_else(bad)).transpose()?;
+    let result = pets::feed_with_voucher(&app.data.db, session.wallet(&app.data), id, &app.data.pets, Some(level),voucher)
         .map_err(failed)?.map_err(|message| json_error(&message, StatusCode::CONFLICT))?;
     Ok(Json(json!({
         "name": result.species.name,
@@ -729,6 +760,15 @@ async fn cases_inventory_upgrade(State(app): State<App>, headers: HeaderMap, Jso
 
 async fn cases_inventory_sell(State(app): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Reply {
     let bad = || json_error("Выбери питомцев для продажи.", StatusCode::BAD_REQUEST);
+    if body.get("release").is_some() {
+        let id=body.get("release").and_then(positive_integer).ok_or_else(bad)?;
+        if body.get("ids").is_some() {return Err(bad());}
+        let (_,session)=app.authorized(&headers,Some("pet_sell"),true).await?;
+        if !pets::release_bound(&app.data.db,session.wallet(&app.data),id).map_err(failed)? {
+            return Err(json_error("Можно освободить только неактивную привязанную копию без защиты.",StatusCode::CONFLICT));
+        }
+        return Ok(private_json(json!({"released":true})));
+    }
     let list = body.get("ids").and_then(Value::as_array).filter(|list| !list.is_empty()).ok_or_else(bad)?;
     let ids = list.iter().map(positive_integer).collect::<Option<BTreeSet<_>>>().ok_or_else(bad)?;
     if ids.len() != list.len() {
@@ -787,7 +827,8 @@ async fn cases_history(State(app): State<App>, headers: HeaderMap) -> Reply {
         }
         Some(event)
     }).collect();
-    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(json!({ "openings": openings }))).into_response())
+    let personal=crate::pets46::personal_history(&app.data.db.lock(),session.wallet(&app.data)).map_err(failed)?;
+    Ok(private_json(json!({"openings":openings,"personal":personal})))
 }
 
 async fn cases_history_avatar(State(app): State<App>, Path(file): Path<String>, headers: HeaderMap) -> Reply {

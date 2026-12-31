@@ -146,10 +146,19 @@ pub fn apply(tx: &Transaction, w: Wallet, action: &str, b: &Value, now: i64) -> 
         b["before"].as_i64().unwrap_or(i64::MAX),
         b["pos"].as_i64().unwrap_or(0),
     );
+    // The album, not the current banner or another secret, is the source of discovery.
+    let mut discovered_pets = Vec::new();
+    for key in ["stellochka", "onyx", "huang"] {
+        let discovered: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pet_album WHERE guild_id=? AND user_id=? AND species=?)",
+            rusqlite::params![w.guild as i64, w.user as i64, key], |row| row.get(0),
+        )?;
+        if discovered { discovered_pets.push(key); }
+    }
     Ok(
         json!({"names":NAMES,"start":start,"end":start.map(|t|t+60*DAY),"active":active,
         "lines":[p.lines[0].view(0),p.lines[1].view(1)],"keys":p.keys,"rates":p.rates(),"due":p.due(),
-        "draws":draws,"queue":db.queue()?,"history":db.history(k,before)?}),
+        "reading_room":crate::bank46::reading_room(tx,w.guild as i64)?,"discovered_pets":discovered_pets,"draws":draws,"queue":db.queue()?,"history":db.history(k,before)?}),
     )
 }
 #[cfg(test)]

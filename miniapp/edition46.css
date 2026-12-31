@@ -1,14 +1,10 @@
-.m46bar,.m46row,.m46balance,.m46>header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.m46bar[hidden]{display:none!important}
-.m46bar {margin:14px 0}
-.m46 button,.m46bar button,.m46workshop,.m46 input,.m46 select{
+.m46row,.m46balance,.m46>header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.m46 button,.m46workshop,.m46 input,.m46 select{
  color:#ecf4ef;border:1px solid #35443d;background:#202923;min-width:0;max-width:100%;
  font-weight:600;line-height:1.35;font-family:inherit;font-size:14px;cursor:pointer;border-radius:12px;padding:10px 15px;min-height:42px}
-.m46bar button{display:inline-flex;align-items:center;gap:9px}
-.m46bar i{color:#abebcd;font-style:normal;font-size:18px}
-.m46bar button:hover,.m46 button:enabled:hover,.m46workshop:hover{border-color:#9ee3c3}
-dialog.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;inset:0;margin:auto;background:#101513;width:min(910px,96vw);height:min(820px,94dvh);max-height:94dvh;max-width:100%;padding:clamp(14px,2.4vw,27px);border:1px solid #34463e;border-radius:24px;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin}
-.m46::backdrop{background:#000a;backdrop-filter:blur(8px)}
+.m46 button:enabled:hover,.m46workshop:hover{border-color:#9ee3c3}
+main.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;inset:0;margin:auto;background:#101513;width:min(910px,96vw);height:min(820px,94dvh);max-height:94dvh;max-width:100%;padding:clamp(14px,2.4vw,27px);border:1px solid #34463e;border-radius:24px;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin}
+
 .m46>header,.m46row{justify-content:space-between}
 .m46>header{flex-wrap:nowrap}
 .m46balance{min-width:0}
@@ -52,16 +48,14 @@ dialog.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;
 .m46reward strong{font:100px/1.3 Georgia,serif;color:#f5e4bd}
 .m46stars i{display:inline-block;font:24px/1 serif;color:#ffdf86}
 @media(prefers-reduced-motion:no-preference){
- .m46body>.m46stack,.m46reward.solo>*{animation:m46rise .5s ease both}
+ .m46reward.solo>*{animation:m46rise .5s ease both}
  .m46stars i{animation:m46rise .4s ease both}
  .m46reward.r5.solo{animation:m46light 1s both}
  @keyframes m46rise{from{opacity:0;transform:translateY(12px)}}
  @keyframes m46light{0%{box-shadow:inset 0 0 120px #ffd983;filter:brightness(1.7)}}
 }
 @media(max-width:630px){
- dialog.m46{width:100%;height:100dvh;max-height:100dvh;border:none;border-radius:0;padding:16px 12px}
- .m46bar{gap:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .m46bar button{font-size:13px;padding:9px;justify-content:center}
+ main.m46{width:100%;height:100dvh;max-height:100dvh;border:none;border-radius:0;padding:16px 12px}
  .m46 input,.m46 select{font-size:16px}
  .m46hero:is(.character,.wand,.library){background:linear-gradient(transparent,#0b1115 97%),var(--art) 70% center/cover}
  .m46 .m46hero .m46row button{padding:9px;font-size:13px}
@@ -120,17 +114,6 @@ dialog.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;
 @keyframes spark46{0%,40%{opacity:0;transform:scale(.04)}75%{opacity:.94;transform:scale(.58)}100%{opacity:.05;transform:scale(2.4)}}
 .m46art{display:grid;place-items:center;width:100%;min-width:0}
 .m46art img.portrait{aspect-ratio:1;object-fit:cover;border-radius:50%;width:auto;max-height:min(180px,30dvh);border:2px solid #ffebba}
-.m46results{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-.m46results:has(>:only-child){grid-template-columns:minmax(0,380px);justify-content:center}
-.m46results .m46reward{grid-template-rows:105px 20px auto minmax(18px,1fr);align-content:start;padding:9px;min-width:0;gap:6px}
-.m46results .m46art{height:100%}
-.m46results .m46art img,.m46results .m46art strong{height:auto;max-height:100px;font-size:54px}
-.m46results .m46stars{white-space:nowrap;line-height:1}
-.m46results .m46stars i{font-size:clamp(12px,2.4vw,16px)}
-.m46results h3{font-size:14px}
-.m46results small{font-size:12px}
-@media(max-width:680px){.m46results{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.m46results .m46reward{padding:6px;grid-template-rows:80px 15px auto minmax(16px,1fr)}.m46results .m46art img{max-height:78px}.m46results h3{font-size:12px}}
-@media(max-width:355px){.m46results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.m46reward.solo .m46art{animation:appear46 .84s cubic-bezier(.15,.55,.18,1) both}@keyframes appear46{from{transform:scale(.88);filter:brightness(.04) blur(4px);opacity:.5}to{transform:scale(1);filter:brightness(1)}}}
 
 /* Each local panorama occupies one of four rows in its atlas. */
@@ -138,7 +121,7 @@ dialog.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;
 .m46 .m46hero.tasks{--slice:0%}
 .m46 .m46hero:is(.library,.tasks):before{content:"";position:absolute;inset:0;background:linear-gradient(98deg,#0d1817ed,#0d181787 55%,#0d181725),var(--art) 78% var(--slice)/max(100%,1080px) 400% no-repeat;z-index:-1}
 .m46 .m46hero.tasks:before{background-size:cover,max(100%,590px) 400%;background-position:center,85% var(--slice)}
-.m46scenery{display:block;width:100%;aspect-ratio:4.03;box-shadow:0 6px 25px #070d18a8;border:1px solid #fff9;border-radius:6px;overflow:hidden;background:var(--art) center var(--slice)/100% 400% no-repeat}
+.m46scenery{display:block;width:100%;aspect-ratio:4.03;box-shadow:0 6px 25px #070d18a8;border:1px solid #fff9;border-radius:6px;overflow:hidden;background:center var(--slice)/100% 400% no-repeat}
 .m46rim{position:relative;display:grid;place-items:center;aspect-ratio:1;width:min(78%,78px);border:4px double currentColor;color:#dbecff;box-shadow:inset 0 0 18px #204775,0 1px 5px #01061388;background:#192e4c;border-radius:50%;container-type:inline-size}
 .m46rim:before{content:"";position:absolute;inset:5%;border:1px solid currentColor;transform:rotate(22.5deg);border-radius:26%}
 .m46rim b{position:absolute;transform:rotate(var(--angle)) translateY(-53cqw);font-size:19cqw;text-shadow:0 1px 4px #050921}
@@ -148,7 +131,7 @@ dialog.m46{color-scheme:dark;box-sizing:border-box;color:#f5f8f6;position:fixed;
 .m46reward.solo .m46rim{width:min(70%,245px)}
 
 /* The folio uses the actual summon art, with a different crop on narrow screens. */
-dialog.m46[data-folio]:not([data-folio=""]){
+main.m46[data-folio]:not([data-folio=""]){
   width:min(1550px,98vw);height:min(1040px,96dvh);max-height:96dvh;padding:0;
   background:radial-gradient(ellipse at 48% 52%,#286357,#0f3338 44%,#041518 85%);isolation:isolate
 }
@@ -267,3 +250,1194 @@ dialog.m46[data-folio]:not([data-folio=""]){
 .bank46card .m46row{width:100%;letter-spacing:.04em}
 .bank46card strong{font:600 clamp(21px,4vw,36px)/1.1 system-ui,sans-serif;letter-spacing:-.04em}
 .bank46chip{width:39px;height:29px;border-radius:6px;border:1px solid #fff9;background:linear-gradient(90deg,transparent 28%,#775427 29% 31%,transparent 32% 67%,#775427 68% 70%,transparent 71%),linear-gradient(transparent 46%,#775427 47% 50%,transparent 51%),linear-gradient(120deg,#c2945c,#ffefbb,#b18e5a)}
+
+/* Edition 46 · Задания */
+.m46 .tasksPage46 .taskLayout46{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(316px,1fr);align-items:start;gap:20px}
+.m46 .tasksPage46 .taskMain46,.m46 .tasksPage46 .taskRail46,.m46 .tasksPage46 .taskList46,.m46 .tasksPage46 .taskSummary46,.m46 .tasksPage46 .taskText46,.m46 .tasksPage46 .milestones46,.m46 .tasksPage46 .dailyBonus46,.m46 .tasksPage46 .goalName46{display:grid;min-width:0;gap:16px}
+.m46 .tasksPage46 .taskList46{gap:12px}
+.m46 .tasksPage46 .taskHero46,.m46 .tasksPage46 .taskRow46,.m46 .tasksPage46 .milestones46,.m46 .tasksPage46 .dailyBonus46,.m46 .tasksPage46 .assignment46{border-radius:19px;border:1px solid #314038;background:#181e1b;padding:21px}
+.m46 .tasksPage46 .taskHero46{display:flex;align-items:center;gap:22px;position:relative;overflow:hidden;isolation:isolate;border-color:#366654;background:radial-gradient(ellipse at 92% 142%,#519b7369,transparent 58%),linear-gradient(112deg,#152f27,#113c35 68%,#1d4b44);min-height:152px}
+.m46 .tasksPage46 .taskHero46:after,.m46 .tasksPage46 .taskHero46:before{content:"";position:absolute;z-index:-1;pointer-events:none;right:5%;top:-90px;width:210px;height:340px;transform:rotate(39deg);border-radius:50%;border:1px solid #efffd735;box-shadow:0 0 0 13px #d5fdd10a,0 0 0 32px #d5fdd10a,0 0 0 58px #d5fdd109}
+.m46 .tasksPage46 .taskHero46:after{transform:rotate(-39deg);background:radial-gradient(circle at 8% 50%,#fff5b4 0 2px,transparent 3px),radial-gradient(circle at 86% 37%,#fffde0 0 3px,transparent 4px)}
+.m46 .tasksPage46 .taskDial46{padding:5px;border-radius:50%;width:102px;height:102px;flex:none;background:conic-gradient(#a1edc6 var(--fill),#ffffff1a 0)}
+.m46 .tasksPage46 .dialCore46{height:100%;border-radius:50%;display:grid;justify-items:center;align-content:center;gap:7px;background:#16372e;color:#b1f0d7;font-size:19px}
+.m46 .tasksPage46 .taskSummary46{gap:8px}
+.m46 .tasksPage46 .taskSummary46 h2{font-size:clamp(23px,2.1vw,34px);line-height:1.13;letter-spacing:-.04em}
+.m46 .tasksPage46 .taskSummary46 small{color:#b9daca}
+.m46 .tasksPage46 .taskSummary46 .m46row{gap:9px}
+.m46 .tasksPage46 .taskRow46{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:'icon text amount' '. actions actions';align-items:start;gap:13px 15px}
+.m46 .tasksPage46 .taskIcon46{display:grid;place-items:center;grid-area:icon;border-radius:15px;width:46px;height:46px;background:#273a34;color:#a1e7c7}
+.m46 .tasksPage46 .taskRow46:nth-of-type(3) .taskIcon46{background:#332f41;color:#c5bafa}
+.m46 .tasksPage46 .taskRow46:nth-of-type(4) .taskIcon46{background:#413427;color:#f7d693}
+.m46 .tasksPage46 .taskText46{gap:6px;grid-area:text;text-wrap:pretty}
+.m46 .tasksPage46 .taskText46>b{font-size:17px}
+.m46 .tasksPage46 .taskProgress46{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.m46 .tasksPage46 .taskProgress46 progress{height:6px}
+.m46 .tasksPage46 .taskProgress46 small{font-variant-numeric:tabular-nums}
+.m46 .tasksPage46 .taskAmount46{grid-area:amount;padding:5px 9px;border-radius:9px;background:#7683cf19;color:#cbd5ff}
+.m46 .tasksPage46 .taskActions46{grid-area:actions;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+.m46 .tasksPage46 .taskActions46 .green{display:inline-flex;gap:5px;align-items:center;font-size:13px}
+.m46 .tasksPage46 .bt.swapTask46{background:none;color:#b3beb9;border-color:transparent}
+.m46 .tasksPage46 .bt.swapTask46:hover:enabled{color:white;background:#2c3b35}
+.m46 .tasksPage46 .taskDone46{border-color:#355445;background:#18251f}
+.m46 .tasksPage46 .taskDone46 .taskIcon46{background:#253d2f!important;color:#a1edc6!important}
+.m46 .tasksPage46 .dailyBonus46{background:linear-gradient(125deg,#28271f,#1c211d);border-color:#494739}
+.m46 .tasksPage46 .dailyBonus46>.m46row>svg{color:#f3cd88;flex:none}
+.m46 .tasksPage46 .dailyBonus46 .bt.ok:enabled{background:#f1d49a}
+.m46 .tasksPage46 .milestones46{gap:8px}
+.m46 .tasksPage46 .milestone46{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #ffffff0f;color:#c5cdc9;font-size:14px}
+.m46 .tasksPage46 .goalName46{gap:3px}
+.m46 .tasksPage46 .goalName46 small{font-size:12px;line-height:1.35}
+.m46 .tasksPage46 .milestone46>svg{color:#80938b}
+.m46 .tasksPage46 .milestone46:last-child{border:0}
+.m46 .tasksPage46 .upcoming46{padding:12px 9px;margin:0 -9px;background:#273e32;color:#d1ffe1;border-radius:11px}
+.m46 .tasksPage46 .upcoming46>svg,.m46 .tasksPage46 .reached46>svg{color:#91d6ad}
+.m46 .tasksPage46 .assignment46{display:flex;align-items:flex-start;gap:20px}
+.m46 .tasksPage46 .assignment46 .face{flex:none}
+.m46 .tasksPage46 .assignment46>.m46stack{flex:1}
+@media(max-width:1110px){
+.m46 .tasksPage46 .taskLayout46{grid-template-columns:minmax(0,1fr)}
+.m46 .tasksPage46 .taskRail46{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:start}}
+@media(max-width:740px){
+.m46 .tasksPage46 .taskLayout46,.m46 .tasksPage46 .taskMain46,.m46 .tasksPage46 .taskRail46{gap:14px}
+.m46 .tasksPage46 .taskRail46{grid-template-columns:minmax(0,1fr)}
+.m46 .tasksPage46 .taskHero46,.m46 .tasksPage46 .taskRow46,.m46 .tasksPage46 .dailyBonus46,.m46 .tasksPage46 .assignment46,.m46 .tasksPage46 .milestones46{padding:15px;border-radius:16px}
+.m46 .tasksPage46 .taskHero46{min-height:126px;gap:14px}
+.m46 .tasksPage46 .taskDial46{width:74px;height:74px;padding:4px}
+.m46 .tasksPage46 .dialCore46{font-size:14px}
+.m46 .tasksPage46 .taskHero46:after,.m46 .tasksPage46 .taskHero46:before{right:-135px}
+.m46 .tasksPage46 .taskSummary46 h2{font-size:22px}
+.m46 .tasksPage46 .taskRow46{grid-template-areas:'icon text amount' 'actions actions actions';gap:12px 8px}
+.m46 .tasksPage46 .taskIcon46{width:33px;height:33px;border-radius:11px}
+.m46 .tasksPage46 .taskIcon46 svg{width:18px}
+.m46 .tasksPage46 .taskText46>b{font-size:15px}
+.m46 .tasksPage46 .taskAmount46{font-size:13px;padding:5px}
+.m46 .tasksPage46 .taskList46>.m46row>small{font-size:12px}
+.m46 .tasksPage46 .taskList46>.m46row>small:last-child{white-space:nowrap}
+.m46 .tasksPage46 .assignment46{flex-direction:column}
+.m46 .tasksPage46 .assignment46>.m46stack{width:100%}
+}
+.m46 .tasksPage46 .dailyBonus46.workCard46{background:linear-gradient(120deg,#172e2a,#17221f);border-color:#304e46;gap:13px}
+.m46 .tasksPage46 .dailyBonus46.workCard46>.m46row>svg{color:#8fdbca}
+.m46 .tasksPage46 .dailyBonus46.workCard46 .bt.ok:enabled{background:#a1edc6}
+
+
+/* Edition 46 · Банк */
+.m46 .bankPage46 .finance46,.m46 .bankPage46 .financeBody46{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
+.m46 .bankPage46 .finance46{--finLine:#303b36;--finCard:#191e1b;--finFaint:#a5b6ae;--finLight:#a8e7c7;--finGap:clamp(12px,1.3vw,20px);gap:24px}
+.m46 .bankPage46 .financeTabs46{display:flex;align-items:center;gap:4px;padding:0 0 7px;border-bottom:1px solid var(--finLine);overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#40564c transparent}
+.m46 .bankPage46 .financeTabs46::-webkit-scrollbar{height:3px}
+.m46 .bankPage46 .financeTabs46::-webkit-scrollbar-thumb{background:#40564c}
+.m46 .bankPage46 .financeTabs46 .bt{flex-shrink:0;gap:8px;white-space:nowrap;position:relative;background:transparent;border:none;border-radius:10px;padding:10px clamp(9px,.8vw,15px);color:var(--finFaint);font-size:13px;font-weight:690}
+.m46 .bankPage46 .financeTabs46 .bt:hover{color:white;background:#202924}
+.m46 .bankPage46 .financeTabs46 .bt.current{background:#263e34;--slideColor46:#263e34;color:#b1efcf}
+.m46 .bankPage46 .financeTabs46 .bt:focus-visible{outline-offset:-2px}
+.m46 .bankPage46 .financeBody46,.m46 .bankPage46 .finance46 .cols,.m46 .bankPage46 .bankTop{gap:var(--finGap)}
+.m46 .bankPage46 .finHeading46,.m46 .bankPage46 .finActions46,.m46 .bankPage46 .finFast46,.m46 .bankPage46 .finScore46{display:flex;align-items:center;gap:10px}
+.m46 .bankPage46 .finHeading46{justify-content:space-between;flex-wrap:wrap}
+.m46 .bankPage46 .finHeading46>.m46row{font-size:17px;flex-wrap:wrap}
+.m46 .bankPage46 .finHeading46 svg,.m46 .bankPage46 .finBoard46 h2+svg,.m46 .bankPage46 .finLink46.bt,.m46 .bankPage46 .finBoard46>.m46row>.m46row>svg{color:var(--finLight)}
+.m46 .bankPage46 .finBoard46,.m46 .bankPage46 .finCell46,.m46 .bankPage46 .finFast46.bt,.m46 .bankPage46 .finance46 .cols>.box,.m46 .bankPage46 .finance46 .plasticDesk{background:var(--finCard);border:1px solid var(--finLine);border-radius:18px;padding:clamp(16px,1.6vw,26px)}
+.m46 .bankPage46 .finBoard46,.m46 .bankPage46 .finCell46,.m46 .bankPage46 .finQuote46,.m46 .bankPage46 .finContract46{display:flex;flex-direction:column;gap:16px}
+.m46 .bankPage46 .finBoard46 .m46row,.m46 .bankPage46 .finance46 .line>.m46row,.m46 .bankPage46 .finance46 .cols>.box>.m46row{flex-wrap:wrap}
+.m46 .bankPage46 .finance46 .finBoard46>.m46row>.m46row{gap:9px}
+.m46 .bankPage46 .finBoard46 h2,.m46 .bankPage46 .finance46 .cols h2{font-size:clamp(17px,1.4vw,21px);line-height:1.28;overflow-wrap:anywhere}
+.m46 .bankPage46 .finBoard46 small,.m46 .bankPage46 .finance46 .cols small,.m46 .bankPage46 .finCell46 small{color:var(--finFaint);line-height:1.5}
+.m46 .bankPage46 .finBoard46 .finNumber46,.m46 .bankPage46 .finCell46 .finNumber46{font-size:clamp(23px,2.14vw,34px);font-weight:805;line-height:1.14;letter-spacing:-.043em;font-variant-numeric:tabular-nums}
+.m46 .bankPage46 .finCell46 .finNumber46{font-size:clamp(21px,1.8vw,29px)}
+.m46 .bankPage46 .finMetrics46,.m46 .bankPage46 .finWide46,.m46 .bankPage46 .finJumps46,.m46 .bankPage46 .financePanels46,.m46 .bankPage46 .finGoals46{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--finGap)}
+.m46 .bankPage46 .finMetrics46 .finCell46{gap:7px;padding:clamp(14px,1.28vw,22px);background:linear-gradient(112deg,#1c231f,#171d1a)}
+.m46 .bankPage46 .finWide46{grid-template-columns:minmax(0,1.56fr) minmax(330px,1fr)}
+.m46 .bankPage46 .financePanels46{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.m46 .bankPage46 .finGoals46{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.m46 .bankPage46 .finIcon46{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,transparent)}
+.m46 .bankPage46 .finBar46,.m46 .bankPage46 .rankMark46{display:flex;height:12px;border-radius:20px;overflow:hidden;background:#323d37}
+.m46 .bankPage46 .finBar46{margin:8px 0}
+.m46 .bankPage46 .finBar46 i{height:100%}
+.m46 .bankPage46 .finPoint46{width:9px;height:9px;display:inline-block;border-radius:50%;flex:none}
+.m46 .bankPage46 .finBoard46>.bt:last-child:not(.mini){margin-top:auto}
+.m46 .bankPage46 .finBoard46>.line{padding-top:15px}
+.m46 .bankPage46 .finBoard46 .line>.m46row{align-items:center;row-gap:5px}
+.m46 .bankPage46 .finBoard46>.strip{max-width:100%}
+.m46 .bankPage46 .finBoard46 .field{flex:none}
+.m46 .bankPage46 .finBoard46 .field .in{max-width:100%;width:100%;flex:none}
+.m46 .bankPage46 .finQuote46,.m46 .bankPage46 .finContract46{gap:12px;padding:18px;border:1px solid #35443e;border-radius:14px;background:#141a17}
+.m46 .bankPage46 .finQuote46{background:linear-gradient(125deg,#203b30,#1b2b24);border-color:#375949;gap:8px}
+.m46 .bankPage46 .finQuote46 .finNumber46{color:#c1f4d9}
+.m46 .bankPage46 .finBoard46 #finHint46{color:#ffb5a2}
+.m46 .bankPage46 .finBoard46 #finHint46:empty{display:none}
+.m46 .bankPage46 .finJumps46{grid-template-columns:repeat(3,minmax(0,1fr))}
+.m46 .bankPage46 .finFast46.bt{gap:14px;text-align:left;justify-content:flex-start;padding:18px;display:flex}
+.m46 .bankPage46 .finFast46.bt:hover{border-color:#64917b;background:#1e2822}
+.m46 .bankPage46 .finFast46.bt>svg{margin-left:auto;color:#bacbbe}
+.m46 .bankPage46 .finFastText46{display:grid;gap:4px}
+.m46 .bankPage46 .finFastText46 b{font-size:16px}
+.m46 .bankPage46 .finFastText46 small{font-size:12px}
+.m46 .bankPage46 .finance46 .plasticDesk{background:radial-gradient(ellipse at 42% 42%,#284137,#151d19 78%);perspective:none}
+.m46 .bankPage46 .finAssets46{display:grid;grid-template-columns:minmax(88px,29%) minmax(0,1fr);align-items:center;gap:clamp(14px,2vw,35px);margin:auto 0}
+.m46 .bankPage46 .finRing46{border-radius:50%;width:100%;max-width:150px;aspect-ratio:1;display:grid;place-items:center;background:conic-gradient(#9ce4bf 0 var(--a),#aeafff var(--a) var(--b),var(--rest) var(--b) 100%)}
+.m46 .bankPage46 .finRingCore46{width:78%;height:78%;background:#191e1b;color:#b3c5bc;border-radius:50%;display:grid;place-items:center}
+.m46 .bankPage46 .finLegend46{display:grid;gap:12px}
+.m46 .bankPage46 .finLegend46 .m46row{gap:6px}
+.m46 .bankPage46 .finLegend46 b{white-space:nowrap}
+.m46 .bankPage46 .finActions46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.m46 .bankPage46 .finActions46 .bt{padding:10px 6px;gap:7px}
+.m46 .bankPage46 .finGauge46{height:9px;border-radius:20px;background:linear-gradient(to right,#ea9074,#f8cc77 38%,#b4e5ac 66%,#70c8ac);position:relative;margin:0 6px}
+.m46 .bankPage46 .finGauge46 i{position:absolute;top:50%;width:17px;height:17px;translate:-50% -50%;border:4px solid white;border-radius:50%;background:#111c17;box-shadow:0 0 0 3px #15211d}
+.m46 .bankPage46 .finProject46{display:grid;gap:12px;padding:clamp(20px,4vw,68px);border-radius:14px;background:linear-gradient(90deg,#0b201bf5,#0b201b88 50%,transparent),url("library46.webp") center/cover}
+.m46 .bankPage46 .finProject46 progress{max-width:350px}
+.m46 .bankPage46 .finProject46 small{color:#daf2e4}
+
+.m46 :is(.bankPage46,.tasksPage46){min-width:0;container-type:inline-size}
+.m46 :is(.bankPage46,.tasksPage46) *{box-sizing:border-box;min-width:0}
+.m46 :is(.taskTabs46,.bankPage46 .financeTabs46){position:relative;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}
+.m46 .tasksPage46 .taskTabs46{background:#161c19;border:1px solid #303b36;width:fit-content;max-width:100%;padding:4px;border-radius:15px}
+.m46 .tasksPage46 .taskTabs46 button{background:transparent;border:none;white-space:nowrap;flex:none;padding:9px 13px;color:#a5b6ae}
+.m46 .tasksPage46 .taskTabs46 .current{background:#263e34;color:#b1efcf}
+.m46 .tasksPage46 h2{margin:0}
+.m46 .tasksPage46 small{font-size:13px;font-weight:550;color:#a5b6ae}
+.m46 .tasksPage46 .taskIcon46,.m46 .tasksPage46 .dailyBonus46>.m46row{font-size:23px}
+.m46 .tasksPage46 .dailyBonus46>.m46row{justify-content:flex-start;flex-wrap:nowrap}
+.m46 .tasksPage46 .dailyBonus46 .m46stack{gap:3px}
+.m46 .tasksPage46 .taskActions46 button{font-size:13px;padding:7px 12px;min-height:35px}
+.m46 .tasksPage46 .green{color:#a1edc6}
+.m46 .tasksPage46 .taskSummary46>b{color:#cbd5ff}
+.m46 .tasksPage46 .face{width:74px;height:74px;border-radius:50%;object-fit:cover}
+.m46 .bankPage46 .financeTabs46 button{display:inline-flex;align-items:center;min-width:max-content}
+.m46 .bankPage46 .bankTop{display:grid;grid-template-columns:1.1fr 1fr}
+.m46 .bankPage46 .plasticDesk{display:grid;align-content:center;gap:14px}
+.m46 .bankPage46 .plasticDesk>.m46row{justify-content:center;gap:5px}
+.m46 .bankPage46 .plasticDesk>.m46row button{padding:6px 9px;font-size:12px;min-height:32px}
+.m46 .bankPage46 .m46box{background:var(--finCard);border-color:var(--finLine);gap:16px;padding:clamp(16px,1.6vw,26px)}
+.m46 .bankPage46 small{color:var(--finFaint);line-height:1.5}
+.m46 .bankPage46 .finLegend46 .m46row{font-size:14px;flex-wrap:wrap}
+.m46 .bankPage46 .finLegend46 .m46row:before{content:"";width:9px;height:9px;border-radius:50%;background:#9ce4bf}
+.m46 .bankPage46 .finLegend46 .m46row:nth-child(2):before{background:#aeafff}
+.m46 .bankPage46 .finLegend46 .m46row:last-child:before{background:#edc281}
+.m46 .bankPage46 .finLegend46 b{margin-left:auto}
+.m46 .bankPage46 .finFast46:after{content:"›";margin-left:auto;color:var(--finLight);font-size:21px}
+.m46 .bankPage46 .finNumber46{font-size:clamp(23px,2.14vw,34px);font-weight:805;letter-spacing:-.043em}
+@container(max-width:920px){
+ .m46 .bankPage46 .bankTop,.m46 .tasksPage46 .taskLayout46{grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:720px){
+ .m46 .bankPage46 .finJumps46,.m46 .tasksPage46 .taskRail46{grid-template-columns:minmax(0,1fr);gap:9px}
+ .m46 .bankPage46 .financeTabs46 .bt{padding:9px 10px;gap:6px;font-size:12px}
+ .m46 .bankPage46 .finFast46.bt{padding:12px 14px}
+ .m46 .tasksPage46 .taskTabs46 button{padding:7px;font-size:12px}
+}
+
+.m46 :is(.taskTabs46,.financeTabs46) .bt.current.slidingMark46{position:relative;isolation:isolate;overflow:visible;background:transparent;--slideColor46:#263e34}
+.m46 .slidingMark46:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:var(--slideColor46,#294637);z-index:-1;transform-origin:top left;animation:slideMark46 .31s cubic-bezier(.2,.8,.24,1) both}
+@keyframes slideMark46{0%{transform:var(--from46)}100%{transform:none}}
+.m46 .icon46{display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle}
+
+/* Studio/prizes.css · scoped to the live draw result. */
+@keyframes dustpan{to{background-position:0 -120px,0 -173px,0 -206px}}
+@keyframes pulsar{to{opacity:.55;transform:scale(.88)}}
+@keyframes openCard{from{opacity:0;transform:translateY(25px) rotateY(80deg)}to{opacity:1;transform:none}}
+.m46 .summary46 {
+&{position:fixed;inset:0;overflow:auto;z-index:60;isolation:isolate;background:#0b141f;color:#f8f6ed}
+&:before,.constellation{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+&:before{background:linear-gradient(90deg,#0e1728f0,#1318239c,#0c1022e3),url('malfoid46.png') center 53%/cover;filter:blur(20px);opacity:.84}
+.constellation{background:radial-gradient(1.5px 1.5px at 20% 27%,#fff9,transparent),radial-gradient(2px 2px at 75% 55%,#b5faff99,transparent),radial-gradient(1px 1px at 32% 80%,#ffe4b2,transparent);background-size:110px 120px,232px 173px,135px 206px;animation:dustpan 18s linear infinite;mask-image:linear-gradient(#fff 0%,#fff3 50%,#fff)}
+
+.conclusion{min-height:100%;width:min(92vw,1480px);margin:auto;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(22px,6vh,70px) 0;gap:35px}
+.conclusion .label{color:#e2c893;letter-spacing:2.4px;font-size:11px}
+.conclusion .serif{font-size:clamp(32px,3.8vw,60px);font-family:Georgia,serif;letter-spacing:-.05em;line-height:1.04}
+.finishSummary.bt{color:#ffefcf;border:1px solid #ffedc659;background:#ffffff0b;border-radius:50%;padding:10px}
+.resultCards{display:grid;grid-template-columns:repeat(10,1fr);gap:clamp(3px,.54vw,11px);width:100%;margin:auto;isolation:isolate}
+.resultCards.single{grid-template-columns:min(37vw,189px);justify-content:center}
+.resultCard.bt{position:relative;display:block;padding:0;border:0;background:transparent;height:clamp(260px,min(53vh,32vw),525px);color:white;isolation:isolate;opacity:0;animation:openCard .46s cubic-bezier(.16,.88,.29,1) calc(.08s * var(--j)) forwards;--tint:#aacfff;--low:#395b80;--line:#c5e0ff}
+.single .resultCard.bt{height:min(58vh,540px)}
+
+.resultCard.star4{--tint:#ce9bff;--low:#654784;--line:#f6cbff}
+.resultCard.star5{--tint:#ffc25b;--low:#91602d;--line:#fff2b0}
+.resultCard .frameCut,.cardInside{position:absolute;inset:0;clip-path:polygon(50% 0,58% 2%,72% 3.2%,78% 6%,92% 6.9%,100% 11%,100% 90%,93% 93%,80% 94%,75% 96%,61% 97%,50% 100%,39% 97%,25% 96%,20% 94%,7% 93%,0 90%,0 11%,8% 6.9%,22% 6%,28% 3.2%,42% 2%)}
+.resultCard .frameCut{transition:transform .28s;background:linear-gradient(135deg,#fff,var(--tint) 35%,#fff 60%,var(--line))}
+.cardInside{inset:2px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 42% 40%,#fff8dd,var(--tint) 43%,var(--low) 79%,#15223b)}
+.cardInside:before{position:absolute;inset:0;content:'';background:repeating-linear-gradient(45deg,transparent 0 10px,#fff2 10px 11px),repeating-linear-gradient(-45deg,transparent 0 10px,#fff2 10px 11px);z-index:-1}
+.resultCard:hover .frameCut,.resultCard:focus-visible .frameCut{transform:translateY(-8px)}
+.cardFoot{position:absolute;bottom:0;left:0;right:0;min-height:49%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 4px max(16px,26%);gap:7px;background:linear-gradient(transparent,var(--low) 55%,#0a1428 100%);text-shadow:0 1px 6px #000}
+.dropName{font-size:clamp(10px,1vw,15px);font-weight:750;line-height:1.15;overflow-wrap:anywhere;white-space:normal;min-height:2.3em;display:grid;place-items:center}
+.goldStars{font-size:clamp(11px,1.08vw,20px);color:#ffdc76;letter-spacing:-.5px;text-shadow:0 1px 6px #692f13}
+.comp,.newDrop{background:#101622ab;border-radius:30px;padding:4px 7px;display:flex;align-items:center;gap:3px;font-size:12px}
+.comp .row{gap:4px}
+.comp .spark{width:14px;height:14px}
+.newDrop{color:#fff1b9}
+.starTip{position:absolute;top:5%;left:0;width:100%;color:#fff;z-index:3;font-size:22px;text-shadow:0 0 8px white}
+.beast,.prizeFrame{position:absolute;top:15%;bottom:36%;left:2%;right:2%;display:grid;place-items:center;color:#fff4d9;filter:drop-shadow(0 4px 5px #0e162daa)}
+.beast .pet{height:100%!important;width:100%!important;max-height:none}
+.beast .pet.skull{aspect-ratio:1;height:auto!important}
+.prizeFrame{border-radius:50%;color:#fff}
+.prizeFrame:before{content:'';position:absolute;top:50%;width:61%;aspect-ratio:1;transform:translateY(-50%) rotate(45deg);background:linear-gradient(135deg,#21324c,var(--low));border:1px solid #fff9be;box-shadow:0 0 0 5px #20364238;z-index:-1}
+.prizeFrame .rim{left:6%;width:88%;height:100%;top:0}
+.prizeFrame>svg:not(.rim){max-width:38%}
+.prizeArt{position:absolute;inset:0;display:grid;place-items:center;background-size:cover;background-position:74% 40%;isolation:isolate}
+.pa1{background-position:60% 48%}
+.pa10{background-position:77% 35%;background-size:auto 78%;background-repeat:no-repeat}
+.prizeBack{bottom:27%}
+.prizeBack .still{background-size:auto 400%;background-position-x:78%!important}
+.prizeBack svg{filter:drop-shadow(0 2px 4px #163647)}
+.plume{position:absolute;inset:-10% -14%;background:radial-gradient(ellipse at center,var(--tint),transparent 72%);opacity:.63;z-index:-2}
+.star4 .plume,.star5 .plume{background:linear-gradient(0deg,transparent 0%,var(--tint) 14%,var(--tint) 84%,transparent 100%);inset:-18% 0;filter:blur(10px);mask-image:linear-gradient(90deg,transparent,#0006 30%,#000 45%,#0009 52%,transparent);animation:pulsar 2.8s ease-in-out infinite alternate}
+.pointerStar{position:absolute;top:-8%;left:44%;font-size:26px;font-style:normal;text-shadow:0 0 12px var(--tint);animation:pulsar 1.65s ease infinite alternate}
+.star3 .pointerStar{display:none}
+.rrBottom{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rrBottom small{color:#c6cfdc}
+.rrBottom .ok{padding:15px 25px;color:#31271f;background:#ffeac5;border-color:#ffeac5}
+
+
+@media(max-width:850px) and (orientation:portrait){.resultCards{grid-template-columns:repeat(5,1fr);gap:21px 5px}
+.conclusion{width:94vw;gap:24px;padding:25px 0}
+.conclusion>.between,.rrBottom{padding:0 8px}
+.resultCard.bt{height:clamp(178px,29vh,310px)}
+.dropName{font-size:clamp(9px,2.4vw,14px)}
+.goldStars{font-size:clamp(9px,2.42vw,14px);letter-spacing:-.8px}
+.newDrop,.comp{font-size:10px;padding:3px 4px}
+.starTip{font-size:13px}
+.conclusion .label{letter-spacing:1px;font-size:9px}
+.cardInside{inset:1.3px}
+.cardFoot{gap:4px}
+.rrBottom .ok{font-size:12px;padding:10px 12px}
+.rrBottom small{font-size:11px}
+.rrBottom>.stack>.row{font-size:11px;gap:5px}
+.comp .spark{width:10px;height:10px}
+.pointerStar{top:-6%;font-size:16px}
+.batchMeter{top:14px}
+.batchMeter i{width:6px}
+.batchMeter>div{gap:2px}
+.dropMedal .avatarWrap{transform:scale(1)}
+}
+
+@media(max-height:515px) and (orientation:landscape){.conclusion{padding:10px 0;gap:16px}
+.conclusion .serif{font-size:21px}
+.conclusion .label{font-size:9px}
+.resultCard.bt{height:55vh}
+.caption .serif{font-size:32px}
+.minor .caption{left:5%;bottom:4%;gap:3px;align-items:start;width:32%}
+.minor .finish{margin-top:5px}
+.cardFoot{gap:3px;padding-bottom:24%}
+.comp,.newDrop{font-size:9px}
+.dropName,.goldStars{font-size:9px}
+}
+
+@media(prefers-reduced-motion:reduce){.resultCard.bt,.plume,.pointerStar,.constellation{animation:none!important;opacity:1}
+}
+
+ .resultCard.bt{min-width:0;overflow:visible}
+ .m46art{position:absolute;inset:35% 5% auto;transform:translateY(-50%);width:90%}
+ .m46art img{width:100%;height:auto;object-fit:contain}
+ .m46art:has(.landscape){inset:0;transform:none;width:100%}
+ .m46art img.landscape{height:100%;object-fit:cover;object-position:73% center}
+ .m46art strong{font:42px Georgia;color:white}
+ .m46art .portrait{width:94%;aspect-ratio:1}
+ .cardFoot{pointer-events:none}
+ .dropName{max-width:100%;text-wrap:balance;letter-spacing:-.03em}
+ .comp{flex-wrap:wrap;justify-content:center}
+ @media(max-width:850px){.cardFoot{padding-inline:1px}}
+}
+
+.m46 .summary46 .finishSummary{width:44px;height:44px;padding:0;flex:none;font-size:20px}
+.m46 .summary46 .rrBottom button{white-space:nowrap;flex:none}
+.m46 .summary46 .m46art{top:38%}
+.m46 .summary46 .m46art:has(.landscape){top:0}
+
+.m46 .basketRange46{display:flex;flex-wrap:wrap;gap:4px}
+.m46 .basketRange46 button{font-size:12px;padding:7px;min-height:36px}
+.m46 .basketRange46 button[aria-pressed=true]{color:#a7e4c4;background:#284539}
+.m46 .finWide46 progress{width:100%;accent-color:#a6e2c2}
+@media(max-width:1020px){
+ .m46 .bankPage46 .finWide46{grid-template-columns:minmax(0,1fr)}
+ .m46 .bankPage46 .finMetrics46{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Bank card layout from approved v45–46 */
+.m46 .bankPage46 .plasticDesk button.bank46card{margin:0 auto;width:min(100%,410px);aspect-ratio:1.75;border-radius:20px;gap:8px;padding:clamp(16px,2vw,24px);text-align:left;background:radial-gradient(at var(--shine,70%) 0%,#ffffff25,transparent 58%),repeating-radial-gradient(ellipse at 87% 45%,transparent 0 3px,#ffffff20 4px 5px),linear-gradient(125deg,var(--skin),color-mix(in srgb,var(--skin) 52%,#091712));overflow:hidden}
+.m46 .bank46card .bank46brand{font-size:16px;letter-spacing:.04em}
+.m46 .bank46card .bank46contactless{font-size:14px;opacity:.65;transform:rotate(-18deg)}
+.m46 .bank46card .bank46amount{display:grid;gap:1px;line-height:1.2}
+.m46 .bank46card .bank46amount span,.m46 .bank46card .m46row:last-child{font-size:12px;color:#edfff1;opacity:.94}
+.m46 .bank46card strong{font-size:clamp(22px,3vw,34px);line-height:1.12}
+.m46 .bank46card .bank46number{letter-spacing:.13em;font-size:clamp(9px,1vw,12px);white-space:nowrap}
+.m46 .bank46card .bank46chip{width:32px;height:24px;flex-shrink:0}
+.m46 .plasticDesk .bank46controls{display:grid;gap:10px}
+.m46 .bank46controls>.m46row{justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.m46 .bank46controls .bank46change{min-height:36px;border-radius:10px;padding:8px 12px;font-size:12px}
+.m46 .bank46skins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.m46 .bank46skins[hidden]{display:none}
+.m46 .bank46skins button[aria-pressed="true"]{border-color:#89d4ac;color:#b9f1d2;background:#283f34}
+
+/* Approved chapter layout */
+.m46 .m46folio.story {grid-template-columns:clamp(146px,15vw,209px) minmax(0,.95fr) minmax(0,1.65fr);align-items:start;gap:clamp(14px,2.1vw,34px);background:radial-gradient(at 47% 85%,#21605a 0%,#0a292d 58%,#071a1e 100%)}
+.m46folio.story .m46leaves{align-self:start;margin-top:55px}
+.m46folio.story .m46focus{align-self:center;position:relative;width:100%;height:auto;min-width:0}
+.chapterPortrait46{width:100%;aspect-ratio:0.54;max-height:620px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 12px;box-sizing:border-box;border:1px solid #9fa77580;border-radius:48% 48% 24px 24px / 22% 22% 24px 24px;outline:1px solid #7d917960;outline-offset:5px;background:linear-gradient(transparent 46%,#071717e8 95%),url("malfoid46.png") 75% 35%/cover;gap:4px;text-align:center;color:#fff4d8}
+.chapterPortrait46 .chapterSignature46{font:italic 700 clamp(24px,3vw,36px)/1.1 Georgia,serif}
+.chapterPortrait46 small{color:#d4dfd9;font-size:12px}
+.m46 .m46folio.story .m46plate{width:100%;border:none;border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;padding:0;gap:13px}
+.m46 .m46folio.story .m46plate h3{font-size:clamp(23px,2.25vw,32px);font-weight:700;line-height:1.16;color:#f8e6bf}
+.m46 .m46folio.story .m46plate p{font-size:16px;line-height:1.62}
+.m46 .m46folio.story .m46plate>small{text-transform:uppercase;letter-spacing:.1em;font-size:11px;font-weight:700;color:#ade1cf}
+.chapterDivider46{display:flex;align-items:center;gap:14px;color:#ffe8b1;margin:8px 0}
+.chapterDivider46::before,.chapterDivider46::after{content:"";flex:1;height:1px;background:#a5c5b455}
+@media(max-width:860px){.m46 .m46folio.story{display:flex;flex-direction:column;padding:10px 20px 24px;gap:18px}.m46folio.story .m46leaves{margin-top:0}.chapterPortrait46{aspect-ratio:1.52;border-radius:16px;padding:12px;background-position:50% 30%;max-height:260px;background-position:75% 30%}.chapterPortrait46 small{display:none}.m46 .m46folio.story .m46plate{padding:0;width:100%}.m46 .m46folio.story .m46plate h3{font-size:24px}}
+
+/* Approved collection folio proportions */
+body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{background:transparent;margin-bottom:0;padding:14px clamp(16px,2.4vw,36px)}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{display:flex;align-items:center;gap:12px;font:700 clamp(20px,2.1vw,28px)/1.1 Georgia,serif;color:#f8e6bf}
+.m46[data-folio]:not([data-folio=""]) .pageTitle46>.icon46{display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;border:1px solid #9db8a866;border-radius:50%;color:#e4eed0}
+.m46folio:is(.portrait,.map,.wand) .m46plate{border:none;background:none;backdrop-filter:none;box-shadow:none;padding:0;gap:14px;width:100%}
+.m46folio:is(.portrait,.map,.wand) .m46plate h3{font-weight:550;font-size:clamp(34px,3.8vw,54px);line-height:1.04;color:#fff4db}
+.m46folio.wand .m46plate h3{font-size:clamp(28px,2.6vw,40px)}
+.m46folio .m46leaves button .m46row{justify-content:flex-start;gap:14px;color:inherit}
+.m46folio .m46leaves button::before{display:none}
+.m46folio .m46leaves button[aria-pressed=true]{color:#ffe8b5}
+.m46folio .m46plate .folioUpgrade46,.m46folio .m46plate .folioCollect46{border-radius:24px;min-height:44px}
+.m46folio.portrait .m46plate .folioUpgrade46{background:#0b231f80;color:#ffe8b5;border-color:#94b6a780}
+.m46folio .m46plate .folioCollect46{background:#ffe5af;color:#3a2a14}
+.folioEarned46{display:grid;gap:8px;margin-top:8px;border-top:1px solid #91b4a366;padding-top:12px}
+.m46folio .m46runes{gap:7px}
+.m46 .m46folio .m46runes button{min-height:51px;background:none;border-color:transparent;border-radius:32px;font:650 clamp(15px,1.3vw,20px)/1.15 Georgia,serif;color:#c0d0ca;padding:6px;display:flex;align-items:center}
+.m46 .m46folio .m46runes button.lit{color:#ffe8bb}
+.m46 .m46folio .m46runes button[aria-pressed=true]{background:#19423f80;border-color:#9bd3bb;box-shadow:0 0 16px #75dec933}
+.m46 .m46runes button .m46row{justify-content:flex-start;gap:12px;flex-wrap:nowrap;color:inherit}
+.m46 .m46runes button .icon46{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;border:1px solid #8eaa9b80}
+.folioFoot46{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:8px}
+.m46 .folioFoot46 button{border-radius:30px;border:1px solid #8cbaa56b;background:#0b231f80;color:#ffe8bc;min-height:40px;padding:8px 18px;font-size:13px}
+@media (min-width:861px){.m46folio:is(.portrait,.map,.wand){grid-template-columns:clamp(146px,15vw,209px) minmax(0,1fr) clamp(285px,23vw,320px);align-items:center;padding-top:8px;grid-template-rows:minmax(0,1fr) auto;gap:10px}.m46folio .m46leaves{gap:15px}.m46folio.map .m46leaves{align-self:start;margin-top:38px}.m46folio.map .m46plate{align-self:start;margin-top:58px}.m46folio .m46focus .m46picture.wand{height:min(78dvh,780px)}}
+@media(max-width:860px){.m46folio .m46leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.m46folio .m46leaves .icon46{display:none}.m46 .m46folio .m46leaves button{justify-content:center;text-align:center;padding:8px 3px;border-radius:0;font:650 12px system-ui}.m46folio .m46leaves button .m46row{justify-content:center}.m46 .m46folio .m46leaves button[aria-pressed=true]{background:transparent;border-bottom:1px solid #ffe6af}.m46folio .m46plate{padding:10px 4px!important}.m46folio:is(.portrait,.map,.wand) .m46plate h3{font-size:34px}.m46folio .m46focus{height:clamp(235px,40dvh,420px)}.m46folio.story .m46focus{height:auto}.m46 .folioFoot46 button{padding:8px 11px}.folioFoot46{flex-wrap:wrap}}
+
+/* Shared header from approved Mini App shell */
+body.shell46 .page46.m46:not([data-folio]:not([data-folio=""]))>header{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;gap:7px 10px;padding-bottom:9px;border-bottom:1px solid #303b35;margin-bottom:16px}
+body.shell46 .page46.m46:not([data-folio]:not([data-folio=""]))>header .winterSlot46{grid-row:2;grid-column:1/-1;display:flex;align-items:center;gap:8px;order:0;margin:0;padding:0;justify-content:flex-start}
+.m46 .m46profile46,.m46 .m46alerts46,.m46 .m46balance b{border-radius:24px;padding:8px 12px;min-height:36px;border:1px solid #34463d;background:#202923;color:#edf6ed;font-size:13px;font-weight:700;white-space:nowrap;box-sizing:border-box}
+.m46 .m46profile46 .m46row{gap:7px;flex-wrap:nowrap}
+.m46avatar46{display:grid;place-items:center;overflow:hidden;width:22px;height:22px;border-radius:50%;background:#575ece;color:#fff;font-size:12px;flex:none}
+.m46avatar46 img{width:100%;height:100%;object-fit:cover}
+.m46 .m46alerts46{border-radius:10px;padding:8px;display:grid;place-items:center;min-width:36px}
+.m46 .m46ask46,.m46 .m46patch46{background:#1f352a;border:1px solid #303e35;color:#a6e2c2;border-radius:10px;padding:8px 12px;font-size:12px;min-height:34px}
+.m46 .m46patch46{margin-left:auto}
+.m46 .winterSlot46 .snowTools46{width:auto;margin:0;order:-1;gap:5px}
+.m46[data-folio]:not([data-folio=""])>header :is(.winterSlot46,.m46profile46,.m46alerts46){display:none!important}
+@media (max-width:780px){body.shell46 .page46.m46:not([data-folio]:not([data-folio=""]))>header{grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding-left:44px}.m46 .m46profile46,.m46 .m46alerts46{display:none}.m46 .m46balance{display:flex;gap:4px}.m46 .m46balance b{padding:7px 8px;min-height:32px;font-size:11px}.m46 .winterSlot46 .m46patch46{display:none}.m46 .winterSlot46 .m46ask46{padding:7px 10px}.m46 .winterSlot46 .snowTools46{margin:0}}
+
+@media(max-width:780px){
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{display:grid;grid-template-columns:minmax(0,1fr) auto 34px;gap:5px;align-items:center;padding:8px 10px 8px 44px;min-height:44px}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{font-size:18px;gap:5px;min-width:0;line-height:1.12}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46>.icon46{display:none}
+ .m46[data-folio]:not([data-folio=""]) .m46balance{flex-wrap:nowrap;gap:4px}
+ .m46[data-folio]:not([data-folio=""]) .m46balance b{font-size:10px;padding:6px;min-height:30px}
+ .m46[data-folio]:not([data-folio=""]) .m46close{width:32px;height:32px;min-height:32px;line-height:1;font-size:18px}
+ .m46 .m46folio.map .m46runes{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0 0 10px}
+ .m46 .m46folio.map .m46runes button{padding:3px;min-height:40px;justify-content:center;overflow:hidden;border-radius:22px}
+ .m46 .m46folio.map .m46runes button .m46row{font-size:0;gap:0;justify-content:center}
+ .m46 .m46folio.map .m46runes button .icon46{width:31px;height:31px}
+ .m46 .m46folio.map .m46runes button[aria-pressed=true]{border:1px solid #9bd3bb}
+ .m46 .m46folio.map .m46focus{height:clamp(280px,48dvh,430px)}
+}
+
+
+/* Shared collection workflow, workshop cards and server-backed finance panels. */
+.collectionNav46{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid #304038;border-radius:12px;background:#141b17;flex-wrap:wrap;width:fit-content;max-width:100%}
+.m46 .collectionNav46 button{border:0;background:transparent;padding:9px 14px;min-height:36px;font-size:13px}
+.m46 .collectionNav46 button[aria-current=page]{background:#284638;color:#a6e2c2}
+.workshopMeter46{background:linear-gradient(115deg,#1d2740,#192421);border-color:#485570}
+.workshopMeter46>div:first-child h3{color:#d7ceff;font-size:24px}
+.workshopMeter46 progress{accent-color:#bbb5fa}
+.workshopMeter46 details{font-size:13px;color:#c7d7cf}
+.workshopFilters46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.workshopFilters46>*{min-width:0;width:100%}
+.workshopGrid46{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.workshopGrid46>.m46box{grid-column:1/-1}
+.m46 .workshopPet46{padding:10px;border:1px solid #35443b;border-radius:16px;background:radial-gradient(ellipse at center,#253c32,#19201d 75%);min-height:166px;display:grid;justify-items:center;text-align:center}
+.m46 .workshopPet46 .m46row{display:grid;justify-items:center;gap:4px;width:100%;text-align:center}
+.workshopPetArt46{width:93px;height:93px;object-fit:contain;filter:drop-shadow(0 6px 6px #0005)}
+.m46 .workshopPet46 h3{font-size:15px}
+.m46 .workshopPet46 small{font-size:12px}
+.creditGrid46{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:start;gap:14px}
+.creditTerms46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.creditTerms46 button{font-size:13px;min-width:0;padding:8px 4px}
+.creditOffer46>select{width:100%;flex:none;min-width:0}
+.creditOffer46 .major{width:100%;min-height:44px}
+.creditOffer46 .m46row,.creditPlan46 .m46row,.creditScore46 .m46row{border-bottom:1px solid #34413a;padding:7px 0}
+.m46 .creditOpen46{background:transparent;color:#a6e2c2;border-color:transparent}
+@media(max-width:700px){.collectionNav46{width:100%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}.m46 .collectionNav46 button{grid-column:span 3;padding:8px 3px;font-size:11px}.m46 .collectionNav46 button:nth-child(n+5){grid-column:span 6}.workshopFilters46{grid-template-columns:repeat(2,minmax(0,1fr))}.workshopFilters46 input{grid-column:1/-1}.workshopGrid46{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.creditGrid46{grid-template-columns:1fr}.m46 .workshopPet46{padding:8px;min-height:150px}.workshopPetArt46{width:75px;height:75px}}
+
+/* Odds use the same local illustrations and exact server percentage. */
+.oddsRow46{display:grid;grid-template-columns:45px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #34413a}
+.oddsRow46:last-child{border-bottom:0}.oddsArt46{width:45px;height:45px;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:#1a2824;color:#d9ceff}
+.oddsArt46 img{height:100%;width:100%;object-fit:contain}.oddsName46{display:grid;gap:3px;min-width:0}.m46 .oddsStars46{font-size:10px;color:#e3c88a}
+@media(max-width:700px){.oddsRow46{grid-template-columns:37px minmax(0,1fr) auto;gap:8px;padding:7px 0;font-size:13px}.oddsArt46{width:37px;height:37px}}
+
+.sparkRef46{display:inline-block;width:22px;height:22px;flex-shrink:0;vertical-align:-5px;color:transparent;font-size:0;background:conic-gradient(#9b8cff,#ffe6fa,#8abaff,#e6fffa,#9b8cff);clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)} .taskAmount46 .sparkRef46,.workshopPet46 .sparkRef46{width:17px;height:17px;vertical-align:-4px}
+body.shell46 .page46.m46[data-folio="map"] .m46folio::after { content: ""; position: absolute; inset: -28%; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MDAiIGhlaWdodD0iNDYwIj48ZmlsdGVyIGlkPSJmIj48ZmVUdXJidWxlbmNlIGJhc2VGcmVxdWVuY3k9Ii4wMDkgLjAyNCIgc2VlZD0iOTEiIG51bU9jdGF2ZXM9IjUiIHR5cGU9ImZyYWN0YWxOb2lzZSIvPjxmZUNvbG9yTWF0cml4IHZhbHVlcz0iMCAwIDAgMCAuMTEgMCAwIDAgMCAuODIgMCAwIDAgMCAuNjIgMS44IDEuNiAwIDAgLTEuNiIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNmKSIvPjwvc3ZnPg==") center center / cover no-repeat; opacity: 0.38; mask-image: linear-gradient(transparent 9%, rgb(0, 0, 0) 29%, transparent 42%, rgba(0, 0, 0, 0.667) 58%, rgb(0, 0, 0) 70%, transparent 84%); transform: rotate(-17deg); z-index: -1; pointer-events: none; }
+/* Ported atlas geometry from the supplied source (atlasInside, atlasBar, portraitStage46, chapter46). */
+body.shell46 main.page46.m46[data-folio]:not([data-folio=""]){isolation:isolate;position:relative;padding:0!important;background:radial-gradient(at 42% 60%,#145b5780 1%,transparent 45%),radial-gradient(at 48% 121%,#328f82,transparent 58%),linear-gradient(125deg,#061d23,#133838 58%,#071920);color:#fff3dc}
+body.shell46 main.page46.m46[data-folio="portrait"]{background:#061715}
+body.shell46 main.page46.m46[data-folio="wand"]{background:radial-gradient(at 50% 49%,#25695f 0%,#123c3c 28%,transparent 66%),linear-gradient(142deg,#041315,#0d292e 55%,#051614)}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{position:relative;z-index:3;gap:12px;padding:clamp(16px,2.4vw,48px) clamp(16px,2.4vw,48px) 0;background:transparent;margin:0;min-height:42px}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{font:22px Georgia;color:#f8dfaf;gap:16px}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance b{background:#02141278;border:0;border-radius:20px;padding:9px 16px;font-weight:690;font-size:14px;color:#fff4dc}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46close{display:grid;place-items:center;width:42px;height:42px;min-height:42px;border-radius:50%;border:1px solid #fff4d882;background:#0a1e22a8;color:#fff4d8}
+body.shell46 .m46[data-currency46="spark"] .m46balance .coinBalance46,body.shell46 .m46[data-currency46="coin"] .m46balance .sparkBalance46{display:none}
+body.shell46 .m46[data-currency46="both"] .m46balance .sparkBalance46{display:inline-flex;gap:5px;align-items:center}
+.m46 .coinBalance46::before{content:"";display:inline-block;width:17px;height:17px;margin-right:6px;vertical-align:-3px;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;border-radius:50%;box-shadow:inset 0 0 0 1px #885d29;box-sizing:border-box}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46body{padding:0!important;position:relative;isolation:auto}
+body.shell46 .m46 .m46folio{min-height:calc(100dvh - clamp(56px,6.8vw,95px));position:relative;isolation:isolate;overflow:visible;padding:16px clamp(16px,2.4vw,48px) clamp(16px,2.4vw,48px);gap:1.55vw;grid-template-columns:clamp(158px,14vw,280px) minmax(0,1fr) clamp(222px,21vw,370px);grid-template-rows:minmax(0,1fr) auto;align-content:stretch;align-items:center;background:transparent}
+body.shell46 .m46 .m46folio.map::before{content:"";position:absolute;inset:-35%;background:repeating-radial-gradient(closest-side,transparent 0%,transparent 47%,#63eaca16 50%,transparent 62%);filter:blur(20px);transform:rotate(-30deg) scale(1.3,.52);z-index:-1;pointer-events:none}
+.atlasHeavens46{position:absolute;inset:-72px 0 0;z-index:0;pointer-events:none;overflow:hidden}.atlasHeavens46 svg{width:100%;height:100%;position:absolute;inset:0}
+.m46folio>.m46leaves,.m46folio>.m46focus,.m46folio>.m46plate,.m46folio>.folioFoot46{position:relative;z-index:1}
+body.shell46 .m46 .m46folio.portrait .m46focus{position:static;z-index:auto;min-width:0}
+body.shell46 .m46 .m46folio.portrait .m46picture.portrait{position:absolute;inset:-74px 0 0;z-index:-2;overflow:hidden;background:radial-gradient(#1d353f,#071419)}
+body.shell46 .m46 .m46folio.portrait .m46picture.portrait .m46sparkles{left:50%;top:0;height:100%;width:auto;aspect-ratio:2;max-width:none;transform:translateX(-71%);mask-image:linear-gradient(90deg,transparent,#000 22% 85%,transparent);background:url("malfoid46.png") center/contain no-repeat}
+body.shell46 .m46 .m46folio.portrait .m46picture.portrait::after{background:linear-gradient(90deg,#031311ef,#041717ab 19%,transparent 42% 56%,#061917bb 76%,#071619 97%),linear-gradient(#030f1366,transparent 16% 74%,#041316dd)}
+body.shell46 .m46 .m46folio.wand .m46focus{position:static;z-index:auto;min-width:0}
+body.shell46 .m46 .m46folio.wand .m46picture.wand{position:absolute;inset:-74px 76px 0 0;height:auto;width:auto;z-index:-1;display:grid;place-items:center;background:radial-gradient(at 50% 54%,#abd5dc18,transparent 51%);overflow:visible}
+body.shell46 .m46 .m46folio.wand .m46picture.wand svg{display:block;width:min(55%,calc(100% - 382px),81dvh);height:81dvh;overflow:visible}
+body.shell46 .m46 .m46folio.map .m46leaves{align-self:start;padding-top:6vh;margin-top:0}
+body.shell46 .m46 .m46folio.map .m46plate{align-self:start;margin-top:6vh;gap:14px}
+body.shell46 .m46 .m46folio .m46leaves{gap:14px}
+body.shell46 .m46 .m46folio .m46leaves button{justify-content:flex-start;padding:12px 0;border:0;min-height:40px;font:600 clamp(15px,1.3vw,25px) Georgia;gap:15px;color:#edebd6bc;background:none;text-shadow:0 1px 5px #112426}
+body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{color:#fff7d9;text-shadow:0 0 17px #ecc671;translate:7px}
+body.shell46 .m46 .m46folio .m46plate h3{font:clamp(35px,3.8vw,60px)/1.04 Georgia;letter-spacing:-.04em;color:#fff3dc}
+body.shell46 .m46 .m46folio.wand .m46plate h3{font-size:clamp(29px,2.6vw,43px)}
+body.shell46 .m46 .m46folio .m46plate>small:first-child{font:750 11px MalfoidRef46,Arial,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#b1e6d9}
+body.shell46 .m46 .m46serpent{width:min(100%,59vh);aspect-ratio:440/510;margin:auto}
+body.shell46 .m46 .m46serpent button{width:48px;height:48px;color:#ccfff5;font:30px Georgia;background:transparent;border:0;text-shadow:0 0 9px #57d8d5}
+body.shell46 .m46 .m46serpent button.lit{font-size:41px;color:#fff9ce;text-shadow:0 0 5px #fff,0 0 12px #61fcd4,0 0 20px #45ffdc}
+body.shell46 .m46 .m46serpent button[aria-pressed=true]{border:0;color:#fff9bc}
+.m46 .runeRead46{display:grid;min-height:125px;align-content:start;gap:7px;border-top:1px solid #c8dcd93d;padding-top:15px}
+.m46 .runeRead46 b{font:21px Georgia;color:#fff0c7}.m46 .runeRead46 small:last-child{color:#8ce5c5}
+body.shell46 .m46 .m46folio.story{grid-template-columns:clamp(151px,14vw,280px) minmax(180px,.75fr) minmax(0,1.4fr);gap:clamp(22px,3vw,60px);align-items:center}
+body.shell46 .m46 .m46folio.story .m46leaves{align-self:center;margin:0}
+body.shell46 .m46 .chapterPortrait46{width:100%;height:clamp(390px,63vh,760px);max-height:none;aspect-ratio:auto;background-size:auto 103%;background-position:78% top;background-repeat:no-repeat;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:22px 4px 34px;border-radius:45% 45% 14px 14px / 21% 21% 12px 12px;border:1px solid #e7ce8c70;outline:1px solid #efcd7752;outline-offset:6px;box-shadow:0 18px 60px #010f1854}
+body.shell46 .m46 .m46folio.story .m46plate{font:clamp(15px,1.12vw,20px)/1.58 Georgia,serif;color:#e4efe8;gap:0;align-self:center}
+body.shell46 .m46 .m46folio.story .m46plate h3{font:600 clamp(22px,1.9vw,38px)/1.17 Georgia;color:#ffebbe;margin:13px 0}
+body.shell46 .m46 .m46folio.story .m46plate p{font:inherit;margin:0 0 .78em}
+body.shell46 .m46 .m46folio.story .m46plate a{font:12px/1.5 MalfoidRef46,sans-serif;color:#9fe4cf;text-underline-offset:4px}
+body.shell46 .m46 .folioFoot46{grid-row:2;margin:0;align-self:end;z-index:2;gap:12px}
+body.shell46 .m46 .folioFoot46 button{background:#0d2525b0;color:#ffefcd;border:1px solid #d5cca969;border-radius:30px;padding:12px 22px}
+@media (max-width:1050px){body.shell46 .m46 .m46folio{grid-template-columns:minmax(0,1fr) 238px;grid-template-rows:auto minmax(0,1fr) auto;padding:16px;gap:16px}body.shell46 .m46 .m46folio .m46leaves{grid-column:1/-1;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding-top:12px}body.shell46 .m46 .m46folio .m46leaves button{font:600 13px MalfoidRef46;gap:5px}body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{translate:none}body.shell46 .m46 .folioFoot46{grid-row:auto}}
+@media (max-width:780px){
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{display:grid;grid-template-columns:minmax(0,1fr) auto 34px;gap:6px;padding:12px 12px 4px 44px;min-height:44px}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{font:18px Georgia;gap:8px}.m46[data-folio]:not([data-folio=""]) .m46balance .sparkBalance46{display:none!important}.m46[data-folio]:not([data-folio=""]) .m46balance b{font-size:12px;padding:6px 9px}.m46[data-folio]:not([data-folio=""]) .m46close{width:34px!important;height:34px!important;min-height:30px!important}
+ body.shell46 .m46 .m46folio,body.shell46 .m46 .m46folio.story{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;min-height:calc(100dvh - 60px);padding:10px 16px 16px;gap:13px;align-items:start}
+ body.shell46 .m46 .m46folio .m46leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:0;margin:0}
+ body.shell46 .m46 .m46folio .m46leaves button{font:600 12px MalfoidRef46;gap:3px;padding:6px 0;justify-content:center;min-height:32px;text-shadow:none}.m46 .m46folio .m46leaves button[aria-pressed=true]{border-bottom:1px solid #ffe6aa;translate:none}
+ body.shell46 .m46 .m46folio .m46focus{position:relative;height:clamp(238px,41svh,440px);width:100%;z-index:1}
+ body.shell46 .m46 .m46folio.portrait .m46focus,body.shell46 .m46 .m46folio.wand .m46focus{position:relative;z-index:1}
+ body.shell46 .m46 .m46folio.portrait .m46picture.portrait,body.shell46 .m46 .m46folio.wand .m46picture.wand{inset:-10px 0;z-index:0;mask-image:linear-gradient(transparent,#000 12% 78%,transparent)}
+ body.shell46 .m46 .m46folio.wand .m46picture.wand svg{width:93%;height:100%;position:absolute}
+ body.shell46 .m46 .m46folio.portrait .m46picture.portrait::after{background:linear-gradient(90deg,#061715a6,transparent 26% 74%,#061715a6)}
+ body.shell46 .m46 .m46folio.map .m46focus{height:auto;min-height:0}body.shell46 .m46 .m46serpent{width:min(80vw,32vh)}
+ body.shell46 .m46 .m46folio .m46plate{width:min(100%,520px);justify-self:center;gap:9px;padding:0!important;margin:0}
+ body.shell46 .m46 .m46folio .m46plate h3{font-size:35px}
+ body.shell46 .m46 .m46folio .m46plate .runeRead46{gap:9px;min-height:103px;padding-top:9px}
+ body.shell46 .m46 .m46folio.story .m46focus{height:auto;width:100%}.m46 .chapterPortrait46{height:217px!important;width:calc(100% - 10px)!important;margin:0 auto;border-radius:15px!important;background-size:cover!important;background-position:80% 18%!important;outline-offset:3px!important;padding:10px!important}
+ body.shell46 .m46 .m46folio.story .m46plate{font-size:16px}
+ body.shell46 .m46 .folioFoot46{grid-row:auto;gap:6px;align-self:end}.m46 .folioFoot46 button{padding:9px!important;font-size:12px}
+}
+
+.m46 .m46balance b,.m46 .taskAmount46,.m46 .taskSummary46>b{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;overflow-wrap:normal;word-break:normal;justify-content:flex-start}
+.m46 .m46balance .sparkRef46{width:22px;height:22px;vertical-align:0;order:0}
+.m46 .taskSummary46 .sparkRef46,.m46 .taskAmount46 .sparkRef46{width:17px;height:17px;vertical-align:0}
+.m46 .workCard46{gap:12px}.m46 .workCard46>.m46row:nth-child(2) b{font-size:15px}
+.m46 .taskActions46 .major{background:#263c31;color:#b9e8d0;border:1px solid #35443b;padding:7px 12px;font-size:12px;min-height:32px}
+.m46 .tasksPage46 .taskRow46 .taskText46{min-width:0}
+@media(max-width:780px){.m46 .m46balance .sparkRef46{width:15px;height:15px}.m46 .m46balance b{gap:4px;padding:6px 8px}}
+
+body.shell46 .m46[data-currency46="spark"] .m46balance .coinBalance46,body.shell46 .m46[data-currency46="coin"] .m46balance .sparkBalance46{display:none!important}
+@media(max-width:780px){body.shell46 .m46[data-currency46="both"] .m46balance .sparkBalance46{display:none!important}}
+
+
+/* Approved card & ranking components directly ported from the v45–46 demo; skin IDs remain server IDs. */
+.bankSkin0{--ink46:#161f25;--edge46:#495962;--foil46:#e4e6f4}
+.bankSkin1{--ink46:#112b40;--edge46:#196595;--foil46:#cae7f7}
+.bankSkin2{--ink46:#073830;--edge46:#3a9077;--foil46:#c7ebd8}
+.bankSkin3{--ink46:#26203f;--edge46:#8262b9;--foil46:#e3d6fd}
+.bankSkin4{--ink46:#392617;--edge46:#9d7239;--foil46:#ffe6ad}
+.bankSkin5{--ink46:#041f24;--edge46:#147675;--foil46:#baffc8}
+.m46 .bankPage46 .plasticDesk{justify-items:center;min-width:0;background:radial-gradient(at 40% 42%,#273831,#141b19 72%)}
+.m46 .bankPage46 .plasticDesk button.bank46card.plastic46{appearance:none;display:block;width:min(98%,435px);min-height:0;cursor:grab;aspect-ratio:1.74;position:relative;transform-style:flat;perspective:none;padding:0;border:0;background:none;user-select:none;touch-action:pan-y;container-type:normal;overflow:visible;isolation:auto;filter:none!important;opacity:1!important;transition:none!important;translate:none!important;transform:none!important;scale:none!important;box-shadow:none}
+.m46 .bankPage46 .plasticDesk button.bank46card.plastic46.dragCard{cursor:grabbing}
+.m46 .plastic46 .revolve46{display:block;position:absolute;inset:0;transform-style:preserve-3d;transform:perspective(1050px) rotateX(var(--tilt,0deg)) rotateY(var(--yaw,0deg));will-change:transform;pointer-events:none;transition:transform .68s cubic-bezier(.2,.72,.28,1)}
+.m46 .plastic46.dragCard .revolve46{transition:none}
+.m46 .bankFace,.m46 .skinChip{display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:linear-gradient(130deg,var(--edge46) -35%,var(--ink46) 50%,var(--edge46) 139%);border:1px solid #ffffff44;color:var(--foil46)}
+.m46 .plastic46 .bankFace{position:absolute;inset:0;transform:translateZ(.65px);backface-visibility:hidden;border-radius:20px;box-shadow:0 13px 23px #060e0e44,inset 0 1px 0 #ffffff33;text-align:left;font-weight:650;letter-spacing:.04em;container-type:inline-size;padding:0;font-size:3cqw}
+.m46 .plastic46 .bankFace.reverse46{transform:rotateY(180deg) translateZ(.65px)}
+.m46 .plastic46 .bankContents{display:flex;flex-direction:column;justify-content:space-between;width:100%;height:100%;padding:5.7cqw;font-size:3cqw;box-sizing:border-box}
+.m46 .reverse46 .bankContents{font-size:3.6cqw}
+.m46 .bankBetween46{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0;position:relative}
+.m46 .bankFace .bankContents>.bankBetween46:first-of-type b{font-size:4.7cqw;letter-spacing:-.05em}
+.m46 .bankFace small{color:inherit;font-size:3cqw}
+.m46 .bankFace .cardOwner46{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m46 .bankFace :is(.cardBrand46,.cardOwner46){color:inherit;font-weight:650}
+.m46 .bankFace .cardBal .bankBetween46{justify-content:flex-start;gap:10px}
+.m46 .bankFace .cardBal .bankBetween46>b{font-size:7.6cqw;letter-spacing:-.04em;color:white;line-height:1.2}
+.m46 .bankFace .bankIcon46{display:inline-flex;font-size:5.5cqw}
+.m46 .bankIcon46{display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:16px;vertical-align:middle}
+.m46 .cardDigits{font:500 4cqw/1 monospace;letter-spacing:.08em;white-space:pre}
+.m46 .lineEngraving{position:absolute;width:100%;inset:0;pointer-events:none;color:var(--foil46)}
+.m46 .contactChip{border-radius:1cqw;width:10cqw;height:7.3cqw;flex-shrink:0;background:linear-gradient(90deg,transparent 28%,#50422388 29%,#50422388 30%,transparent 31%,transparent 68%,#50422388 69%,#50422388 71%,transparent 72%),linear-gradient(transparent 46%,#60563499 47%,#60563499 50%,transparent 51%),linear-gradient(60deg,#c59f4f,#ffeece,#ddc28a)}
+.m46 .stripe46{margin:0 -6cqw;height:10cqw;background:#101516}
+.m46 .plastic46:hover .bankFace{border-color:#ffffff92;box-shadow:0 12px 26px #03121066,inset 0 0 2px #fff6}
+.m46 .bankCoin46{width:15px;height:15px;display:inline-block;flex:none;border:1px solid #f6db8e;border-radius:50%;background:radial-gradient(circle,#edc66a 45%,#8f652c 49%,#eac56c 55%);box-shadow:0 1px 2px #0007}
+.m46 .cardBal .bankCoin46{width:4cqw;height:4cqw}
+.m46 .plasticDesk .bank46controls{width:min(100%,435px)}
+.m46 .bank46controls .bank46change{display:inline-flex;align-items:center;gap:7px}
+.m46 .bank46skinDialog{width:min(94vw,560px);max-width:100%;max-height:88dvh;margin:auto;padding:22px;overflow:auto;box-sizing:border-box;color:#edf3ee;background:#161c19;border:1px solid #49594e;border-radius:20px;box-shadow:0 16px 70px #0009}
+.m46 .bank46skinDialog::backdrop{background:#020907ba;backdrop-filter:blur(7px)}
+.m46 .bank46skinDialog>.m46row{margin-bottom:16px}
+.m46 .bank46skinDialog>.m46row h3{margin:0;font-size:19px}
+.m46 .bank46skinDialog>.m46row>button{display:inline-grid;place-items:center;min-height:34px;padding:8px;aspect-ratio:1}
+.m46 .bank46skinDialog .bank46skins{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;min-width:0;gap:16px}
+.m46 .bank46skinDialog .chooseSkin{display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;min-height:48px;text-align:left;padding:9px 14px}.m46 .bank46skinDialog .chooseSkin[aria-pressed=true]{background:#202923;border-color:#35443d;color:#eef3ed}
+.m46 .chooseSkin>:last-child:not(b){margin-left:auto}
+.m46 .skinChip{width:46px;aspect-ratio:1.65;border-radius:6px;flex-shrink:0}
+.m46 .chooseSkin .amethyst46{color:#dabdff;font-size:12px;display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.m46 .chooseSkin:disabled{opacity:.55}
+.m46 .rankPanel,.m46 .rankList{display:grid;min-width:0;gap:15px;align-content:start}
+.m46 .rankPanel{background:#161c19;border:1px solid #2b3a31;border-radius:19px;padding:20px}
+.m46 .rankPanel h3{margin:0}
+.m46 .rankCount46{padding:5px 10px;border-radius:20px;background:#24332b;color:#b9c9bf}
+.m46 .rankTabs46{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:#141b17;border:1px solid #304038;border-radius:11px}
+.m46 .rankTabs46[hidden]{display:none}
+.m46 .rankTabs46 button{border:0;border-radius:8px;min-height:36px;padding:8px 13px;font-size:13px;background:transparent}
+.m46 .rankTabs46 button[aria-pressed=true]{background:#284638;color:#a6e2c2}
+.m46 .rankTitle{display:flex;align-items:center;gap:15px;flex-wrap:wrap;padding:16px;background:#1f312b;border-radius:14px}
+.m46 .rankSearchBox46{display:flex;align-items:center;gap:8px;max-width:260px;min-width:180px;margin-left:auto;background:#18241f;padding:0 10px;border:1px solid #34443f;border-radius:11px;flex:1}
+.m46 .rankSearchBox46 .rankSearch46{background:none;border:0;padding:10px 0;flex:1;min-width:0}
+.m46 .scoreRank{display:flex;align-items:center;gap:10px;color:#ffdc94;font-size:21px}
+.m46 .scoreRank .bankIcon46{font-size:24px}
+.m46 .rankOwn46{display:grid;gap:4px}
+.m46 .rankList{gap:0}
+.m46 .rankHeading46{display:flex;justify-content:space-between;padding:5px 18px 10px}
+.m46 .rankPerson{display:flex;align-items:center;gap:11px;text-align:left;padding:12px 16px;border-top:1px solid #ffffff0f;border-radius:0;font-size:13px;min-width:0}
+.m46 .rankPerson.myself{background:#2c443a;border-radius:11px}
+.m46 .rankPerson .contactText{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere;line-height:1.25}
+.m46 .rankPerson .disc46{display:grid;place-items:center;width:39px;height:39px;border-radius:50%;background:#345348;color:#cdebdc;flex:none;font-weight:700}
+.m46 .rankNo{font-variant-numeric:tabular-nums;width:20px;color:#b9c9bf;flex:none}
+.m46 .rankMark{margin-right:auto;flex:1;max-width:38%;height:5px;border-radius:8px;background:#ffffff0b}
+.m46 .rankMark>div{height:100%;border-radius:inherit;background:#70b39a}
+.m46 .rankNumber46{display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap;flex:none}
+.m46 .rankNumber46 .bankCoin46{width:13px;height:13px}
+.m46 .rankList>.noRank,.m46 .rankList>p{margin:0;padding:16px;text-align:center;color:#b9c9bf}
+@media(max-width:780px){
+ .m46 .bankPage46 .finance46 .plasticDesk{padding:11px}
+ .m46 .plasticDesk .bank46controls small{font-size:11px}
+ .m46 .bank46skinDialog{padding:14px}.m46 .bank46skinDialog .bank46skins{gap:10px}.m46 .bank46skinDialog .chooseSkin{padding:8px;gap:8px;font-size:12px}.m46 .bank46skinDialog .chooseSkin small{font-size:10px}
+ .m46 .plasticDesk .bank46controls .bank46change{font-size:10px;padding:6px 8px}
+ .m46 .rankPanel{padding:11px}
+ .m46 .rankSearchBox46{width:100%;max-width:none;flex-basis:100%}
+ .m46 .rankPerson{padding:11px 4px;gap:7px;font-size:12px}
+ .m46 .rankNo{width:13px}
+ .m46 .rankMark{display:none}
+ .m46 .rankNumber46{gap:4px}
+ .m46 .rankPerson .disc46{width:31px;height:31px}
+ .m46 .rankTabs46 button{font-size:11px;padding:7px 9px}
+ .m46 .rankTitle{padding:12px;gap:10px}
+}
+@media(prefers-reduced-motion:reduce){.m46 .plastic46 .revolve46{transition:none!important}}
+
+
+/* Folio: exact atlasInside + footer layout of Malfoid-v45-46-demo.html.
+   Artwork stays clipped inside its own layer so decorative mist cannot add scroll space. */
+body.shell46 main.page46.m46[data-folio]:not([data-folio=""]){scrollbar-width:auto;scrollbar-gutter:stable;overflow-x:hidden;background:radial-gradient(at 42% 60%,#145b5780 1%,transparent 45%),radial-gradient(at 48% 121%,#328f82,transparent 58%),linear-gradient(125deg,#061d23,#133838 58%,#071920)}
+body.shell46 main.page46.m46[data-folio="portrait"]{background:#061715}
+body.shell46 main.page46.m46[data-folio="wand"]{background:radial-gradient(at 50% 49%,#25695f 0%,#123c3c 28%,transparent 66%),linear-gradient(142deg,#041315,#0d292e 55%,#051614)}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{font-weight:600;min-height:42px;padding:clamp(16px,2.4vw,48px) clamp(16px,2.4vw,48px) 0}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{font:700 22px Georgia;color:#f8dfaf;gap:16px;white-space:nowrap}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance{gap:16px}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance b{font:700 14px/1.35 MalfoidRef46,Arial,sans-serif;gap:8px;padding:9px 16px;margin:0}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance .coinBalance46::before{margin:0}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46body{padding:0!important;position:relative;min-width:0}
+body.shell46 .m46 .m46folio,body.shell46 .m46 .m46folio.story{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;min-height:calc(100dvh - clamp(16px,2.4vw,48px) - 42px);padding:0 clamp(16px,2.4vw,48px) clamp(16px,2.4vw,48px);gap:0;align-items:stretch;overflow:visible;background:transparent;isolation:isolate}
+body.shell46 .m46 .m46folio.map::before,body.shell46 .page46.m46[data-folio="map"] .m46folio::after{display:none}
+body.shell46 .m46 .atlasBackdrop46{position:absolute;inset:calc(-1 * (clamp(16px,2.4vw,48px) + 42px)) 0 0;z-index:-1;overflow:hidden;pointer-events:none}
+body.shell46 .m46 .atlasBackdrop46 .atlasHeavens46{position:absolute;inset:0;z-index:0}
+body.shell46 .m46 .m46folio.map .atlasBackdrop46::before{content:"";position:absolute;inset:-35%;background:repeating-radial-gradient(closest-side,transparent 0%,transparent 47%,#63eaca16 50%,transparent 62%);filter:blur(20px);transform:rotate(-30deg) scale(1.3,.52)}
+body.shell46 .m46 .m46folio.map .atlasBackdrop46::after{content:"";position:absolute;inset:-28%;background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MDAiIGhlaWdodD0iNDYwIj48ZmlsdGVyIGlkPSJmIj48ZmVUdXJidWxlbmNlIGJhc2VGcmVxdWVuY3k9Ii4wMDkgLjAyNCIgc2VlZD0iOTEiIG51bU9jdGF2ZXM9IjUiIHR5cGU9ImZyYWN0YWxOb2lzZSIvPjxmZUNvbG9yTWF0cml4IHZhbHVlcz0iMCAwIDAgMCAuMTEgMCAwIDAgMCAuODIgMCAwIDAgMCAuNjIgMS44IDEuNiAwIDAgLTEuNiIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNmKSIvPjwvc3ZnPg==") center center / cover no-repeat;opacity:.38;mask-image:linear-gradient(transparent 9%,#000 29%,transparent 42%,#000a 58%,#000 70%,transparent 84%);transform:rotate(-17deg)}
+body.shell46 .m46 .atlasInside46{display:grid;grid-template-columns:clamp(158px,14vw,280px) minmax(0,1fr) clamp(222px,21vw,370px);align-items:center;gap:1.55vw;padding:16px 1vw;min-width:0}
+body.shell46 .m46 .m46folio:is(.portrait,.wand) .atlasInside46{grid-template-columns:clamp(158px,14vw,280px) minmax(0,1fr) clamp(248px,21vw,370px)}
+body.shell46 .m46 .m46folio .m46leaves{position:relative;z-index:1;align-self:start;margin:0;padding-top:6vh;gap:14px}
+body.shell46 .m46 .m46folio:is(.portrait,.wand) .m46leaves{align-self:center;padding:0}
+body.shell46 .m46 .m46folio .m46leaves button{font:600 clamp(15px,1.3vw,25px) Georgia;min-height:45px;padding:12px 0;color:#edebd6bc;background:none;border:0;text-shadow:0 1px 5px #112426}
+body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{color:#fff7d9;text-shadow:0 0 17px #ecc671;translate:7px}
+body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true] .icon46{color:#ffe8a3}
+body.shell46 .m46 .m46folio .m46focus{min-width:0;align-self:center}
+body.shell46 .m46 .m46folio:is(.portrait,.wand) .m46focus{position:static;z-index:auto;height:0}
+body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46{position:absolute;inset:calc(-1 * (clamp(16px,2.4vw,48px) + 42px)) 0 0;z-index:-2;overflow:hidden;pointer-events:none;background:radial-gradient(#1d353f,#071419)}
+body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46 :is(img,.artGlow46){position:absolute;left:50%;top:0;width:auto;height:100%;max-width:none;transform:translateX(-71%);mask-image:linear-gradient(90deg,transparent,#000 22% 85%,transparent);object-fit:contain;display:block}
+body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#031311ef,#041717ab 19%,transparent 42% 56%,#061917bb 76%,#071619 97%),linear-gradient(#030f1366,transparent 16% 74%,#041316dd)}
+body.shell46 .m46 .m46folio.wand .m46picture.wand{inset:calc(-1 * (clamp(16px,2.4vw,48px) + 42px)) 76px 0 0;pointer-events:none}
+body.shell46 .m46 .m46folio.wand .m46picture.wand svg{width:min(55%,calc(100% - 382px),81dvh);height:81dvh}
+body.shell46 .m46 .m46folio .m46plate{position:relative;z-index:1;align-self:center;width:100%;min-width:0;font:14px/1.35 MalfoidRef46,Arial,sans-serif;gap:14px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;overflow-wrap:normal;color:#fff3dc}
+body.shell46 .m46 .m46folio :is(.m46plate,.thornHeading46)>small:first-child{font:750 11px/1.45 MalfoidRef46,Arial,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#b1e6d9}
+body.shell46 .m46 .m46folio .m46plate small{font:13px/1.45 MalfoidRef46,Arial,sans-serif;color:#d2dfdb}
+body.shell46 .m46 .m46folio .m46plate b{color:#fff3dc;font-weight:700}
+body.shell46 .m46 .m46folio .m46plate .m46row{flex-wrap:nowrap;gap:8px;align-items:center;min-width:0}
+body.shell46 .m46 .m46folio .m46plate .m46gilt{font:750 19px/1.35 MalfoidRef46,Arial,sans-serif;letter-spacing:.11em;color:#ffdc81;margin-bottom:12px}
+body.shell46 .m46 .m46folio .m46plate :is(.folioMoney46,.folioSpark46){display:inline-flex!important;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap;min-width:0;flex-shrink:0;font:700 14px/1.35 MalfoidRef46,Arial,sans-serif;color:#fff3dc}
+body.shell46 .m46 .m46folio .m46plate .folioCoin46{width:17px;height:17px;display:inline-block;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;border-radius:50%;box-shadow:inset 0 0 0 1px #885d29;box-sizing:border-box;flex:none}
+body.shell46 .m46 .m46folio .m46plate .folioSpark46 .sparkRef46{display:inline-block;width:22px;height:22px;vertical-align:0;flex:none;order:0}
+body.shell46 .m46 .m46folio .m46plate progress{height:7px;width:100%;margin:0;accent-color:#a1e5c4}
+body.shell46 .m46 .m46folio .m46plate .folioUpgrade46{min-height:42px;border-radius:30px;padding:12px 22px;font-size:13px;font-weight:700}
+body.shell46 .m46 .m46folio.portrait .m46plate .folioUpgrade46{background:#0d2525b0;color:#ffefcd;border:1px solid #d5cca969}
+body.shell46 .m46 .m46folio .m46plate .folioCollect46,body.shell46 .m46 .m46folio.wand .folioUpgrade46{background:#fee8b9;color:#26382d;border-radius:32px;min-height:42px}
+body.shell46 .m46 .m46folio .folioEarned46{display:grid;gap:14px;border-top:1px solid #bad4cf40;margin-top:8px;padding-top:20px}
+body.shell46 .m46 .m46folio .folioMax46{color:#8ce5c5}
+body.shell46 .m46 .m46folio.map .m46plate{align-self:center;margin:0;gap:14px}
+body.shell46 .m46 .m46folio.map .m46focus{height:auto;min-height:0}
+body.shell46 .m46 .m46folio.map .m46serpent{width:min(97%,64vh);margin:auto}
+body.shell46 .m46 .m46folio.map .m46serpent>svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px #65f8d2)}
+body.shell46 .m46 .m46folio.map .m46serpent button{padding:0;min-height:0;display:grid;place-items:center;translate:-50% -50%;transform:none}
+body.shell46 .m46 .m46folio.map .m46runes{display:grid;grid-template-columns:1fr;gap:7px;margin:0}
+body.shell46 .m46 .m46folio.map .m46runes button{display:flex;align-items:center;justify-content:flex-start;padding:4px 10px;min-height:52px;font:17px Georgia,serif;color:#a6c1bd;border:0;border-radius:32px;background:none}
+body.shell46 .m46 .m46folio.map .m46runes button .m46row{justify-content:flex-start;gap:14px}
+body.shell46 .m46 .m46folio.map .m46runes button .m46row>b{color:inherit;font-weight:700}
+body.shell46 .m46 .m46folio.map .m46runes button.lit{color:#fff5da}
+body.shell46 .m46 .m46folio.map .m46runes button[aria-pressed=true]{background:linear-gradient(90deg,#78ece332,transparent);box-shadow:none;outline:1px solid #a7dfc9;outline-offset:-1px}
+body.shell46 .m46 .m46folio.map .m46runes button:is(:first-child,:last-child){margin-left:-32px}
+body.shell46 .m46 .m46folio.map .m46runes button:is(:nth-child(2),:nth-child(5)){margin-left:-11px}
+body.shell46 .m46 .m46folio .runeGem46{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#062020a1;border:1px solid #7bbbae78;color:#c1cbc4;flex:none}
+body.shell46 .m46 .m46folio .runeGem46 .icon46{border:0;width:auto;height:auto;display:inline-flex}
+body.shell46 .m46 .m46folio .lit .runeGem46{background:#15584e;color:#ffe9af;border-color:#ffe3a2;box-shadow:0 0 14px #55f6c333}
+body.shell46 .m46 .m46folio.map [aria-pressed=true] .runeGem46{box-shadow:0 0 0 3px #79efd12b,0 0 24px #4cdac6a1}
+body.shell46 .m46 .m46folio .runeRead46{display:grid;min-height:125px;gap:7px;align-content:start;border-top:1px solid #c8dcd93d;padding-top:15px}
+body.shell46 .m46 .m46folio .runeRead46>b{font:21px Georgia;color:#fff0c7}
+body.shell46 .m46 .m46folio .runeRead46 small:last-child{color:#8ce5c5}
+body.shell46 .m46 .m46folio.wand .m46plate{gap:16px;text-shadow:0 1px 5px #031210}
+body.shell46 .m46 .m46folio .thornHeading46{display:grid;gap:8px}
+body.shell46 .m46 .m46folio .thornHeading46 h3{font:clamp(29px,2.4vw,47px)/1.04 Georgia;letter-spacing:-.03em;margin:0;color:#fff3dc}
+body.shell46 .m46 .m46folio .thornHeading46 .m46gilt{margin-bottom:0}
+body.shell46 .m46 .m46folio .thornDetails46{display:flex;flex-direction:column;gap:10px;font:14px/1.35 MalfoidRef46,Arial,sans-serif;padding:17px 0 0;background:none;border:0;border-top:1px solid #e8c79454;border-radius:0;min-width:0}
+body.shell46 .m46 .m46folio .thornDetails46>.major{margin-top:auto;text-shadow:none}
+body.shell46 .m46 .m46folio .rankRail46{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+body.shell46 .m46 .m46folio .rankRail46 i{height:5px;border-radius:4px;background:#a5c2c32e}
+body.shell46 .m46 .m46folio .rankRail46 .lit{background:#ffdf9c;box-shadow:0 0 12px #fff3a840}
+body.shell46 .m46 .m46folio .m46links{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+body.shell46 .m46 .m46folio .m46links button{font:16px Georgia;min-width:0;padding:4px 1px;border-radius:9px;color:#99b2b0;background:#152929;border:1px solid #334744;min-height:36px}
+body.shell46 .m46 .m46folio .m46links button.lit{color:#f7d291;background:#483a27;border-color:#a78a54}
+body.shell46 .m46 .m46folio .m46links button[aria-pressed=true]{border-color:#f7e9c6;box-shadow:0 0 10px #e3c77230}
+body.shell46 .m46 .m46folio.story .atlasInside46{grid-template-columns:clamp(151px,14vw,280px) minmax(0,1fr);align-items:center;gap:1.55vw}
+body.shell46 .m46 .m46folio.story .chapter46{min-width:0;display:grid;grid-template-columns:minmax(180px,.75fr) 1.4fr;gap:clamp(22px,3vw,60px);align-items:center;width:min(100%,1170px);margin:auto}
+body.shell46 .m46 .m46folio.story .m46leaves{align-self:start;padding-top:6vh}
+body.shell46 .m46 .m46folio.story .m46plate{display:block;color:#e4efe8;font:clamp(15px,1.12vw,20px)/1.58 Georgia,serif}
+body.shell46 .m46 .m46folio.story .m46plate>small{font:750 11px/1.45 MalfoidRef46,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#b1e6d9}
+body.shell46 .m46 .m46folio.story .m46plate h3{font:600 clamp(22px,1.9vw,38px)/1.17 Georgia;color:#ffebbe;margin:13px 0}
+body.shell46 .m46 .m46folio.story .m46plate p{font:inherit;margin:0 0 .78em}
+body.shell46 .m46 .m46folio.story .chapterDivider46{margin:17px 0;color:#ffe8b1;gap:12px}
+body.shell46 .m46 .m46folio.story .chapterDivider46::before,body.shell46 .m46 .m46folio.story .chapterDivider46::after{background:linear-gradient(to right,#ffe6bc66,transparent)}
+body.shell46 .m46 .m46folio.story .chapterDivider46::before{transform:scaleX(-1)}
+body.shell46 .m46 .m46folio .folioFoot46{grid-row:2;grid-column:1;align-self:end;margin:0;gap:12px}
+body.shell46 .m46 .archiveKeyDialog46{width:min(94vw,560px);max-width:100%;max-height:88dvh;margin:auto;padding:22px;overflow:auto;box-sizing:border-box;color:#fff;background:#161c19;border:1px solid #49594e;border-radius:20px}
+body.shell46 .m46 .archiveKeyDialog46::backdrop{background:#020907ba;backdrop-filter:blur(7px)}
+body.shell46 .m46 .archiveKeyDialog46>small{display:block;margin:10px 0;color:#b8c9bd;font-size:13px;line-height:1.45}
+body.shell46 .m46 .archiveKeyDialog46>button{width:100%;margin-top:9px;text-align:left;padding:8px 12px;min-width:0}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46>.m46row{flex-wrap:nowrap;gap:8px}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46>.m46row>.m46row{flex-wrap:nowrap;gap:8px;min-width:0}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46>.m46row>.m46row:first-child{flex:1;justify-content:flex-start}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .m46stack{gap:4px;min-width:0;font-size:13px}
+body.shell46 .m46 .archiveKeyArt46{width:45px;height:45px;object-fit:contain;flex:none;border-radius:8px}
+@media (max-width:1050px) and (min-width:781px){
+ body.shell46 .m46 .atlasInside46,body.shell46 .m46 .m46folio:is(.portrait,.wand) .atlasInside46,body.shell46 .m46 .m46folio.story .atlasInside46{grid-template-columns:minmax(0,1fr) 238px;padding:0;gap:16px;grid-template-rows:auto 1fr}
+ body.shell46 .m46 .m46folio .m46leaves,body.shell46 .m46 .m46folio:is(.portrait,.wand,.story) .m46leaves{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding-top:12px;gap:10px}
+ body.shell46 .m46 .m46folio .m46leaves button{font:600 13px MalfoidRef46,sans-serif;gap:5px;min-height:36px}
+ body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{translate:none}
+ body.shell46 .m46 .m46folio.story .chapter46{grid-column:1/-1;padding:12px 9px}
+ body.shell46 .m46 .m46folio.wand .m46picture.wand{inset:80px 238px 0 0}
+ body.shell46 .m46 .m46folio.wand .m46picture.wand svg{width:90%;height:72dvh}
+}
+@media(max-width:780px){
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""])>header{display:grid;grid-template-columns:minmax(0,1fr) auto 34px;gap:4px;padding:16px 16px 0 57px;min-height:50px}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .pageTitle46{font:700 14px Georgia;gap:8px;white-space:nowrap}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance{gap:6px}
+ body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46balance b{font-size:12px;gap:6px;padding:6px;min-height:30px}
+ body.shell46:has(main.page46.m46[data-folio]:not([data-folio=""]):not([hidden])) .game-menu-bar{left:16px!important;top:calc(var(--activity-top,0px) + 16px)!important;width:34px!important;height:34px!important;padding:0!important;right:auto!important;display:grid;place-items:center}
+ body.shell46:has(main.page46.m46[data-folio]:not([data-folio=""]):not([hidden])) #game-menu-toggle{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:5px!important;border-radius:50%;border:1px solid #fff4d882;background:#0a1e22a8;color:#fff4d8}
+ body.shell46 .m46 .m46folio,body.shell46 .m46 .m46folio.story{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;min-height:calc(100dvh - 50px);padding:13px 16px 16px;gap:13px;align-items:start}
+ body.shell46 .m46 .atlasBackdrop46{inset:-50px 0 0}
+ body.shell46 .m46 .atlasInside46,body.shell46 .m46 .m46folio:is(.portrait,.wand) .atlasInside46,body.shell46 .m46 .m46folio.story .atlasInside46{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:10px;align-content:start;padding:0}
+ body.shell46 .m46 .m46folio .m46leaves,body.shell46 .m46 .m46folio:is(.portrait,.wand,.story) .m46leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:0;gap:4px;align-self:start;grid-column:1;margin:0}
+ body.shell46 .m46 .m46folio .m46leaves button{font:600 11px MalfoidRef46,sans-serif;padding:6px 0;min-height:40px;line-height:1.3;translate:none;border-radius:0;text-shadow:none;display:flex;justify-content:center;text-align:center}
+ body.shell46 .m46 .m46folio .m46leaves button .m46row{justify-content:center;gap:0}
+ body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{border:0;border-bottom:1px solid #ffe6aa;background:none;text-shadow:0 0 12px #ecdb94;translate:none}
+ body.shell46 .m46 .m46folio .m46leaves button:nth-child(n+4){color:#d0f0da}
+ body.shell46 .m46 .m46folio:is(.portrait,.wand) .m46focus{position:relative;height:clamp(238px,41svh,440px);width:auto;margin-inline:-22px;z-index:1}
+ body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46,body.shell46 .m46 .m46folio.wand .m46picture.wand{inset:-10px 0;z-index:0;width:auto;height:auto}
+ body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46{mask-image:linear-gradient(transparent,#000 12% 78%,transparent)}
+ body.shell46 .m46 .m46folio.portrait .m46picture.folioPortrait46::after{background:linear-gradient(90deg,#061715a6,transparent 26% 74%,#061715a6)}
+ body.shell46 .m46 .m46folio.wand .m46picture.wand svg{width:93%;height:100%;position:absolute}
+ body.shell46 .m46 .m46folio .m46plate{width:min(100%,520px);justify-self:center;gap:10px;align-self:start;margin:0;padding:0!important;font-size:14px}
+ body.shell46 .m46 .m46folio .m46plate h3{font-size:35px}
+ body.shell46 .m46 .m46folio .m46plate small{font-size:12px}
+ body.shell46 .m46 .m46folio .m46plate .m46gilt{font-size:15px;margin-bottom:0}
+ body.shell46 .m46 .m46folio .folioEarned46{gap:9px;margin-top:1px;padding-top:8px}
+ body.shell46 .m46 .m46folio.map .m46plate{margin:0;gap:9px;align-self:start}
+ body.shell46 .m46 .m46folio.map .m46serpent{width:min(100%,36vh)}
+ body.shell46 .m46 .m46folio.map .m46runes{grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+ body.shell46 .m46 .m46folio.map .m46runes button{min-height:42px;padding:4px 0;margin:0!important;border-radius:32px;justify-content:center}
+ body.shell46 .m46 .m46folio.map .m46runes button .m46row{font-size:0;gap:0;justify-content:center}
+ body.shell46 .m46 .m46folio.map .m46runes button .m46row>b{display:none}
+ body.shell46 .m46 .m46folio .runeGem46{width:34px;height:34px}
+ body.shell46 .m46 .m46folio .runeRead46{min-height:103px;padding-top:9px;gap:9px}
+ body.shell46 .m46 .m46folio.map .m46runes button[aria-pressed=true]{outline:1px solid #ffdfa7;outline-offset:-1px;border:0}
+ body.shell46 .m46 .m46folio.wand .m46plate{gap:10px}
+ body.shell46 .m46 .m46folio .thornHeading46{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+ body.shell46 .m46 .m46folio .thornHeading46>small{grid-column:1/-1}
+ body.shell46 .m46 .m46folio .thornHeading46 h3{font:clamp(24px,6.3vw,32px)/1.04 Georgia;letter-spacing:-.03em}
+ body.shell46 .m46 .m46folio .thornHeading46 .m46gilt{font-size:12px;letter-spacing:0;white-space:nowrap}
+ body.shell46 .m46 .m46folio .m46links button{min-height:42px}
+ body.shell46 .m46 .m46folio.story .m46leaves{padding-top:0}
+ body.shell46 .m46 .m46folio.story .chapter46{display:grid;grid-template-columns:minmax(0,1fr);padding:6px 4px;gap:22px}
+ body.shell46 .m46 .m46folio.story .m46plate{font:16px/1.58 Georgia,serif;width:100%}
+ body.shell46 .m46 .m46folio.story .m46plate h3{font:600 24px/1.17 Georgia;color:#ffebbe;margin:13px 0}
+ body.shell46 .m46 .m46folio.story .chapterPortrait46{height:217px!important;width:calc(100% - 10px)!important;margin:0 auto;border-radius:15px!important;background-size:cover!important;background-position:80% 18%!important;outline-offset:3px!important;padding:10px!important}
+ body.shell46 .m46 .m46folio.story .chapterPortrait46 small{display:none}
+ body.shell46 .m46 .m46folio .folioFoot46{grid-row:2;gap:6px;align-self:end}
+ body.shell46 .m46 .archiveKeyDialog46{padding:14px}
+}
+
+@media(max-width:780px){body.shell46 .m46 .m46folio.map .m46leaves{padding-top:0}}
+
+/* Final reference-specific overrides: avoid generic atlas rules overriding the selected theme. */
+body.shell46 main.page46.m46[data-folio][data-folio="portrait"]{background:#061715}
+body.shell46 main.page46.m46[data-folio][data-folio="wand"]{background:radial-gradient(at 50% 49%,#25695f 0%,#123c3c 28%,transparent 66%),linear-gradient(142deg,#041315,#0d292e 55%,#051614)}
+body.shell46 .page46.m46[data-folio]:not([data-folio=""]) .m46close{font:400 25px/1 Arial,sans-serif;padding:0}
+body.shell46 .m46 .m46folio.story .m46plate>small{display:block}
+@media (min-width:1051px){body.shell46 .m46 .m46folio.wand .m46picture.wand{right:0}}
+@media (max-width:780px){
+ body.shell46.subpage46 .activity-content>main.m46.page46[data-folio]:not([data-folio=""])>header{padding-left:57px}
+ body.shell46 .m46 .m46folio.wand .thornHeading46 h3{font-size:clamp(24px,6.3vw,32px)}
+ body.shell46 .m46 .m46folio.story .m46plate h3{font-size:22px}
+}
+
+/* Reference beacon uses an inner span, centered in a 48px flex button. */
+body.shell46 .m46 .m46folio.map .m46serpent button{display:flex;align-items:center;justify-content:center;padding:9px 14px;overflow:visible}
+body.shell46 .m46 .m46folio.map .m46serpent button[aria-pressed=true]>span{display:block;color:#fff9bc;animation:2s ease-in-out infinite alternate litAtlasNode46}
+@keyframes litAtlasNode46{100%{scale:1.23;filter:drop-shadow(0 0 6px #fdfebb)}}
+@media(prefers-reduced-motion:reduce){body.shell46 .m46 .m46folio.map .m46serpent button[aria-pressed=true]>span{animation:none!important}}
+body.shell46 .m46 .m46folio.map .m46runes button{text-shadow:0 1px 5px #112426}
+
+/* Shared exact relic artwork scales identically in keys, odds, history and result cards. */
+.m46 .summonRelicArt46{position:relative;display:block;width:min(var(--summon-relic-size,98px),100%);max-width:100%;aspect-ratio:1;flex:none;isolation:isolate}
+.m46 .summonRelicArt46>.relicArt,.m46 .summonRelicArt46>.petContour46{width:100%!important;height:100%;max-width:100%}
+.m46 .summonRelicArt46 img,.m46 .summary46 .m46art .summonRelicArt46 img,.m46 .m46reward.solo .summonRelicArt46 img{display:block;width:100%;height:100%;object-fit:contain;border-radius:0;max-width:100%}
+.m46 .summonRelicArt46>.summonRelicFallback46.hiddenRelic46{filter:brightness(0)}
+.m46 .archiveKeyArt46:has(.summonRelicArt46){display:grid;place-items:center;overflow:hidden}
+.m46 .archiveKeyArt46>.summonRelicArt46,.m46 .oddsArt46>.summonRelicArt46{width:100%;max-width:100%}
+.m46 .m46reward.solo .summonRelicArt46{width:min(460px,56dvh,100%);margin:auto}
+.m46 .summonHistoryRow46>small{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%}
+@media(max-width:700px){.m46 .summonHistoryRow46>small{font-size:10px}}
+
+/* Owner requested one fixed atlas-navigation anchor instead of demo's page-specific
+   top/center positions. Keep the portrait's centered rail on every desktop folio;
+   a long story may scroll independently without moving the rail to another row. */
+@media (min-width:1051px){
+ body.shell46 .m46 .m46folio:is(.portrait,.map,.wand,.story) .m46leaves{
+  --atlas-leaf-height46:max(45px,calc(clamp(15px,1.3vw,25px)*1.12 + 24px));
+  position:sticky;align-self:start;top:max(16px,calc(50dvh - 35px - 3 * var(--atlas-leaf-height46)));padding:0;margin:0;
+ }
+}
+
+/* Reference library/central bank boards and archive ledger. Values are supplied only by the real bank state. */
+.m46 .bankPage46 .libraryGrid46{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--finGap);align-items:start}
+.m46 .bankPage46 .libraryScene46,.m46 .bankPage46 .libraryPrize46{display:flex;align-items:center;gap:12px}
+.m46 .bankPage46 .libraryPrize46{padding:16px;border:1px solid #534330;border-radius:14px;background:#28241e;color:#ffe4af}
+.m46 .bankPage46 .libraryScene46{min-height:116px;padding:20px;border-radius:13px;background:linear-gradient(90deg,#0b1718ef,#10222270),url("library46.webp") 58% 29%/cover;color:#ffefc3;font:20px Georgia}
+.m46 .bankPage46 .finTrend46{display:grid;gap:10px;min-width:0}.m46 .bankPage46 .finTrend46 svg{display:block;width:100%;height:auto}
+.m46 .bankPage46 .finEntry46{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--finLine);min-width:0}
+.m46 .bankPage46 .finEntry46:last-child{padding-bottom:0}.m46 .bankPage46 .finEntry46 .m46stack{gap:4px;overflow-wrap:anywhere}.m46 .bankPage46 .finDelta46{font-size:15px;font-weight:760;text-align:right}
+.m46 .bankPage46 .finEmpty46{display:grid;justify-items:center;place-content:center;text-align:center;gap:9px;min-height:180px;padding:18px}.m46 .bankPage46 .finEmpty46 .icon46{color:#9ad5b6;margin-bottom:6px}.m46 .bankPage46 .finEmpty46 small{max-width:350px}
+@media(max-width:780px){.m46 .bankPage46 .libraryGrid46{grid-template-columns:minmax(0,1fr)}.m46 .bankPage46 .finEntry46{padding:12px 0;gap:9px}.m46 .bankPage46 .finDelta46{font-size:13px}}
+
+/* Original summon film from the local v45–46 reference, isolated from shell and games. */
+.summonFilm46{position:fixed;z-index:2147483000;inset:0;overflow:hidden;background:#030a08;isolation:isolate;color:#fff;outline:0;touch-action:manipulation;font-family:MalfoidRef46,system-ui,sans-serif}
+.summonFilm46 canvas{position:absolute;inset:0;width:100%;height:100%}
+.summonFilm46 .caption,.summonFilm46 .skip{position:absolute;display:flex;gap:14px}
+.summonFilm46 .skip{top:max(18px,env(safe-area-inset-top));right:20px;z-index:4;gap:9px;align-items:center}
+.summonFilm46 .skip button,.summonFilm46 .finish{font:inherit;cursor:pointer;touch-action:manipulation;min-height:41px;padding:10px 15px;background:#f7ecd5;color:#2b231c;border:1px solid #fbeac4;border-radius:28px;font-size:13px;font-weight:770}
+.summonFilm46 .skip button[hidden]{display:none!important}
+.summonFilm46 .caption{flex-direction:column;align-items:start;left:6%;bottom:16%;text-shadow:0 2px 20px #000;max-width:44vw;z-index:2}
+.summonFilm46 .caption .serif{font:normal clamp(44px,6.6vw,120px)/1.03 Georgia,serif;letter-spacing:-.045em;color:#fff4db;text-shadow:0 2px 22px #0008}
+.summonFilm46 .caption .label{color:#ffe8b7;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.11em}
+.summonFilm46 .caption small{font-size:16px;color:white}
+.summonFilm46 .rarity i{display:inline-block;font:normal 32px Georgia,serif;margin-right:6px;filter:drop-shadow(0 0 9px #ffcf5288)}
+.summonFilm46 .finish{margin-top:20px;background:#ffe8b8;color:#2c2313;text-shadow:none}
+.summonFilm46.minor .caption{left:10%;width:80%;bottom:6%;max-width:none;align-items:center;text-align:center}
+.summonFilm46.minor .serif{font-size:39px}.summonFilm46.rod .caption{bottom:8%}.summonFilm46.rod .serif{font-size:clamp(43px,4.7vw,80px)}
+.summonFilm46.locked .finish{opacity:0;visibility:hidden;pointer-events:none}
+.summonFilm46.five .rarity{display:flex;gap:8px;align-items:center;line-height:1}
+.summonFilm46.five .rarity i{position:relative;font:normal clamp(29px,3vw,49px)/1 Georgia,serif;color:#ffda69;margin:0;text-shadow:0 0 14px #ffa72b91,0 1px 2px #641a008f;transform-origin:center}
+.summonFilm46:is(.five,.violetPrize) .rarity i:not(.lit){visibility:hidden}
+.summonFilm46.five .rarity .lit{animation:filmStarImpact46 .39s ease-out both}.summonFilm46.violetPrize .rarity .lit{animation:filmStarImpact46 .32s ease-out both;filter:drop-shadow(0 0 7px #c583ff)}
+.summonFilm46.five .rarity .lit:after{content:'';position:absolute;inset:-35%;background:#fffad9;clip-path:polygon(50% 0,55% 44%,100% 50%,55% 56%,50% 100%,45% 56%,0 50%,45% 44%);animation:filmGlintRay46 .43s both}
+@keyframes filmStarImpact46{0%{opacity:0;transform:translateY(-9px) scale(.24) rotate(-23deg)}45%{opacity:1;transform:scale(1.43) rotate(6deg);color:white;filter:drop-shadow(0 0 11px #ffcc50)}80%{transform:scale(.91)}100%{opacity:1;transform:scale(1)}}
+@keyframes filmGlintRay46{0%{opacity:0;transform:scale(.2)}35%{opacity:1}100%{opacity:0;transform:rotate(57deg) scale(1.3)}}
+.summonFilm46 .batchMeter{position:absolute;top:24px;left:4vw;color:white;text-shadow:0 2px 6px black;font-size:13px;font-variant-numeric:tabular-nums;z-index:3}
+.summonFilm46 .batchMeter b{font-size:21px}.summonFilm46 .batchMeter>div{display:flex;gap:4px;margin-top:8px}.summonFilm46 .batchMeter i{width:13px;height:4px;background:#fff3;border-radius:4px}.summonFilm46 .batchMeter .now{box-shadow:0 0 15px #ffd385;background:#fff6d8}.summonFilm46 .batchMeter .past{background:#ffdf9caa}
+.summonFilm46 .dropMedal{position:absolute;top:40%;left:50%;width:min(36vw,30vh);aspect-ratio:1;pointer-events:none;opacity:0;filter:drop-shadow(0 0 25px #acc9ff66);z-index:1;display:grid;place-items:center}
+.summonFilm46 .dropMedal>.m46art{display:grid;place-items:center;width:100%;height:100%}.summonFilm46 .dropMedal img{display:block;width:100%;height:100%;object-fit:contain}
+.summonFilm46 .dropMedal.wideAward{width:min(70vw,64vh);aspect-ratio:4.03}
+.summonFilm46 .dropMedal.petFull{width:min(64vw,39vh,540px);aspect-ratio:1;top:38%;filter:drop-shadow(0 10px 9px #08080c6e) drop-shadow(0 0 36px #f7db983b)}
+.summonFilm46 .dropMedal .summonRelicArt46,.summonFilm46 .dropMedal .relicArt{width:100%!important;height:100%;display:block;position:relative}.summonFilm46 .dropMedal .m46rim{width:100%}
+body.shell46 .m46 .summonSplash46 .stage h3{font:normal 55px/1.03 Georgia,serif;letter-spacing:-.045em;color:#fff4db;text-shadow:0 2px 22px #0008}
+body.shell46 .m46 .m46folio .m46plate h3{font-family:Georgia,serif;letter-spacing:-.04em}
+@media(max-width:740px){.summonFilm46 :is(.caption,.minor .caption,.rod .caption){inset:auto 5% 7%;width:90%;max-width:none;align-items:center;text-align:center;gap:9px}.summonFilm46 .caption .serif,.summonFilm46.rod .serif{font-size:44px}.summonFilm46 .caption small{font-size:13px}.summonFilm46 .caption .label{font-size:11px}.summonFilm46 .rarity i{font-size:24px}.summonFilm46 .skip{right:12px;gap:6px}.summonFilm46 .skip button{font-size:11px}.summonFilm46 .finish{min-width:175px}body.shell46 .m46 .summonSplash46 .stage h3{font-size:33px}}
+@media(max-width:450px){.summonFilm46 .skip button{padding:7px 10px}.summonFilm46 .batchMeter{top:12px;font-size:11px}.summonFilm46 .batchMeter b{font-size:17px}.summonFilm46 .batchMeter i{width:5px}.summonFilm46 .skip{gap:5px}.summonFilm46 .dropMedal.petFull{top:35%}}
+@media(max-height:700px){.summonFilm46.minor .caption{gap:6px;bottom:4%}.summonFilm46.minor .finish{margin-top:5px}.summonFilm46.minor .serif{font-size:30px}.summonFilm46 .dropMedal.petFull{top:34%;width:min(55vw,34vh)}}
+@media(prefers-reduced-motion:reduce){.summonFilm46 .rarity .lit,.summonFilm46 .rarity .lit:after{animation:none!important}.summonFilm46 .rarity .lit:after{display:none}}
+
+/* Banner payment is a single stable line, matching the source label + Spark chip. */
+body.shell46 .m46 .summonPage46 .actions .summonDraw46{display:flex;align-items:center;justify-content:center;min-height:48px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+body.shell46 .m46 .summonDrawLabel46,body.shell46 .m46 .summonDrawCost46{display:inline-flex;align-items:center;white-space:nowrap;flex-wrap:nowrap;gap:6px;line-height:1.3}
+body.shell46 .m46 .summonDrawCost46{gap:4px;flex:none;font-variant-numeric:tabular-nums}
+body.shell46 .m46 .summonDrawCost46 .sparkRef46{width:17px;height:17px;vertical-align:0;flex:none;order:0}
+@media(max-width:740px){body.shell46 .m46 .summonPage46 .actions .summonDraw46{min-height:42px;padding:8px 5px;font-size:12px}body.shell46 .m46 .summonDrawLabel46,body.shell46 .m46 .summonDrawCost46{gap:3px}body.shell46 .m46 .summonDrawCost46 .sparkRef46{width:15px;height:15px}}
+/* The folio turns only its artwork and reading leaf, leaving shared chrome and menu fixed. */
+@media(prefers-reduced-motion:no-preference){
+ .m46folio.folioRuneTurn46 .runeRead46,.m46folio.folioRuneTurn46 .thornDetails46:last-child{animation:folioRuneRead46 .36s cubic-bezier(.19,.85,.25,1) both}
+ .m46folio.folioRuneTurn46 .m46runes button[aria-pressed=true] .runeGem46,.m46folio.folioRuneTurn46 .m46serpent button[aria-pressed=true]{animation:folioRuneFlare46 .42s ease-out both}
+ .m46 .folioCollected46{animation:folioCollected46 .55s cubic-bezier(.19,.85,.25,1) both;color:#b3efd0}
+ @keyframes folioRuneRead46{from{opacity:.32;translate:0 calc(var(--rune-direction,1) * 8px)}to{opacity:1;translate:none}}
+ @keyframes folioRuneFlare46{from{filter:brightness(2.5) drop-shadow(0 0 14px #fff9cf)}to{filter:brightness(1)}}
+ @keyframes folioCollected46{from{opacity:0;translate:0 8px}to{opacity:1;translate:none}}
+}
+
+/* Workshop, exact reference geometry and inline currency. */
+.m46 .workshopPage46{gap:22px}
+.m46 .workshopTabs46{align-self:flex-start;border-radius:14px;display:inline-flex;gap:4px;padding:4px;background:#141a16;border:1px solid #303b35;width:auto}
+.m46 .workshopTabs46 button{border:0;border-radius:10px;padding:9px 13px;background:transparent;color:#a7b5ae;font:690 13px/1.35 MalfoidRef46,Arial}
+.m46 .workshopTabs46 button.current{background:#284638;color:#a2e3c2}
+.m46 .workshopMeter46{padding:16px;background:linear-gradient(112deg,#192435,#16201c);border-color:#354549;gap:10px;font-size:14px}
+.m46 .workshopMeter46 .workshopMeterHead46{flex-wrap:wrap;gap:9px}
+.m46 .workshopMeter46 .workshopMeterHead46>.m46row{justify-content:flex-start;flex-wrap:nowrap;gap:9px;white-space:nowrap}
+.m46 .workshopMeter46 .workshopBalance46{font:800 20px/1.3 MalfoidRef46,Arial;color:#c0ccff}
+.m46 .workshopMeter46 .sparkRef46{display:block;width:22px;height:22px;flex:none}
+.m46 .workshopMeterActions46{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.m46 .workshopMeterActions46 button{min-height:36px;border-radius:11px;padding:8px 12px;font-size:13px;font-weight:690}
+.m46 .workshopMeterActions46 button .m46row{flex-wrap:nowrap;gap:8px;white-space:nowrap}
+.m46 .workshopMeter46 progress{accent-color:#abbdff;height:7px}
+.m46 .workshopMeter46 progress::-webkit-progress-value{background:#abbdff}
+.m46 .workshopFilters46{grid-template-columns:repeat(3,minmax(0,1fr)) repeat(3,auto);align-items:center;gap:9px}
+.m46 .workshopFilters46 button,.m46 .workshopFilters46 select{min-height:42px;width:100%;font-size:13px}
+.m46 .workshopGrid46{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(196px,100%),1fr));gap:14px}
+.m46 .workshopPet46{min-width:0;min-height:159px;padding:16px;border:1px solid #35443d;border-radius:16px;background:radial-gradient(ellipse at 50% 30%,#222c27,#181e1c 76%);color:#fff;font-weight:700}
+.m46 .workshopPet46.chosen{border-color:#9ee3c3;background:#254437;box-shadow:inset 0 0 0 1px #9ee3c3}
+.m46 .workshopCardContent46{display:grid;justify-items:center;gap:5px;width:100%;text-align:center;min-width:0}
+.m46 .workshopCardContent46 img{width:80px;height:80px;object-fit:contain;filter:drop-shadow(0 6px 6px #0005)}
+.m46 .workshopCardContent46 b{font-size:15px;line-height:1.3;color:#f5f8f6;overflow-wrap:anywhere}
+.m46 .workshopCardContent46 small{font-size:12px;line-height:1.35;color:#a7b5ae;white-space:nowrap}
+.m46 .workshopSelection46{background:#181e1c;padding:22px;gap:14px}
+.m46 .workshopSelection46 h3{margin:0;font:800 20px/1.2 MalfoidRef46,Arial}
+.m46 .workshopSelection46 button{width:100%;min-height:40px}
+.workshopHelp46{background:#181e1c;color:#f0f7f2;border:1px solid #35443d;border-radius:20px;max-width:min(620px,95vw);padding:10px}
+.workshopHelp46::backdrop{background:#07120cc9;backdrop-filter:blur(4px)}
+.workshopHelp46 .m46box{display:grid;gap:14px;padding:16px}
+@media(max-width:980px){.m46 .workshopFilters46{grid-template-columns:repeat(3,minmax(0,1fr))}.m46 .workshopGrid46{grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),1fr));gap:12px}}
+@media(max-width:740px){.m46 .workshopPage46{gap:14px}.m46 .workshopMeter46{padding:12px}.m46 .workshopMeterActions46{gap:5px;width:100%}.m46 .workshopMeterActions46 button{padding:6px;min-height:36px;font-size:11px}.m46 .workshopFilters46{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.m46 .workshopFilters46 button,.m46 .workshopFilters46 select{font-size:11px;min-height:40px;padding:6px}.m46 .workshopGrid46{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.m46 .workshopPet46{padding:10px;min-height:146px}.m46 .workshopCardContent46 small{font-size:11px}.m46 .workshopSelection46{padding:14px}}
+
+/* Source folio has a full-height absolute backdrop. Do not animate its height-zero anchoring stage. */
+@media(min-width:851px){body.shell46 .m46 .m46folio:is(.portrait,.wand)>.atlasInside46>.m46focus{position:static;transform:none;translate:none;filter:none;animation:none}}
+.folioCollected46{position:fixed;z-index:2147483000;bottom:32px;left:50%;transform:translateX(-50%);background:#c9f8db;color:#0c1e19;padding:13px 20px;min-width:min(340px,90vw);max-width:90vw;border-radius:16px;box-shadow:0 12px 40px #0007;text-align:center;font:600 14px/1.45 MalfoidRef46,Arial,sans-serif;pointer-events:none}
+.folioCollected46 .sparkRef46{width:17px;height:17px;vertical-align:-4px}
+@media(prefers-reduced-motion:no-preference){.folioCollected46{animation:folioCollected46 .28s ease-out both}}
+/* Square texture viewport in both the animated reward and its summary card. */
+.summonFilm46 .dropMedal:not(.wideAward):not(.petFull) .m46art:has(img.portrait){height:auto;aspect-ratio:1;min-height:0}
+.summonFilm46 .dropMedal .m46art img.portrait,.m46 .summary46 .m46art img.portrait{display:block;aspect-ratio:1!important;width:100%;height:auto!important;max-width:100%;max-height:none!important;object-fit:cover;border-radius:50%;border:2px solid #ffebba;box-sizing:border-box}
+.m46 .summary46 .m46art:has(img.portrait){width:min(100%,90px);aspect-ratio:1;justify-self:center}
+/* Exact local reference: 530px banner, 455px stage, icon + title prize rows. */
+body.shell46 .page46 .summonPage46 .summonSplash46{height:530px;min-height:530px}
+body.shell46 .page46 .summonPage46 .stage{max-width:min(455px,48%);width:455px;gap:18px}
+body.shell46 .page46 .summonPage46 .stage h3{font:normal 55px/1.03 Georgia,serif;letter-spacing:-.045em;color:#fff4db;text-shadow:0 2px 22px #0008;max-width:100%;margin:0}
+body.shell46 .page46 .summonPage46 .stage>span.gold{font-size:20px;letter-spacing:3px;line-height:1.1}
+body.shell46 .page46 .summonPage46 .stage>.m46row{justify-content:flex-start;gap:8px}
+body.shell46 .page46 .summonPage46 .stage .pity{width:min(100%,290px)}
+body.shell46 .page46 .summonPage46 .actions{gap:9px;padding:9px 0;min-height:66px}
+body.shell46 .page46 .summonPage46 .actions button .m46row{justify-content:center;flex-wrap:nowrap;gap:7px}
+body.shell46 .page46 .summonPage46 .prizeGrid46{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+body.shell46 .page46 .summonPage46 .summonPrize46{display:flex;align-items:center;gap:12px;min-height:78px;min-width:0;border:1px solid #303b35;border-radius:14px;background:#191f1c;padding:15px;box-sizing:border-box}
+body.shell46 .page46 .summonPage46 .summonPrizeArt46{width:46px;height:46px;flex:none;border-radius:12px;display:grid;place-items:center;color:#d3b6f4;background:#3e3050}
+body.shell46 .page46 .summonPage46 .summonPrizePet46{background:transparent}.summonPrizeArt46 img{display:block;width:46px;height:46px;object-fit:contain}
+body.shell46 .page46 .summonPage46 .summonPrizeText46{display:grid;gap:4px;min-width:0;color:#f0f7f1;overflow-wrap:anywhere}.summonPrizeText46 small{color:#a7b5ae;font-size:12px}
+@media(max-width:740px){
+ body.shell46 .page46 .summonPage46 .summonSplash46:is(.character,.wand){height:439px;min-height:439px;padding:18px}
+ body.shell46 .page46 .summonPage46 .stage{max-width:none;width:100%;gap:8px;font-size:12px}
+ body.shell46 .page46 .summonPage46 .stage h3{font-size:30px}
+ body.shell46 .page46 .summonPage46 .stage .pity{width:100%;padding:11px}
+ body.shell46 .page46 .summonPage46 .stage>span.gold{font-size:17px;letter-spacing:2px}
+ body.shell46 .page46 .summonPage46 .actions{padding:0;min-height:101px;gap:9px}
+ body.shell46 .page46 .summonPage46 .prizeGrid46{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+ body.shell46 .page46 .summonPage46 .summonPrize46{min-height:114px;flex-direction:column;justify-content:center;gap:7px;padding:10px 4px;text-align:center;font-size:11px}
+ body.shell46 .page46 .summonPage46 .summonPrizeText46 small{font-size:11px}
+}
+
+/* One extra class beats legacy shared banner sizing without touching other routes. */
+body.shell46 .page46.m46 .summonPage46 .summonSplash46{height:530px;min-height:530px}
+body.shell46 .page46.m46 .summonPage46 .summonHeadline46{font:normal 55px/1.03 Georgia,serif;letter-spacing:-.045em;color:#fff4db;text-shadow:0 2px 22px #0008;white-space:normal;text-wrap:initial;margin:0;max-width:none}
+body.shell46 .page46.m46 .summonPage46 .summonSplash46.character .summonHeadline46{white-space:nowrap}
+body.shell46 .page46.m46 .summonPage46 .stage>span.gold{font:inherit;letter-spacing:normal;line-height:1.45}
+body.shell46 .page46.m46 .summonPage46 .stage .pity progress{margin:8px 0}
+@media(max-width:740px){body.shell46 .page46.m46 .summonPage46 .summonSplash46:is(.character,.wand){height:439px;min-height:439px}body.shell46 .page46.m46 .summonPage46 .stage{font-size:13px;gap:6px}body.shell46 .page46.m46 .summonPage46 .summonHeadline46{font-size:30px}body.shell46 .page46.m46 .summonPage46 .eventLabel46{font-size:10px}body.shell46 .page46.m46 .summonPage46 .summonDesc46{font-size:12px}body.shell46 .page46.m46 .summonPage46 .stage .pity{padding:9px}body.shell46 .page46.m46 .summonPage46 .stage .pity progress{margin:7px 0}}
+
+.summonTry46{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:-9px}.summonTry46 small{color:#a7b5ae;font-size:12px}.summonTry46>.m46row{gap:6px;flex-wrap:wrap}.m46 .summonTry46 button{min-height:34px;padding:6px 11px;background:#1a211e;color:#ffe1a3;font-size:13px;border:1px solid #435149;border-radius:10px}@media(max-width:740px){.summonTry46{flex-direction:column;align-items:start;gap:7px;margin:0}.summonTry46>.m46row{width:100%;gap:6px}.m46 .summonTry46 button{flex:auto;font-size:11px;padding:6px 7px}}
+
+/* Same grouped navigation as the supplied summon reference, without relocating secondary actions. */
+body.shell46 .page46.m46 .summonPage46>.summonNav46{justify-content:flex-start;align-items:center;gap:9px;min-height:44px;flex-wrap:wrap}
+body.shell46 .page46.m46 .summonNav46>.taskTabs46{display:flex;align-items:center;justify-content:flex-start;gap:3px;padding:4px;border:1px solid #303b35;border-radius:14px;background:#141a16;min-height:44px;box-sizing:border-box;width:auto}
+body.shell46 .page46.m46 .summonNav46>.taskTabs46>button{padding:8px 13px;min-height:34px;height:34px;border:0;border-radius:11px;background:transparent;color:#a7b5ae;font:700 13px/1.35 MalfoidRef46,Arial}
+body.shell46 .page46.m46 .summonNav46>.taskTabs46>button.current{background:#284638;color:#b1f4d2}
+body.shell46 .page46.m46 .summonNav46>button{min-height:40px;padding:9px 14px;border:1px solid #35443d;border-radius:11px;font-size:13px;font-weight:700}
+body.shell46 .page46.m46 .summonOwned46{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:#a7b5ae;font-size:13px;line-height:1.45}
+body.shell46 .page46.m46 .summonOwnedSpark46{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+body.shell46 .page46.m46 .summonOwnedSpark46 .sparkRef46{display:inline-block;width:17px;height:17px;flex:none;vertical-align:0}
+@media(max-width:740px){body.shell46 .page46.m46 .summonPage46>.summonNav46{gap:6px}body.shell46 .page46.m46 .summonNav46>.taskTabs46{width:100%;gap:2px}body.shell46 .page46.m46 .summonNav46>.taskTabs46>button{flex:1;padding:7px 9px}body.shell46 .page46.m46 .summonNav46>button{padding:9px 10px}body.shell46 .page46.m46 .summonOwned46{font-size:12px}}
+/* Current user feedback: no menu-flight; approvals are a compact modal, receipts a bottom toast. */
+body.shell46 .m46 .m46folio .m46leaves button{transition:none!important;animation:none!important;translate:none!important}.folioConfirm46{margin:auto;width:min(430px,calc(100vw - 28px));border:1px solid #537367;border-radius:18px;background:#132825;color:#f6edd8;padding:22px;box-shadow:0 12px 35px #0008}.folioConfirm46::backdrop{background:#031311a6;backdrop-filter:blur(6px)}.folioConfirm46 h3{margin:0 0 9px;font-size:22px}.folioConfirm46 .m46row{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.folioConfirm46 button{border:1px solid #45675a;background:#26352d;border-radius:10px;padding:11px 18px;color:#e5f2e8;font:inherit}.folioConfirm46 .major{background:#ffe8b6;color:#312817;border-color:transparent}.m46 .taskLinks46{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:8px;grid-column:1/-1;min-width:0;width:100%;align-items:center}.m46 .taskLinks46 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:max-content;padding:9px 13px;white-space:nowrap;overflow-wrap:normal;word-break:normal;min-height:36px}.m46 .taskLinks46 button svg{width:16px;height:16px;flex:none}.folioCollected46{bottom:max(27px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:4px;white-space:normal}
+/* Confirmed summon rewards use the approved art assets, sized independently of the outer card. */
+.summonSwatch46{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:0;isolation:isolate;border-radius:12px;background:radial-gradient(ellipse at 50% 75%,#2b3b43,#151b20)}.summonAvatar46{width:72%;aspect-ratio:1;position:relative;display:grid;place-items:center}.summonFace46{width:78%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#7687ed,#4645b1);color:white;font:700 clamp(14px,4vw,58px)/1 MalfoidRef46,sans-serif;overflow:hidden}.summonFace46 img{width:100%;height:100%;border-radius:50%;object-fit:cover}.summonRim46{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}.summonRim46 svg{width:100%;height:100%;display:block}.summonBand46{width:100%;aspect-ratio:4.03;display:block;position:relative;overflow:hidden;background-image:url("stills.webp");background-size:100% 400%;background-position:center var(--slice);border:1px solid #bcd9cd88;border-radius:8px}.summonBand46 i{position:absolute;inset:0;background:linear-gradient(113deg,transparent 32%,#f8eab528 48%,transparent 61%)}.summonMotion46{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}.summonMotion46 i{position:absolute;width:6px;height:6px;border-radius:50%;background:#eddda8;box-shadow:0 0 8px #eddda8}.summonMotion46 svg{width:100%;height:100%}.summonTarget46{display:block;width:100%;height:100%;background-size:cover;background-position:center}.summonTarget46.target0{background-image:url("malfoid46.png");background-position:74% center}.summonTarget46.target1{background-image:url("thorn46.png")}.summonFilm46 .dropMedal .summonSwatch46{border-radius:50%;border:2px solid #ffe9b2a8}.summonFilm46 .dropMedal .summonBand46{align-self:center}.summary46 .prizeArt.pa0{background-image:url("malfoid46.png")}.summary46 .prizeArt.pa1{background-image:url("thorn46.png")}.summary46 .prizeArt.pa10{background-image:url("smirk46.webp")}.summary46 .prizeFrame .summonRim46{position:absolute;inset:4%;width:92%}.summary46 .prizeFrame.framedBand .summonBand46{width:95%;border-radius:5px}.summary46 .prizeFrame.framedBand:before{display:none}.summary46 .prizeFrame.framedBand>svg{position:absolute;bottom:12%}.summary46 .summonRefundTag46{display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap}.summary46 .summonRefundTag46 .sparkRef46{display:inline-block;width:18px;height:18px;flex:none;vertical-align:0}.summary46 .cardFoot .comp{white-space:nowrap;display:inline-flex;align-items:center;gap:3px}.summary46 .cardFoot .comp .sparkRef46{display:inline-block;width:16px;height:16px;flex:none;vertical-align:0}
+@media(max-width:740px){.m46 .summonTry46{display:grid;gap:7px}.m46 .summonTry46>.m46row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.m46 .summonTry46 button{font-size:11px;padding:7px 3px;min-width:0;white-space:normal}}
+
+/* Economy report cards, matching the common dark green demo dashboard. */
+.ecoInput46{display:grid;gap:5px}.ecoInput46 input{width:100%;min-width:0;box-sizing:border-box}.ecoNet46{display:grid;gap:6px;border:1px solid #375447;background:linear-gradient(120deg,#233c31,#1b2722);padding:15px;border-radius:12px;color:#a6e2c2}.ecoTreasuryBar46{display:flex;overflow:hidden;height:11px;border-radius:8px;gap:0;margin:4px 0 12px}.ecoDot46{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}.financeBody46 .finWide46>.finBoard46{min-width:0}.financeBody46 .finEmpty46{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+
+/* Economy parity: compact filters, balanced report columns and readable metrics. */
+@media(min-width:781px){.m46 .bankPage46 .finWide46.ecoEqual46{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}.ecoEqual46>.m46stack{align-content:start}.ecoEqual46>.m46stack>button{min-height:36px;height:auto;padding:7px 12px}.ecoLedgerTabs46{display:flex;align-items:center;gap:5px;flex-wrap:wrap;align-self:start}.ecoLedgerTabs46 button{padding:8px 12px;border-radius:9px;min-height:34px;background:transparent;border:1px solid #34453b;color:#b8c8bf}.ecoLedgerTabs46 button[aria-pressed=true]{background:#284638;color:#a6e2c2;border-color:#40664f}.ecoLedger46 .finBoard46{min-height:190px}.ecoMetricIcon46{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#294038;color:#aadfc4}.ecoMetricIcon46 svg{width:17px;height:17px}.ecoCoinText46{display:flex;align-items:center;gap:7px}.ecoAllocation46 .m46row{font-size:13px}.ecoAllocation46 .ecoTreasuryBar46{margin:0}.ecoAllocation46 .m46row span{display:flex;align-items:center}.ecoEqual46 .bank46chart svg{min-height:120px}.ecoEqual46 .finBoard46{height:auto}.ecoNet46{min-height:88px;align-content:center}
+
+/* Original cinematic final caption, with viewport-height scaling like the reference. */
+.summonFilm46.minor .caption .serif{font-size:clamp(34px,6.6vh,66px)}.summonFilm46.minor .caption{gap:9px;text-shadow:0 2px 6px #000,0 0 16px #01101c,0 0 28px #000}.summonFilm46.minor .finish{margin-top:8px}@media(max-height:700px){.summonFilm46.minor .caption .serif{font-size:clamp(30px,6.6vh,44px)}}
+
+@media(max-width:740px){.m46 .workshopFilters46{grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}.m46 .workshopFilters46>*{grid-column:span 3;width:100%}.m46 .workshopFilters46>:nth-child(n+5){grid-column:span 6}.m46 .workshopFilters46 button,.m46 .workshopFilters46 select{font-size:10.5px;min-height:35px;padding:5px}.m46 .workshopMeterActions46{flex-wrap:wrap}.m46 .workshopMeterActions46 button{padding:7px 9px;font-size:12px}}
+
+/* Bank overview: original Lucide icons, colored legend and economy shortcut. */
+.m46 .bankPage46 .finOverviewHead46,.m46 .bankPage46 .finLegendLabel46,.m46 .bankPage46 .finNet46{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.m46 .bankPage46 .finOverviewHead46>.icon46{color:var(--finLight)}
+.m46 .bankPage46 .finOverview46 .finLink46.bt{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;font-size:12px}
+.m46 .bankPage46 .finOverview46 .finLegend46 .m46row:before{content:none}
+.m46 .bankPage46 .finPoint46{width:9px;height:9px;border-radius:50%;flex:none}
+.m46 .bankPage46 .finNet46{white-space:nowrap}
+.m46 .bankPage46 .finActions46 .bt{display:flex;justify-content:center;align-items:center}
+.m46 .bankPage46 .finFast46.bt{min-width:0}
+.m46 .bankPage46 .finFast46 .finChevron46{margin-left:auto;color:#bacbbe}
+.m46 .bankPage46 .finFast46:after{content:none}
+.m46 .bankPage46 .bankOps46.bt{justify-self:start;color:var(--finLight);display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;text-align:left}
+@media(max-width:390px){.m46 .bankPage46 .finActions46 .bt{gap:4px;padding:8px 4px}.m46 .bankPage46 .finActions46 .bt .icon46 svg{width:15px;height:15px}.m46 .bankPage46 .finLegendLabel46{gap:4px}}
+
+/* Grid children stretch by default: the reference workshop pill is compact. */
+.m46 .workshopTabs46{justify-self:start;align-self:start;width:max-content;max-width:100%;min-height:44px;box-sizing:border-box;flex-wrap:nowrap;padding:4px;gap:4px}
+.m46 .workshopTabs46>button{flex:0 0 auto;white-space:nowrap;min-height:34px}
+.m46[data-route="workshop"] .m46body{scrollbar-gutter:stable;overflow-anchor:none}
+
+.folioCollected46{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:6px}.folioCollected46 .collectedHeadline46{font-weight:750}.folioCollected46 .collectedDetails46{display:grid;gap:4px;margin:0;font-size:12px;line-height:1.35;max-height:34vh;overflow:auto;overflow-wrap:anywhere}
+
+/* Exact compact participant strip and public profile appearance. */
+.m46 .bankPage46 .rankTabs46{width:fit-content;max-width:100%;justify-self:start;flex-wrap:wrap;border-radius:14px;gap:3px;background:#111713}
+.m46 .bankPage46 .rankTabs46 button{min-height:34px;color:#aab8af;border-radius:10px;padding:8px 13px}
+.m46 .bankPage46 .rankTabs46 button[aria-pressed=true]{background:#294637;color:#b1f4d2}
+.m46 .bankPage46 .rankList{gap:0}
+.m46 .bankPage46 .rankPerson.bt{display:flex;width:100%;background:none;border:0;border-top:1px solid #ffffff0f;border-radius:0;justify-content:flex-start}
+.m46 .bankPage46 .rankPerson.bt:hover{background:#ffffff09}
+.m46 .bankPage46 .rankPerson.myself{background:#2c443a;border-radius:11px}
+.m46 .bankPage46 .rankPerson .contactText{width:25%;flex:0 1 25%}
+.m46 .bankPage46 .rankMemberLine46{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.m46 .bankPage46 .rankMemberName46{font-weight:770;min-width:0;text-shadow:0 0 16px color-mix(in srgb,var(--shine) 22%,transparent)}
+.m46 .bankPage46 .rankPrism46{color:transparent!important;background:linear-gradient(110deg,var(--shine) 18%,#fff 42%,var(--shine) 62%);background-size:220%;background-clip:text;animation:bankRankPrism46 3.8s linear infinite}
+@keyframes bankRankPrism46{to{background-position:-220%}}
+.m46 .bankPage46 .rankMemberPro46{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:4px;color:#ddcfff;background:#b08af21a;border:1px solid #c396ff38;border-radius:20px;font-size:11px;font-weight:690;padding:2px 6px;line-height:1.25}
+.m46 .bankPage46 .rankMemberPro46 svg{width:12px;height:12px;flex:none}
+.m46 .bankPage46 .rankChevron46{color:#b9c9bf;display:flex;align-items:center;flex:none}
+.m46 .bankPage46 .rankAvatar46{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.m46 .bankPage46 .rankPerson .disc46{position:relative}
+.m46 .bankPage46 .bankRankDialog46{background:#19211c;border:1px solid #34483c;border-radius:18px;color:#edf4ef;padding:22px;max-width:min(420px,92vw);width:100%;display:grid;gap:12px}
+.m46 .bankPage46 .bankRankDialog46:not([open]){display:none}
+.m46 .bankPage46 .bankRankDialog46::backdrop{background:#000a}
+.m46 .bankPage46 .bankRankDialog46 .disc46{width:39px;height:39px;background:#345348;border-radius:50%;display:grid;place-items:center}
+.m46 .bankPage46 .libraryStory46 p{font:18px/1.6 Georgia;color:#dfe3dd}
+.m46 .bankPage46 .libraryGrid46 .libraryPrize46 .icon46{flex:none}
+@media(max-width:980px){.m46 .bankPage46 .libraryGrid46{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:740px){.m46 .bankPage46 .rankPerson .contactText{width:auto;flex:1;min-width:0}.m46 .bankPage46 .rankMemberPro46{font-size:10px}.m46 .bankPage46 .rankTabs46 button{font-size:12px;padding:7px 9px}.m46 .bankPage46 .rankChevron46{width:12px}}
+@media(prefers-reduced-motion:reduce){.m46 .bankPage46 .rankPrism46{animation:none;color:var(--shine)!important;background:none}}
+
+/* Summon results: all non-featured art shares the original 39.5% prize rail.
+   Use independent square art boxes and center landscape thumbnails, not grid rows. */
+.m46 .summary46 .conclusion .serif{font-weight:400}
+.m46 .summary46 .cardInside{--prize-center:39.5%}
+.m46 .summary46 .resultCard .cardInside>.prizeArt.pa10{inset:var(--prize-center) 6% auto;transform:translateY(-50%);aspect-ratio:1;border-radius:50%;border:2px solid #fff6cf;box-shadow:0 2px 24px #1f406e99,0 0 0 4px #5770925e;background-size:cover;background-position:center;background-repeat:no-repeat}
+.m46 .summary46 .resultCard .cardInside>.prizeFrame,.m46 .summary46 .resultCard .cardInside>.beast{top:var(--prize-center);bottom:auto;height:49%;transform:translateY(-50%)}
+.m46 .summary46 .beast img.pet{width:100%;height:100%;object-fit:contain}
+.m46 .summary46 .prizeFrame .summonRim46{inset:50% auto auto 4%;width:92%;height:auto;aspect-ratio:1;transform:translateY(-50%)}
+.m46 .summary46 .resultCard .cardInside>.framedBand{display:block;align-content:normal;container-type:inline-size;left:4%;right:4%;border-radius:0}
+.m46 .summary46 .framedBand .summonBand46{position:absolute;top:50%;left:0;width:100%;aspect-ratio:4;transform:translateY(-50%);border-radius:5px;outline:1px solid #fff9d8;box-shadow:0 6px 12px #11274580,0 0 0 3px #23425d57}
+.m46 .summary46 .resultCard .framedBand>.icon46{position:absolute;left:50%;top:calc(50% + 12.5cqw + 10px);bottom:auto;transform:translateX(-50%);opacity:.95;color:#fff4d8;filter:drop-shadow(0 1px 3px #1c385d)}
+.m46 .summary46 .prizeArt.pa1{container-type:size;overflow:hidden;background-image:linear-gradient(180deg,#0d2130,#1f3848)!important}
+.m46 .summary46 .pa1 .rodCenter{position:absolute;background:url("thorn46.png") center/cover;aspect-ratio:2/1;width:90cqh;top:40%;left:50%;transform:translate(-57%,-45%) rotate(-56deg);transform-origin:57% 45%;mask-image:linear-gradient(0deg,transparent,#000 24%,#000 85%,transparent);pointer-events:none}
+.summonBand46.summonLibraryBand46{background-image:url("library46.webp")}
+@media(max-width:740px){.m46 .summary46 .prizeArt.pa1 .rodCenter{width:85cqh;top:39%}.m46 .summary46 .single .pa1 .rodCenter{width:80cqh}.m46 .summary46 .framedBand .summonBand46{border-radius:2px}}
+/* Only the selected folio menu item moves seven pixels; there is no scene turn. */
+@media(min-width:851px){body.shell46 .m46 .m46folio .m46leaves button[aria-pressed=true]{translate:7px 0!important}}
+body.shell46 .m46 .m46folio.wand .m46picture.wand svg{animation:none!important}
+
+.m46 .folioReadLibrary46{display:inline-flex;justify-self:start;align-items:center;padding:8px 13px;border:1px solid #76998777;border-radius:20px;background:#102822;color:#ffe8b5}.m46 .folioReadLibrary46 .m46row{gap:7px;flex-wrap:nowrap}
+
+/* Public summon: reward name and percentage use the same text origin as the demo. */
+body.shell46 .page46 .summonPage46 .summonPrize46{gap:10px;text-align:left}
+body.shell46 .page46 .summonPage46 .summonPrizeText46{justify-items:start;text-align:left}
+body.shell46 .page46 .summonPage46 .summonPrizeText46 small{font-size:13px;font-weight:550;margin:0;text-align:left}
+@media(max-width:740px){body.shell46 .page46 .summonPage46 .summonPrize46{gap:7px;text-align:center}body.shell46 .page46 .summonPage46 .summonPrizeText46{justify-items:center;text-align:center}body.shell46 .page46 .summonPage46 .summonPrizeText46 small{font-size:11px;text-align:center}}
+
+/* Malachite plastic: the original Manrope type, card spacing and NFC geometry. */
+.m46 .bankPage46 .plasticDesk button.bank46card.plastic46{font:600 14px/1.45 MalfoidRef46,Arial,sans-serif;color:#f5f8f6}
+.m46 .plastic46 .bankFace,.m46 .plastic46 .bankContents{font-family:MalfoidRef46,Arial,sans-serif;line-height:1.45;letter-spacing:clamp(.45px,.12vw,2.34px)}
+.m46 .plastic46 .bankContents>.bankBetween46:first-of-type b{font-weight:800;letter-spacing:inherit}
+.m46 .bankFace :is(.cardBrand46,.cardOwner46),.m46 .bankFace .bankBetween46>b{font-weight:800}
+.m46 .bankFace small{font-weight:550}
+.m46 .bankFace .cardBal>small{display:block}
+.m46 .bankFace .cardBal .bankBetween46{gap:9px}
+.m46 .bankFace .cardBal .bankBetween46>b{font-weight:800}
+.m46 .bankFace .bankIcon46 svg{width:23px;height:23px}
+.m46 .bankFace.reverse46 .bankIcon46 svg{width:20px;height:20px}
+.m46 .cardBal .bankCoin46{width:17px;height:17px;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;box-shadow:inset 0 0 0 1px #885d29}
+.m46 .bankPage46 .plasticDesk .bank46controls .bank46change{min-height:34px;padding:6px 10px;font-weight:740}
+.m46 .walletLedgerHead46>.m46row{gap:9px}
+.m46 .walletLedgerHead46>.m46row .icon46{color:var(--finLight)}
+.m46 .walletLedgerHead46 h3{font-size:20px;line-height:1.28}
+.m46 .walletLedgerCap46{display:inline-flex;align-items:center;background:#24362b;border-radius:20px;padding:6px 11px;font-size:12px;color:#a4e8bd;white-space:nowrap}
+.m46 .bankPage46 .ecoLedgerTabs46{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;width:fit-content;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:4px;background:#111713;border:1px solid #303b35;border-radius:14px}
+.m46 .bankPage46 .ecoLedgerTabs46>.bt{flex:none;border:0;min-height:34px;padding:8px 13px;background:transparent;color:#aab8af}
+.m46 .bankPage46 .ecoLedgerTabs46>.bt[aria-pressed=true]{background:#294637;color:#b1f4d2}
+.m46 .walletEntryText46{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.m46 .walletEntryText46>b{font-weight:800}
+.m46 .walletEntryText46 time{font-size:12px;font-weight:550;color:var(--finFaint,#a5b8ad)}
+.m46 .walletEntry46 .finDelta46.plus46{color:#9fe0bf}
+.m46 .walletEntry46 .finDelta46.minus46{color:#f2a390}
+.m46 .walletLedgerBoard46 .finEntries46{min-width:0}
+@media(max-width:780px){
+ .m46 .bankPage46 .finance46 .plasticDesk{padding:15px}
+ .m46 .bankFace small{font-size:11px}
+ .m46 .bankPage46 .plasticDesk .bank46controls .bank46change{font-size:11px;padding:6px 9px}
+ .m46 .walletLedgerHead46 h3{font-size:17px}
+ .m46 .bankPage46 .ecoLedgerTabs46>.bt{padding:7px 9px;font-size:12px}
+ .m46 .walletEntryText46{font-size:13px}
+}
+
+/* Keep the collected spark glyph and its value together on one baseline. */
+.folioCollected46 .collectedHeadline46{width:100%;line-height:1.45;text-align:center;min-width:0}
+.folioCollected46 .collectedCurrency46{display:inline;white-space:normal}
+.folioCollected46 .collectedSpark46{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;line-height:1.1}
+.folioCollected46 .collectedSpark46 .sparkRef46{display:block;position:static;flex:0 0 17px;width:17px;height:17px;margin:0;align-self:center;vertical-align:0;transform:none}
+.folioCollected46 .collectedSparkValue46{display:block;white-space:nowrap;line-height:1.15}
+
+/* Reference summary close is a centered 23px Lucide glyph, not a font x. */
+.m46 .summary46 .finishSummary.bt{display:grid;place-items:center;padding:0;line-height:1;width:44px;height:44px;box-sizing:border-box}
+.m46 .summary46 .finishSummary.bt>.icon46{display:grid;place-items:center;width:23px;height:23px;line-height:0;margin:0;flex:none}
+.m46 .summary46 .finishSummary.bt>.icon46>svg{display:block;width:23px;height:23px;flex:none}
+/* Original key reward composition: 45px art, aligned label and detail,
+   and a fixed cost column. Character portrait is circular, wand square. */
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46{display:block;width:100%;min-width:0;text-align:left;box-sizing:border-box;padding:9px 12px}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .archiveKeyLayout46{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .archiveKeyLead46{display:grid;grid-template-columns:45px minmax(0,1fr);align-items:center;gap:10px;min-width:0}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .archiveKeyCost46{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:32px;white-space:nowrap}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .archiveKeyCost46 .icon46{width:15px;height:15px;display:grid;place-items:center;flex:none;line-height:0}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .archiveKeyCost46 svg{display:block;width:15px;height:15px}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46 .m46stack{display:grid;justify-items:start;align-content:center;gap:3px;min-width:0;line-height:1.3;text-align:left;white-space:normal;overflow-wrap:anywhere}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyArt46{display:grid;place-items:center;width:45px;height:45px;min-width:0;min-height:0;flex:none;overflow:hidden;border-radius:8px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyPortrait46{border-radius:50%}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyPortrait46 .summonTarget46{border-radius:50%;width:45px;height:45px;background-position:76% 10%;background-size:300%}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyWand46 .summonTarget46{width:45px;height:45px;background-position:center;background-size:cover;border-radius:8px}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeySpark46>.sparkRef46{width:25px;height:25px}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46:disabled{opacity:.72;filter:saturate(.72);color:#b6c2bd;cursor:not-allowed}
+body.shell46 .m46 .archiveKeyDialog46 .archiveKeyReward46:disabled .m46stack small{color:#9eada7}
+/* Hover reproduces the original selected glow and small rightward shift.
+   It never moves the page, art, or constellation, and touch/reduced-motion
+   users keep their established stationary navigation. */
+@media(min-width:851px) and (hover:hover) and (pointer:fine){
+ body.shell46 .m46 .m46folio .m46leaves button{transition:translate .14s ease-out,color .14s ease-out,text-shadow .14s ease-out!important}
+ body.shell46 .m46 .m46folio .m46leaves button:not(:disabled):hover{translate:7px 0!important;color:#fff7d9;text-shadow:0 0 17px #ecc671}
+ body.shell46 .m46 .m46folio .m46leaves button:not(:disabled):hover .icon46{color:#ffe8a3}
+}
+@media(prefers-reduced-motion:reduce){
+ body.shell46 .m46 .m46folio .m46leaves button{transition:none!important}
+ body.shell46 .m46 .m46folio .m46leaves button:not([aria-pressed=true]):hover{translate:none!important}
+}
+
+/* Reference /work card; its single button is the real cooldown/claim. */
+.m46 .tasksPage46 .workCard46 .workRate46,.m46 .tasksPage46 .workCard46 .workSlip46{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;font-size:13px}
+.m46 .tasksPage46 .workCard46 .workMoney46{display:inline-flex;align-items:center;gap:6px;color:#f5f8f6;font-size:15px;white-space:nowrap}
+.m46 .tasksPage46 .workCard46 .workRate46 .green{color:#a1edc6;text-align:right;font-size:13px}
+.m46 .tasksPage46 .workCard46 .workSlip46{padding-top:10px;border-top:1px solid #9deebb2b}
+.m46 .tasksPage46 .workCard46 .workSlip46 b{white-space:nowrap}
+.m46 .tasksPage46 .workCard46>.m46row>.icon46{color:#8fdbca;flex:none}
+.m46 .tasksPage46 .workCard46 .workClaim46{width:100%;min-height:42px;border-radius:11px}
+.m46 .tasksPage46 .workCard46 .workClaim46:disabled{background:#273833;color:#8ca097;opacity:.75;cursor:default}
+
+/* Work cooldown remains legible; full-day rewards use the approved coin/pill. */
+.m46 .tasksPage46 .workCard46 .workClaim46:disabled{background:#5c8777;color:#08261a;opacity:1;border-color:transparent}
+.m46 .tasksPage46 .milestoneCount46{display:inline-grid;place-items:center;min-width:29px;min-height:29px;box-sizing:border-box;padding:6px 11px;background:#284336;color:#a4e8bd;border-radius:20px;font:600 12px/1.45 MalfoidRef46,Arial,sans-serif}
+.m46 .tasksPage46 .milestoneReward46{display:inline-flex;align-items:center;gap:6px;justify-self:end;white-space:nowrap;font-weight:700}
+.m46 .tasksPage46 .milestoneReward46 .bankCoin46{width:14px;height:14px}
+
+/* Economy reference cards; leave bank products and task/workshop layouts untouched. */
+.m46[data-route="economy"] .ecoReference46{gap:20px;min-width:0}
+.m46[data-route="economy"] .ecoReference46 .ecoHeading46,.m46[data-route="economy"] .ecoReference46 .ecoHeadingMain46,.m46[data-route="economy"] .ecoReference46 .ecoHead46,.m46[data-route="economy"] .ecoReference46 .ecoHeadText46,.m46[data-route="economy"] .ecoReference46 .ecoCellHead46,.m46[data-route="economy"] .ecoReference46 .ecoLine46,.m46[data-route="economy"] .ecoReference46 .ecoBasketHead46,.m46[data-route="economy"] .ecoReference46 .ecoBasketNumbers46{display:flex;align-items:center;gap:9px;min-width:0}
+.m46[data-route="economy"] .ecoReference46 :is(.ecoHeading46,.ecoHead46,.ecoCellHead46,.ecoLine46,.ecoBasketHead46){justify-content:space-between}
+.m46[data-route="economy"] .ecoReference46 .ecoHeading46{flex-wrap:wrap;min-height:29px}.m46[data-route="economy"] .ecoReference46 .ecoHeadingMain46>b{font-size:16px;font-weight:800}.m46[data-route="economy"] .ecoReference46 .ecoHeadingMain46>span:first-child,.m46[data-route="economy"] .ecoReference46 .ecoHeadText46>span{color:#a6e2c2;flex:none;display:grid;place-items:center}.m46[data-route="economy"] .ecoReference46 .ecoHeadText46 svg{width:19px;height:19px}.m46[data-route="economy"] .ecoReference46 .ecoHeadingMain46 svg{width:18px;height:18px}
+.m46[data-route="economy"] .ecoReference46 .ecoChip46{background:#294537;border-radius:18px;color:#a6e2c2;font-size:12px;font-weight:750;padding:6px 11px;white-space:nowrap}.m46[data-route="economy"] .ecoReference46 .ecoHead46 h2{font-size:20px;line-height:1.3;letter-spacing:-.028em;margin:0;font-weight:800;overflow-wrap:anywhere}.m46[data-route="economy"] .ecoReference46 .ecoHead46{flex-wrap:wrap;gap:8px}
+.m46[data-route="economy"] .ecoReference46 .finCell46{min-height:121px}.m46[data-route="economy"] .ecoReference46 .ecoMetricIcon46{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:var(--ecoTint,#a6e2c2);background:color-mix(in srgb,var(--ecoTint,#a6e2c2) 11%,transparent)}.m46[data-route="economy"] .ecoReference46 .ecoMetricIcon46 svg{width:18px;height:18px}.m46[data-route="economy"] .ecoReference46 .ecoCellHead46 small{font-size:13px}
+.m46[data-route="economy"] .ecoReference46 .ecoLine46{font-size:14px;min-height:22px;gap:12px}.m46[data-route="economy"] .ecoReference46 .ecoLine46>span,.m46[data-route="economy"] .ecoReference46 .ecoLine46>small{min-width:0;overflow-wrap:anywhere}.m46[data-route="economy"] .ecoReference46 .ecoLine46>b{flex:none;white-space:nowrap;text-align:right;font-size:14px}.m46[data-route="economy"] .ecoReference46 .ecoDivider46{border-top:1px solid #34423a;padding-top:15px}.m46[data-route="economy"] .ecoReference46 .ecoAction46{display:inline-flex;align-items:center;justify-content:center;width:100%;gap:8px;min-height:40px;height:auto;padding:10px 12px;border:1px solid #36453d;border-radius:11px;background:#202923;font-size:13px;font-weight:750;line-height:1.3}.m46[data-route="economy"] .ecoReference46 .ecoAction46 svg{width:15px;height:15px}.m46[data-route="economy"] .ecoReference46 .ecoPrimary46{background:#a6e2c2;border-color:#a6e2c2;color:#13251d}.m46[data-route="economy"] .ecoReference46 .ecoPositive46{color:#a6e2c2}.m46[data-route="economy"] .ecoReference46 .ecoNegative46{color:#ffa299}
+.m46[data-route="economy"] .ecoReference46 .ecoAllocation46{gap:16px}.m46[data-route="economy"] .ecoReference46 .ecoTreasuryBar46{display:flex;height:12px;margin:6px 0 9px;background:#34413a;border-radius:8px;overflow:hidden}.m46[data-route="economy"] .ecoReference46 .ecoTreasuryBar46 span{flex:none;min-width:0}.m46[data-route="economy"] .ecoReference46 .ecoRemainder46{background:#758178}.m46[data-route="economy"] .ecoReference46 .ecoAllocationLabel46{color:#a8b9ae;display:inline-flex;align-items:center;gap:9px;font-size:13px}.m46[data-route="economy"] .ecoReference46 .ecoDot46{flex:none;margin:0;width:9px;height:9px}.m46[data-route="economy"] .ecoReference46 .ecoAllocation46 .ecoLine46{min-height:20px}
+.m46[data-route="economy"] .ecoReference46 .ecoFeeLedger46{min-height:277px;gap:16px}.m46[data-route="economy"] .ecoReference46 .finEmpty46{min-height:185px;justify-content:center}.m46[data-route="economy"] .ecoReference46 .ecoInbox46{color:#a6e2c2;display:grid;place-items:center;flex:none}.m46[data-route="economy"] .ecoReference46 .ecoInbox46 svg{width:29px;height:29px}.m46[data-route="economy"] .ecoReference46 .ecoEntryText46{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.m46[data-route="economy"] .ecoReference46 .ecoExpenseHeading46{margin-top:8px;font-size:16px}
+.m46[data-route="economy"] .ecoReference46 .ecoTaxCalc46{gap:16px}.m46[data-route="economy"] .ecoReference46 .ecoInput46{display:grid;gap:7px}.m46[data-route="economy"] .ecoReference46 .ecoInput46 input{height:41px;min-height:41px;padding:10px;border-radius:12px;font-size:14px;background:#111915;border:1px solid #3b4d42}.m46[data-route="economy"] .ecoReference46 .ecoNet46{min-height:104px;justify-content:center;gap:8px;padding:18px;border-radius:14px}.m46[data-route="economy"] .ecoReference46 .ecoTaxCalc46 .ecoTaxWithheld46{min-height:34px;font-weight:650}
+.m46[data-route="economy"] .ecoReference46 .ecoBasketContent46{display:grid;gap:16px;min-width:0}.m46[data-route="economy"] .ecoReference46 .ecoBasket46{min-width:0;gap:16px}.m46[data-route="economy"] .ecoReference46 .ecoBasketNumbers46{gap:10px}.m46[data-route="economy"] .ecoReference46 .ecoBasketDiff46{font-size:13px;font-weight:750}.m46[data-route="economy"] .ecoReference46 .ecoBasketHead46 small{white-space:nowrap}
+.m46[data-route="economy"] .ecoReference46 .finGraph46{position:relative;height:clamp(152px,14vw,236px);margin:0 4px;touch-action:pan-y}.m46[data-route="economy"] .ecoReference46 .finGraph46>svg{width:100%;height:100%;display:block;overflow:visible}.m46[data-route="economy"] .ecoReference46 .finPin46{position:absolute;translate:-50% -50%;display:grid;place-items:center;width:26px;height:32px;min-height:0;min-width:0;cursor:crosshair;background:none!important;border:0!important;padding:0;box-shadow:none!important;z-index:1}.m46[data-route="economy"] .ecoReference46 .finPin46:before{content:'';width:8px;height:8px;border-radius:50%;border:1.5px solid #19211d;background:var(--graphTint);box-sizing:content-box}.m46[data-route="economy"] .ecoReference46 .finPin46.hot:before{width:10px;height:10px;box-shadow:0 0 0 7px color-mix(in srgb,var(--graphTint) 26%,transparent)}
+.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46{position:relative;height:19px;margin:0 4px;min-width:0}.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46 small{position:absolute;translate:-50% 0;font-size:12px;white-space:nowrap}.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46 small:first-child{translate:0 0}.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46 small:last-child{translate:-100% 0;color:#a6e2c2;font-weight:650}.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46:empty{display:none}.m46[data-route="economy"] .ecoReference46 .ecoGraphEmpty46{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.m46[data-route="economy"] .ecoReference46 .basketRange46{display:flex;gap:4px;border:1px solid #34443a;border-radius:14px;background:#111915;padding:4px;justify-self:start;max-width:100%}.m46[data-route="economy"] .ecoReference46 .basketRange46 button{border:0;background:transparent;color:#afc4b8;font-size:13px;font-weight:700;padding:8px 13px;min-height:34px;border-radius:10px}.m46[data-route="economy"] .ecoReference46 .basketRange46 button[aria-pressed=true]{background:#294537;color:#a6e2c2}
+.m46[data-route="economy"] .ecoReference46 .ecoFlow46{display:flex;flex-direction:column;gap:16px}.m46[data-route="economy"] .ecoReference46 .ecoFlow46>.ecoAction46:last-child{margin-top:auto}.m46[data-route="economy"] .ecoReference46 .ecoFlowStep46{display:grid;gap:12px}.m46[data-route="economy"] .ecoReference46 progress.ecoMint46,.m46[data-route="economy"] .ecoReference46 progress.ecoSpent46{width:100%;height:7px;appearance:none;border:0;border-radius:5px;background:#34413a;overflow:hidden}.m46[data-route="economy"] .ecoReference46 progress::-webkit-progress-bar{background:#34413a}.m46[data-route="economy"] .ecoReference46 progress.ecoMint46::-webkit-progress-value{background:#a6e2c2;border-radius:5px}.m46[data-route="economy"] .ecoReference46 progress.ecoSpent46::-webkit-progress-value{background:#f2c17d;border-radius:5px}.m46[data-route="economy"] .ecoReference46 .ecoForecast46 .finNumber46{overflow-wrap:anywhere}.m46[data-route="economy"] .ecoReference46 .ecoForecast46 .ecoLine46{font-size:13px}
+@media(max-width:780px){.m46[data-route="economy"] .ecoReference46{gap:14px}.m46[data-route="economy"] .ecoReference46 .ecoMetricIcon46{width:27px;height:27px;border-radius:9px}.m46[data-route="economy"] .ecoReference46 .finCell46{min-height:95px}.m46[data-route="economy"] .ecoReference46 .ecoHead46 h2{font-size:17px}.m46[data-route="economy"] .ecoReference46 .ecoHeadText46 svg{width:17px;height:17px}.m46[data-route="economy"] .ecoReference46 .ecoCellHead46 small{font-size:12px}.m46[data-route="economy"] .ecoReference46 .basketRange46 button{font-size:11px;padding:7px 8px}.m46[data-route="economy"] .ecoReference46 .ecoBasketDates46 small{font-size:10px}.m46[data-route="economy"] .ecoReference46 .ecoChip46{font-size:11px}.m46[data-route="economy"] .ecoReference46 .finGraph46{height:155px}.m46[data-route="economy"] .ecoReference46 .ecoLine46,.m46[data-route="economy"] .ecoReference46 .ecoLine46>b{font-size:13px}.m46[data-route="economy"] .ecoReference46 .ecoNet46{min-height:88px}.m46[data-route="economy"] .ecoReference46 .ecoFeeLedger46{min-height:220px}}
+/* Reference /work card geometry: compact title, actual rate and cooldown. */
+.m46 .tasksPage46 .workCard46>.m46row{gap:10px;font-size:14px;line-height:1.45}
+.m46 .tasksPage46 .workCard46>.m46row>.m46stack{gap:4px}
+.m46 .tasksPage46 .workCard46>.m46row h3{font-size:14px;line-height:1.45;font-weight:800;margin:0}
+.m46 .tasksPage46 .workCard46 small{font-size:13px;line-height:1.45}
+.m46 .tasksPage46 .workCard46 .workRate46{gap:10px;font-size:14px;line-height:1.45}
+.m46 .tasksPage46 .workCard46 .workMoney46{font-size:14px;line-height:1.45;gap:6px}
+.m46 .tasksPage46 .workCard46 .workMoney46 .bankCoin46{width:14px;height:14px}
+.m46 .tasksPage46 .workCard46 .workRate46 .green{font-size:14px;line-height:1.45;font-weight:700}
+.m46 .tasksPage46 .workCard46 .workClaim46{height:40px;min-height:40px;font-size:13px;line-height:1.35;padding:9px 14px}
+@media(max-width:780px){
+ .m46 .tasksPage46 .workCard46>.m46row{gap:7px;font-size:13px}
+ .m46 .tasksPage46 .workCard46>.m46row h3{font-size:13px}
+ .m46 .tasksPage46 .workCard46 small{font-size:11px;line-height:1.45}
+ .m46 .tasksPage46 .workCard46 .workRate46{gap:7px;font-size:13px}
+ .m46 .tasksPage46 .workCard46 .workMoney46,.m46 .tasksPage46 .workCard46 .workRate46 .green{font-size:13px;line-height:1.45}
+ .m46 .tasksPage46 .workCard46 .workClaim46{font-size:12px;padding:9px 10px}
+}
+
+/* Savings, bonds and targeted credit: reference product panels only. */
+.m46 .bankPage46 .bankProduct46,.m46 .bankPage46 .bankCredit46 .creditGrid46{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.m46 .bankPage46 .bankProduct46>.finBoard46,.m46 .bankPage46 .bankCredit46 .creditGrid46>.finBoard46{padding:clamp(16px,1.6vw,26px);gap:16px;min-width:0;border-radius:18px}
+.m46 .bankPage46 .bankProduct46 h3,.m46 .bankPage46 .bankCreditHead46 h3{font-size:20px;line-height:1.28;font-weight:850;margin:0;letter-spacing:-.035em}
+.m46 .bankPage46 .bankProductMoney46,.m46 .bankPage46 .bankProduct46 .finNumber46{display:flex;align-items:center;gap:8px}
+.m46 .bankPage46 .bankProduct46 .finNumber46 .bankCoin46{width:24px;height:24px;flex:none}
+.m46 .bankPage46 .bankProductMoney46 .bankCoin46{width:18px;height:18px;flex:none}
+.m46 .bankPage46 .bankProductChip46{border-radius:999px;background:#284639;color:#a5e6c6;padding:6px 12px;font-size:12px;line-height:18px;font-weight:800;white-space:nowrap}
+.m46 .bankPage46 .bankProductTerms46{display:inline-flex;align-self:flex-start;border:1px solid #34443b;border-radius:14px;padding:4px;gap:2px;max-width:100%;background:#131a16}
+.m46 .bankPage46 .bankProductTerms46>button{width:auto;min-height:34px;padding:8px 13px;border:none;background:transparent;border-radius:10px;font-weight:700;color:#a6bbb0;white-space:nowrap}
+.m46 .bankPage46 .bankProductTerms46>button.current{background:#28463a;color:#a8edcb}
+.m46 .bankPage46 .bankProduct46 .financeField46{display:grid;gap:6px}.m46 .bankPage46 .bankProduct46 input,.m46 .bankPage46 .bankCredit46 select{width:100%;min-width:0;min-height:42px;border:1px solid #34433c;border-radius:11px;background:#121916;color:inherit;padding:10px 12px;font-size:14px}
+.m46 .bankPage46 .bankProductMax46{padding:7px 12px;min-height:34px}.m46 .bankPage46 .bankProduct46 .finQuote46{gap:8px;padding:18px;border-color:#375949;background:linear-gradient(125deg,#203b30,#1b2b24);border-radius:14px}
+.m46 .bankPage46 .bankProduct46 .finQuote46 small{color:#bfd4c9}.m46 .bankPage46 .bankProduct46 .finQuote46 .green{color:#a5e7c4}
+.m46 .bankPage46 .bankProduct46 .finEmpty46{min-height:180px;padding:18px;gap:9px}.m46 .bankPage46 .bankProduct46 .finEmpty46 b{font-size:16px}.m46 .bankPage46 .bankProduct46 .finEmpty46 small{max-width:350px}
+.m46 .bankPage46 .bankCreditHead46{display:flex;align-items:center;gap:9px}.m46 .bankPage46 .bankCreditHead46>.icon46{color:#a4dfbf}.m46 .bankPage46 .bankCredit46 .creditOffer46>.m46row{border-top:1px solid #343f39;padding-top:12px}.m46 .bankPage46 .bankCredit46 .bankCreditStatus46{color:#ffb5a2}.m46 .bankPage46 .bankCredit46 .bankCreditStatus46:empty{display:none}.m46 .bankPage46 .bankCredit46 .bankCreditLimits46{display:grid;gap:10px}.m46 .bankPage46 .bankCredit46 .m46plan{display:grid;gap:8px}.m46 .bankPage46 .bankCredit46 .m46plan>.m46row{padding:12px;border:1px solid #35443e;border-radius:12px;background:#151b17;gap:12px}.m46 .bankPage46 .bankCredit46 .m46plan>.m46row>.m46stack:last-child{text-align:right}
+@media(max-width:740px){.m46 .bankPage46 .bankProduct46,.m46 .bankPage46 .bankCredit46 .creditGrid46{grid-template-columns:minmax(0,1fr);gap:14px}.m46 .bankPage46 .bankProduct46>.finBoard46,.m46 .bankPage46 .bankCredit46 .creditGrid46>.finBoard46{padding:16px;gap:13px}.m46 .bankPage46 .bankProduct46 h3,.m46 .bankPage46 .bankCreditHead46 h3{font-size:17px}.m46 .bankPage46 .bankProductTerms46>button{padding:8px 10px}}
+
+.m46 .bankPage46 .bankProduct46 h3,.m46 .bankPage46 .bankCreditHead46 h3{font-size:21px}
+.m46 .bankPage46 .bankProduct46 .finBoard46 small,.m46 .bankPage46 .bankCredit46 .finBoard46 small{font-size:13px;font-weight:550;line-height:1.45}
+.m46 .bankPage46 .bankProduct46 .finBoard46>.m46row:first-child>.m46row>.icon46{color:#a7e4c4}
+.m46 .bankPage46 .bankProduct46 .bankProductMax46{width:auto;min-width:84px;max-width:none;font-size:12px;padding:7px 10px;flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+.m46 .bankPage46 .bankProduct46 .major,.m46 .bankPage46 .bankCredit46 .major{font-size:13px;min-height:40px}
+.m46 .bankPage46 .bankProduct46 .finBoard46 input,.m46 .bankPage46 .bankCredit46 select{height:40px;min-height:40px}
+.m46 .bankPage46 .bankCredit46 .creditOffer46>.m46row{padding-top:14px;border-bottom:0;font-size:14px;line-height:1.45}
+.m46 .bankPage46 .bankCredit46 .creditOffer46>.m46row>small{color:#f5f8f6;font-size:14px;font-weight:650}
+.m46 .bankPage46 .bankCredit46 .creditOffer46>.m46row>b{display:flex;align-items:center;gap:8px}.m46 .bankPage46 .bankCredit46 .creditOffer46>.m46row .bankCoin46{width:17px;height:17px}
+.m46 .bankPage46 .bankCreditHead46>.icon46{color:#f5f8f6}.m46 .bankPage46 .bankQuotePlan46{display:grid;gap:0}.m46 .bankPage46 .bankQuotePlan46>.m46row{border-top:1px solid #343f39;padding:16px 0;align-items:center;font-size:14px}.m46 .bankPage46 .bankQuotePlan46>.m46row:last-child{padding-bottom:0}.m46 .bankPage46 .bankQuotePlan46>.m46row>.m46stack{gap:4px}
+@media(max-width:740px){.m46 .bankPage46 .bankProduct46 h3,.m46 .bankPage46 .bankCreditHead46 h3{font-size:17px}}

@@ -1,0 +1,94 @@
+.relicArt { aspect-ratio: 1 / 1; position: relative; max-width: 100%; margin: auto; isolation: isolate; display: block; flex: 0 0 auto; pointer-events: none; }
+.relicArt .liveArt { position: absolute; inset: 0px; overflow: visible; pointer-events: none; z-index: 1; display: block; width: 100% !important; height: 100% !important; }
+.relicArt.core .liveArt { mask-image: linear-gradient(black 88%, transparent 99.8%); }
+.relicAura, .relicAura::before, .relicAura::after { content: ""; position: absolute; inset: 0px; pointer-events: none; }
+.relicAura { background: radial-gradient(closest-side,color-mix(in srgb,var(--relic) 26%,transparent),transparent); }
+.bigRelic { width: 100% !important; height: 100%; }
+.miniRelic .relicAura { inset: -9%; mask-image: radial-gradient(closest-side, rgb(0, 0, 0) 64%, transparent 100%); }
+.miniRelic .relicAura::before, .miniRelic .relicAura::after { border-radius: 50%; inset: 12%; }
+.miniRelic.umbra .relicAura, .miniRelic.core .relicAura { inset: 0px; mask-image: none; background-size: contain; background-position: center center; background-repeat: no-repeat; }
+.umbra.miniRelic .relicAura { background-image: url("emblem21.webp"); animation: 6.5s ease-in-out 0s infinite normal none running rrVioletFire; }
+.core.miniRelic .relicAura { background-image: url("emblem22.webp"); }
+.core.miniRelic .relicAura::before { inset: 7%; background: conic-gradient(transparent 62%, rgba(223, 255, 171, 0.576), transparent 89%); mask-image: radial-gradient(closest-side, transparent 64%, rgb(0, 0, 0) 85%, transparent); animation: 3.5s linear 0s infinite normal none running relicTurn; }
+.umbra.miniRelic .relicAura::after { inset: 1%; background: radial-gradient(closest-side at 12% 48%, rgb(255, 255, 255), rgba(248, 174, 255, 0.61) 12%, transparent 42%), radial-gradient(closest-side at 85% 30%, rgb(255, 255, 255), rgb(219, 182, 255) 9%, transparent 31%); animation: 12s linear 0s infinite reverse none running relicTurn; }
+@keyframes rrVioletFire {
+  0%, 100% { transform: rotate(-6deg); opacity: 0.89; }
+  50% { transform: rotate(6deg); opacity: 1; }
+}
+.flare.miniRelic .relicAura { background: radial-gradient(closest-side, rgba(252, 141, 13, 0.44), rgba(255, 84, 0, 0.22) 50%, transparent 90%); }
+.relicArt .umbraStones { transform-origin: 200px 200px; animation: 22s linear 0s infinite normal none running relicTurn; }
+.relicArt .coreBreath { animation: 4.2s ease-in-out 0s infinite normal none running coreRest; }
+.relicArt .coreHead { transform-origin: 200px 168px; animation: 5.2s ease-in-out 0s infinite normal none running coreNod; }
+.relicArt .gpuLift { transform-origin: 89px 345px; animation: 4.9s ease-in-out 0s infinite normal none running coreRaise; }
+.relicArt .deckLift { transform-origin: 326px 367px; animation: 5.7s ease-in-out 0s infinite normal none running coreHold; }
+.relicArt .rotor46 { transform-origin: 0px 0px; animation: 0.94s linear 0s infinite normal none running relicTurn; }
+.relicArt .visorFlash { opacity: 0; animation: 5.2s ease-in-out 0s infinite normal none running coreSpecs; }
+.relicArt .railGlow, .relicArt .ledBit { animation: 1.53s ease-in-out 0s infinite normal none running rrRail; }
+.relicArt .ledRun { stroke-dasharray: 29, 155; animation: 1.75s linear 0s infinite normal none running ledFlow; }
+.relicArt .skullFloat { transform-origin: 200px 230px; animation: 5s ease-in-out 0s infinite normal none running umbraBob; }
+.relicArt .eyeGlow { animation: 4.6s ease 0s infinite normal none running rrGaze; }
+.relicArt .shardSheen { stroke-dasharray: 27, 180; animation: 3.8s ease-in-out 0s infinite normal none running rrSheen; }
+.relicArt .starLift { animation: 3s ease-in-out 0s infinite normal none running rrEmber; }
+@keyframes rrEmber {
+  50% { transform: translateY(-9px); }
+}
+@keyframes rrGaze {
+  0%, 79%, 100% { opacity: 0.3; }
+  26%, 74% { opacity: 0.92; }
+  51% { opacity: 0.68; }
+  82% { opacity: 1; }
+}
+@keyframes rrSheen {
+  0%, 82%, 100% { stroke-dashoffset: 40; opacity: 0; }
+  32% { opacity: 0.9; }
+  70% { opacity: 0; stroke-dashoffset: -164; }
+}
+@keyframes umbraBob {
+  0%, 100% { transform: translateY(4px) rotate(1.7deg); }
+  50% { transform: translateY(-7px) rotate(-1.7deg); }
+}
+@keyframes coreRest {
+  50% { transform: translateY(-3px); }
+}
+@keyframes coreNod {
+  0%, 100% { transform: rotate(0deg); }
+  27% { transform: rotate(-2.3deg) translateY(-2px); }
+  56% { transform: rotate(1.8deg); }
+  67% { transform: rotate(1.1deg) translateY(2px); }
+}
+@keyframes coreRaise {
+  0%, 85%, 100% { transform: rotate(1deg); }
+  34% { transform: rotate(4deg) translateY(-6px); }
+  62% { transform: rotate(-1.1deg) translateY(-2px); }
+}
+@keyframes coreHold {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-2.8deg) translateY(-7px); }
+  72% { transform: rotate(1.3deg); }
+}
+@keyframes relicTurn {
+  100% { transform: rotate(360deg); }
+}
+@keyframes coreSpecs {
+  0%, 25%, 45%, 100% { opacity: 0; }
+  33% { opacity: 0.32; }
+  38% { opacity: 0.06; }
+  41% { opacity: 0.15; }
+}
+@keyframes rrRail {
+  0%, 100% { opacity: 0.22; }
+  47%, 55% { opacity: 1; }
+}
+@keyframes ledFlow {
+  0% { stroke-dashoffset: 29; }
+  100% { stroke-dashoffset: -155; }
+}
+
+/* Use the exact same original backgrounds and motion inside real app art slots. */
+.relicSealed46{aspect-ratio:1;position:relative;display:grid;place-items:center;max-width:100%;margin:auto;flex:none;pointer-events:none}
+.relicSealed46>img{display:block;width:100%;height:100%;object-fit:contain;filter:brightness(0);border:0;background:none!important}
+.relicArt.bigRelic.umbra .relicAura{background:url("emblem21.webp") center/contain no-repeat;animation:6.5s ease-in-out infinite rrVioletFire}
+.relicArt.bigRelic.core .relicAura{background:url("emblem22.webp") center/contain no-repeat}
+.relicArt.bigRelic.flare .relicAura{background:radial-gradient(closest-side,rgba(252,141,13,.44),rgba(255,84,0,.22) 50%,transparent 90%)}
+@media(prefers-reduced-motion:reduce){.relicArt,.relicArt *,.relicArt *::before,.relicArt *::after{animation:none!important;transition:none!important}}
+body.arc-static .relicArt,body.arc-static .relicArt *,body.arc-static .relicArt *::before,body.arc-static .relicArt *::after{animation:none!important;transition:none!important}

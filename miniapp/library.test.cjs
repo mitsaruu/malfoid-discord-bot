@@ -56,3 +56,10 @@ test('English word progress is labelled separately in the lobby',()=>{
   const {games}=summary([{game:'words',data:{players:[{me:true,marks:[[],[]],finished:false}],lang:'en'}}]);
   assert.equal(games[0].details,'5 Letters · 2 из 6');
 });
+
+
+test("public profile bridge requests only a valid pinned Discord member id",()=>{
+ const request=Function(code+"\nreturn publicProfileRequest46")();
+ assert.deepEqual(request("123456789012345678"),{studio:"visit",target:"123456789012345678"});
+ assert.equal(request("123/456"),null);assert.equal(request("0"),null);assert.equal(request("1e9"),null);assert.equal(request({target:"123"}),null);
+});

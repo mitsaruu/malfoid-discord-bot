@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--bg:#101311;--paper:#191d1b;--stroke:#303833;--muted:#a3afa9;--mint:#a7e4c5;--accent:#f2c77f;--h:39;font:15px "Segoe UI",Arial,sans-serif;background:var(--bg);color:#f5f6f5}
 body,h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit;background:none;border:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0}button,select{cursor:pointer}button{font-weight:600;transition:background .16s,transform .15s,filter .16s}button:active:not(:disabled){transform:scale(.965)}button:hover:not(:disabled){filter:brightness(1.16)}button:disabled{opacity:.45;cursor:default}input,select{border:1px solid #ffffff20;background:#111412;padding:10px 12px;font-variant-numeric:tabular-nums}input::-webkit-inner-spin-button{appearance:none} :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .wrap{width:min(1360px,95%);margin:auto}header{border-bottom:1px solid #262d29;background:#131614}header .wrap,.brand,.wallet,nav,.title,.bar,.bet,.payout,.dock,label,#status{display:flex;align-items:center;gap:12px}
-header .wrap{height:74px}.brand{font-size:22px;font-weight:750;letter-spacing:-.7px}.brand img{width:39px;height:39px;border-radius:12px;object-fit:cover}nav{gap:4px;margin-left:30px;background:#0d100e;padding:4px;border:1px solid #272e29;border-radius:14px}nav button{padding:10px 17px;color:var(--muted)}nav .on{background:#26372f;color:var(--mint)}.wallet{margin-left:auto;gap:8px;font-size:16px}.coin{display:inline-block;width:17px;height:17px;border-radius:50%;background:linear-gradient(145deg,#fff1ad,#e6912d);border:1px solid #ffdb86;box-shadow:inset 0 0 0 2px #d49036,inset 0 0 0 3px #ffd787}
+header .wrap{height:74px}.brand{font-size:22px;font-weight:750;letter-spacing:-.7px}.brand img{width:39px;height:39px;border-radius:12px;object-fit:cover}nav{gap:4px;margin-left:30px;background:#0d100e;padding:4px;border:1px solid #272e29;border-radius:14px}nav button{padding:10px 17px;color:var(--muted)}nav .on{background:#26372f;color:var(--mint)}.wallet{margin-left:auto;gap:8px;font-size:16px}.coin{display:inline-block;width:17px;height:17px;border-radius:50%;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;box-shadow:inset 0 0 0 1px #885d29;box-sizing:border-box}
 #bell,.close{position:relative;width:41px;height:41px;border-radius:50%;border:1px solid var(--stroke);margin-left:8px}#bell:after{content:'';position:absolute;top:7px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--mint);outline:2px solid var(--paper)}
 .title{margin:24px 0 19px}h1{font-size:32px;letter-spacing:-1px}h2{font-size:19px;letter-spacing:-.45px}.demo{border:1px solid #3c463e;border-radius:6px;color:#b1beb5;padding:4px 7px;font-size:11px;font-weight:700;letter-spacing:1px}#help{margin-left:auto;color:var(--muted);height:40px}
 section{display:grid;grid-template-columns:42fr 58fr;gap:18px}article,dialog{background:var(--paper);border:1px solid var(--stroke);border-radius:22px;padding:22px;min-width:0} .bar,.payout{justify-content:space-between}.stage{display:flex;flex-direction:column;position:relative;isolation:isolate;border-color:#523139;background:radial-gradient(ellipse at 50% 40%,#742638 0%,#3f1924 55%,#21171b 85%);overflow:hidden}.stage:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,#ffc6c608 0 1px,transparent 1px 5px);z-index:-1}
@@ -187,3 +187,28 @@ dialog .bar{margin-bottom:14px}dialog p{margin:12px 0}dialog h3{margin:12px 0}di
 
 #maximum{color:var(--mint);text-align:left;height:auto;font-size:12px;padding:2px 0} .title{margin-top:8px} .wallet{margin-left:auto} #help{margin-left:8px} .bet b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .stage #round{white-space:nowrap}
 @media (pointer:coarse), (max-width:700px){#wheel{filter:none}}
+
+/* A non-auto standardized scrollbar-width/color makes Chromium ignore its
+   ::-webkit-scrollbar pseudo-elements and retain native Windows arrow buttons.
+   Force custom rendering; retain the former 10px layout gutter while drawing
+   a 6px rounded thumb (with 2px transparent border), and no end buttons. */
+:where(html,body,*){scrollbar-width:auto!important;scrollbar-color:auto!important}
+*::-webkit-scrollbar{width:10px!important;height:10px!important;background:transparent!important}
+*::-webkit-scrollbar-thumb{background:#465a50!important;border:2px solid transparent!important;background-clip:padding-box!important;border-radius:999px!important}
+*::-webkit-scrollbar-thumb:hover{background:#688376!important;background-clip:padding-box!important}
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-track-piece,*::-webkit-scrollbar-corner{background:transparent!important;border:0!important}
+*::-webkit-scrollbar-button,*::-webkit-scrollbar-button:single-button,*::-webkit-scrollbar-button:double-button,*::-webkit-scrollbar-button:start:decrement,*::-webkit-scrollbar-button:end:increment{display:none!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;background:none!important;border:0!important}
+@media(forced-colors:active){*::-webkit-scrollbar-thumb{background:CanvasText!important;background-clip:padding-box!important}}
+@media(max-width:930px){#cabinet:has(.frame:nth-child(2)){scrollbar-width:none!important}}
+
+
+/* Embedded slots/roulette already receive the full shared game rail from the
+   host. Remove the standalone page's second centering gutter only in embed. */
+main.wrap:has(>.title[hidden]){width:100%;max-width:none;min-width:0;margin-inline:0}
+
+/* Embedded roulette already gets a 24px bottom allowance from the resizing
+   host. The standalone mobile 50px body tail caused an extra nested scrollbar. */
+body:has(main.wrap>.title[hidden]):has(#roulette:not([hidden])){padding-bottom:0}
+
+/* Exact shared wallet coin: winter46.css .gameToolbar46 .gameWallet46::before. */
+.payments>.bar>.coin{display:inline-block;width:15px;height:15px;flex:none;border-radius:50%;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;box-shadow:inset 0 0 0 1px #885d29;box-sizing:border-box}

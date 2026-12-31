@@ -119,13 +119,15 @@
   feedback.setAttribute("role", "status");
 
   const betForm = element("form", "", "casino-toolbar");
-  const label = element("label", "Ставка в монетах");
+  const label = element("label");
+  const stakeLabel = element("span", "Ставка в монетах");
+  let coinStake = "", practiceStake = "100";
   const bet = element("input");
   bet.type = "number";
   bet.step = "1";
   bet.required = true;
   bet.inputMode = "numeric";
-  label.append(bet);
+  label.append(stakeLabel, bet);
   const allIn = button("Максимум", () => {
     bet.value = String(Math.min(snapshot.balance, snapshot.max_bet));
     bet.focus();
@@ -174,7 +176,10 @@
     element("p", "Две карты одной стоимости можно разделить на две руки с одинаковыми ставками, всего до четырёх рук. Разделённым тузам дают по одной карте. Удвоение на двух картах добавляет ещё одну карту и завершает руку."),
     element("p", "Стол сервера вмещает от 2 до 7 игроков. Если раздача не началась вовремя, ставки возвращаются. Когда время хода истекает, игрок останавливается на всех своих руках."),
   );
-  root.replaceChildren(header, modes, felt, dock, feedback, rules);
+  const trainingIntro = element("section", "", "dealerPoster46");
+  trainingIntro.append(element("small", "MALFOID   /   BLACKJACK"), element("h2", "Тренировка"),
+    element("span", "От 1 до 4 рук · учебные очки без списаний и наград"));
+  root.replaceChildren(header, modes, trainingIntro, felt, dock, feedback, rules);
   const room = window.malfoidDealer?.({root, avatars, game: "blackjack", table: felt, controls: dock, modes, status, clock: remaining });
 
   felt.addEventListener("animationstart", (event) => {
@@ -395,7 +400,13 @@
     solo.disabled = busy;
     online.disabled = busy;
     wallet.textContent = snapshot ? "Баланс " + amounts.format(snapshot.balance) + " монет" : "";
-    number.hidden=mode!=="practice"||!canBet; if(mode==="practice")wallet.textContent="Тренировка · без списаний";
+    const trainingMode = mode === "practice";
+    wallet.classList.toggle("trainingNotice46",trainingMode);
+    number.hidden = !trainingMode || !canBet;
+    trainingIntro.hidden = !trainingMode || !canBet || !!table;
+    stakeLabel.textContent = trainingMode ? "Учебные очки на руку" : "Ставка в монетах";
+    allIn.hidden = trainingMode;
+    if (trainingMode) wallet.textContent = "Учебные очки · без списаний";
     status.textContent = statusText(table, you, ownSeat);
     const seconds = Math.ceil((table?.remaining_ms ?? 0) / 1000);
     remaining.textContent = ({
@@ -412,7 +423,8 @@
       bet.min = String(snapshot.min_bet);
       bet.max = String(Math.min(snapshot.balance, snapshot.max_bet));
       if (!bet.value) bet.value = bet.min;
-      join.textContent = mode !== "online" ? "Сдать карты" : (table?.phase === "lobby" ? "Занять место" : "Открыть стол");
+      join.textContent = trainingMode && !table ? "Начать тренировку" :
+        mode !== "online" ? "Сдать карты" : (table?.phase === "lobby" ? "Занять место" : "Открыть стол");
       bet.disabled = allIn.disabled = join.disabled = !editable || !actions.includes("join");
     }
     lobbyActions.hidden = table?.phase !== "lobby" || !ownSeat;
@@ -520,12 +532,20 @@
     }
   }
 
+  function changeMode(next) {
+    if (mode === "practice") practiceStake = bet.value || "100";
+    else coinStake = bet.value;
+    bet.value = next === "practice" ? practiceStake : coinStake;
+    local = null;
+    mode = next;
+  }
+
   function selectMode(next) {
     if (mode === next) return;
     window.GameAudio?.stopGame?.();
     audioSnapshot = undefined;
     audibleCards = new WeakMap();
-    local=null; mode = next;
+    changeMode(next);
     snapshot = null;
     syncError = actionError = "";
     render();
@@ -535,7 +555,7 @@
   return {
     show(launch) {
       if (visible) return;
-      if (launch?.mode === "online" || launch?.mode === "solo") mode = launch.mode;
+      if (launch?.mode === "online" || launch?.mode === "solo") changeMode(launch.mode);
       visible = true;
       snapshot = null;
       syncError = actionError = "";

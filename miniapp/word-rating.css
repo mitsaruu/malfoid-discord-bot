@@ -86,3 +86,44 @@
   #app .lang{min-height:44px}
   #app .wallet{margin-left:auto}
 }
+
+/* Words uses the same content edge and separate two-row page header as Bank. */
+body.shell46[data-game="words"]:not(.subpage46) #activity-content{display:block;box-sizing:border-box;min-width:0;width:100%;max-width:1750px;margin-inline:0;padding:24px 46px 48px 36px!important}
+body.shell46[data-game="words"]:not(.subpage46) #activity-content>main#app:not([hidden]){display:flex;flex-direction:column;gap:16px;width:100%;max-width:none!important;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+body.shell46[data-game="words"] #app>.top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:44px 31px;align-items:center;row-gap:14px;column-gap:8px;margin:0;padding:0 0 13px;border-bottom:1px solid #303b35}
+body.shell46[data-game="words"] #app>.top h1{grid-column:1;grid-row:1;margin:0;min-width:0;font:850 var(--page-heading-size46,30px)/1.16 MalfoidRef46,Arial,sans-serif;letter-spacing:-.04em}
+body.shell46[data-game="words"] #app>.top>.wallet{grid-column:2;grid-row:1}
+body.shell46[data-game="words"] #app>.top:has(.gameAccount46:not([hidden]))>.wallet{display:none}
+body.shell46[data-game="words"] #app>.top>.gameToolbar46{grid-column:1/-1;grid-row:2;position:static;justify-self:start;justify-content:flex-start;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:0;padding:0;border:0;flex-wrap:nowrap}
+body.shell46[data-game="words"] #app>.top>.gameToolbar46 .gameAccount46{position:absolute;top:0;right:0;height:44px;align-items:center}
+body.shell46[data-game="words"] #app>.top>.gameToolbar46 .snowBtn46{width:30px;min-width:30px;height:30px;min-height:30px;padding:5px;gap:0}
+body.shell46[data-game="words"] #app>.top>.gameToolbar46 .snowBtn46 span{display:none}
+body.shell46[data-game="words"] #app>.top>.gameToolbar46 .shellShortcut46{min-height:31px;padding:6px 12px;border:0;border-radius:8px;background:#1b2520;color:#add2bf;font:600 12px/1.35 MalfoidRef46,Arial,sans-serif}
+body.shell46[data-game="words"] #app .wordLayout46{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;min-width:0}
+body.shell46[data-game="words"] #app .wordLayout46:has(#players:not([hidden]):not(:empty)){grid-template-columns:minmax(90px,.19fr) minmax(0,1.15fr) minmax(0,1fr)}
+body.shell46[data-game="words"] #app .wordLayout46>#players{grid-column:auto;grid-row:auto;max-width:100%;margin:0;min-width:0}
+body.shell46[data-game="words"] #app .wordLayout46 .wordPlay46{display:grid;gap:10px;align-content:start;min-width:0;padding:clamp(11px,2vw,20px);border:1px solid var(--line);border-radius:var(--panel-radius);background:var(--surface)}
+body.shell46[data-game="words"] #app .wordOptions46{display:flex;align-items:center;gap:8px;min-width:0}
+body.shell46[data-game="words"] #app .wordOptions46 .langs{margin-inline-start:0;max-width:100%;min-width:0;flex:1 1 auto}
+body.shell46[data-game="words"] #app .wordLayout46>#word-rating{grid-column:auto;grid-row:auto;width:100%;max-width:none;min-width:0;margin:0}
+body.shell46[data-game="words"] #app .wordPlay46 .word-tools{margin-top:4px}
+@media(min-width:781px) and (max-width:1089px){body.shell46[data-game="words"] #app .wordLayout46,body.shell46[data-game="words"] #app .wordLayout46:has(#players:not([hidden]):not(:empty)){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:780px){
+ body.shell46[data-game="words"]:not(.subpage46) #activity-content{padding:14px 14px 28px!important}
+ body.shell46[data-game="words"] #app>.top{grid-template-rows:minmax(40px,auto) 31px;row-gap:4px;padding-bottom:8px}
+ body.shell46[data-game="words"] #app>.top h1{padding-inline-start:31px;font-size:20px}
+ body.shell46[data-game="words"] #app>.top:has(.gameAccount46:not([hidden])) h1{padding-inline-end:160px}
+ body.shell46[data-game="words"] #app>.top>.gameToolbar46 .gameAccount46{height:40px}
+ body.shell46[data-game="words"] #app>.top>.gameToolbar46 .shellShortcut46{width:auto;min-width:30px;padding:5px 8px;white-space:nowrap}
+ body.shell46[data-game="words"] #app .wordLayout46,body.shell46[data-game="words"] #app .wordLayout46:has(#players:not([hidden]):not(:empty)){grid-template-columns:minmax(0,1fr)}
+ body.shell46[data-game="words"] #app .wordOptions46 .langs{order:0;flex:1 1 auto;display:flex}
+ body.shell46[data-game="words"] #app .wordOptions46 .lang{min-width:0;min-height:36px;flex:1}
+}
+@media(max-width:360px){body.shell46[data-game="words"] #app>.top:has(.gameAccount46:not([hidden])) h1{padding-inline-end:135px;overflow-wrap:anywhere}body.shell46[data-game="words"] #app .gameProfile46 .serviceName46{display:none}}
+
+@media(max-width:780px){
+ body.shell46[data-game="words"]:not(.subpage46) .activity-shell{--activity-mobile-bar:0px;position:relative}
+ body.shell46[data-game="words"]:not(.subpage46) .game-menu-bar{background:transparent;position:absolute;top:calc(var(--activity-top,0px) + 10px);left:8px;width:34px;height:44px;padding:0;right:auto}
+ body.shell46[data-game="words"]:not(.subpage46) #game-menu-toggle{width:34px;min-width:34px;height:44px}
+ body.shell46[data-game="words"] #app>.top{grid-template-rows:minmax(42px,auto) 31px;row-gap:5px}
+}

@@ -1200,6 +1200,18 @@ impl Database {
         ).optional()?.unwrap_or_default())
     }
 
+    /// Atomically charge an admitted request, independently of model-answer quotas.
+    pub fn record_ai_request(&self, user: u64, day: &str, quota: &str, limit: i64) -> rusqlite::Result<bool> {
+        if limit <= 0 { return Ok(false); }
+        Ok(self.lock().execute(
+            "INSERT INTO ai_model_usage (user_id, day, model, used, reserved)
+             VALUES (?1, ?2, ?3, 1, 0)
+             ON CONFLICT (user_id, day, model) DO UPDATE SET used = used + 1
+             WHERE used < ?4",
+            params![user as i64, day, quota, limit],
+        )? > 0)
+    }
+
     /// Successful answers only; pending reservations do not count as usage.
     pub fn ai_model_usage(&self, user: u64, day: &str, model: &str) -> rusqlite::Result<i64> {
         Ok(self.lock().query_row(
@@ -1314,6 +1326,26 @@ mod tests {
         fn drop(&mut self) {
             std::fs::remove_dir_all(self.0.parent().unwrap()).unwrap();
         }
+    }
+
+    #[test]
+    fn discord_request_quota_is_atomic_and_durable() {
+        let file = TestDatabaseFile::new();
+        let db = Database::open(&file.0).unwrap();
+        let day = "2026-12-31";
+        let quota = "discord_ai_request";
+        let peers: Vec<_> = (0..4).map(|_| Database::open(&file.0).unwrap()).collect();
+        let handles: Vec<_> = peers.into_iter().map(|peer| std::thread::spawn(move || {
+            (0..10).filter(|_| peer.record_ai_request(9, day, quota, 20).unwrap()).count()
+        })).collect();
+        assert_eq!(handles.into_iter().map(|handle| handle.join().unwrap()).sum::<usize>(), 20);
+        assert_eq!(db.ai_model_usage(9, day, quota).unwrap(), 20);
+        drop(db);
+        let reopened = Database::open(&file.0).unwrap();
+        assert!(!reopened.record_ai_request(9, day, quota, 20).unwrap());
+        assert!(reopened.record_ai_request(10, day, quota, 20).unwrap());
+        assert!(reopened.record_ai_request(9, "2027-01-01", quota, 20).unwrap());
+        assert_eq!(reopened.ai_model_usage(9, day, "gemini-4-hydrogen").unwrap(), 0);
     }
 
     #[test]

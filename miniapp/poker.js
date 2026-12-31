@@ -9,7 +9,7 @@
   const fmt = new Intl.NumberFormat("ru-RU");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const avatars = window.createGameAvatars?.(avatar);
-  const amount = (value) => fmt.format(value);
+  const amount = (value) => Number.isFinite(value) ? fmt.format(value) : "—";
 
   function node(tag, label, className) {
     const element = document.createElement(tag);
@@ -94,11 +94,13 @@
   modeBar.setAttribute("aria-label", "Режим покера");
   const onlineTab = button("Онлайн", () => select("online"));
   const soloTab = button("Против ботов", () => select("solo"));
+  soloTab.dataset.pokerMode = "solo";
   modeBar.append(onlineTab, soloTab);
 
   const account = node("p", "", "casino-balance");
   const header = node("header", "", "casino-header");
-  header.append(node("h1", "Техасский холдем"), account);
+  header.append(node("h1", "Покер"), account);
+  const tableInfo = node("p", "", "poker-info");
   const status = node("h2", "Загрузка…");
   status.setAttribute("aria-live", "polite");
   const clock = node("p", "", "casino-timer");
@@ -133,6 +135,10 @@
   const start = button("Начать раздачу", () => act("start"), "casino-button");
   const leave = button("Покинуть стол", () => act("leave"));
   const setup = node("section", "", "casino-panel poker-setup");
+  const banner = node("div", "", "dealerPoster46");
+  const seatsLabel = node("strong");
+  banner.append(node("small", "MALFOID   /   HOLD’EM"), node("h2", "Покер"), node("span", "Малфоид раздаёт карты"), seatsLabel);
+  setup.append(banner);
   const levels = ["Новичок", "Обычная", "Эксперт", "Легенда"];
   const blinds = [10, 20, 100, 500, 2000, 10000, 50000];
   function field(title, names, initial) {
@@ -148,9 +154,10 @@
     setup.append(label);
     return select;
   }
-  const count = field("Боты", Array.from({length: 9}, (_, i) => String(i+1)), 4);
+  const count = field("Соперники", Array.from({length: 9}, (_, i) => String(i+1)), 4);
   const quick = node("div", "", "casino-toolbar");
-  for (const n of [2,6,10]) quick.append(button(n+" мест", () => { count.value = n-2; }));
+  const sizes = [2,6,10];
+  for (const n of sizes) quick.append(button(n+" мест", () => { count.value = n-2; configure(); }));
   setup.append(quick);
   const level = field("Сложность", levels, 1);
   const tier = field("Стол · блайнды · взнос", ["Учебный", "Начинающий", "Любительский", "Профессиональный", "Высшая лига", "VIP", "Олигарх"].map((name,i) =>
@@ -165,12 +172,17 @@
   });
   chatter.setAttribute("aria-pressed","true");
   const talk = node("p", "", "poker-talk");
-  const soloStart = button("Начать тренировку", () => act("solo_start", state.table ? {} : {
+  const soloStart = button("Начать тренировку", () => act("solo_start", {
     bots: Number(count.value)+1, level: Number(level.value), tier: Number(tier.value), fast: speed.value==="1"
   }), "casino-button");
+  setup.append(soloStart);
+  const nextHand = button("Следующая раздача", () => act("solo_start"), "casino-button");
   const cashOut = button("Завершить", () => act("solo_leave"));
-  lobbyControls.append(start, leave, soloStart, cashOut);
+  lobbyControls.append(start, leave, nextHand, cashOut);
   function configure() {
+    const seats = Number(count.value)+2;
+    setText(seatsLabel, "За столом · "+seats);
+    Array.from(quick.children).forEach((b,i)=>b.setAttribute("aria-pressed",String(sizes[i]===seats)));
     const limit = [0,3,5,6][level.value];
     Array.from(tier.children).forEach((option,i) => { option.disabled = i>limit; });
     if (+tier.value>limit) tier.value=0;
@@ -179,6 +191,7 @@
     setText(soloStart,+tier.value ? "Внести "+amount(blinds[tier.value]*100)+" монет" : "Начать тренировку");
   }
   level.addEventListener("change",configure);
+  count.addEventListener("change",configure);
   tier.addEventListener("change",configure);
   configure();
 
@@ -203,7 +216,7 @@
 
   const feedback = node("p", "", "casino-feedback");
   feedback.setAttribute("role", "status");
-  root.replaceChildren(header, modeBar, setup, chatter, talk, tablePanel, controls, feedback, results, previous, makeRankGuide());
+  root.replaceChildren(header, modeBar, tableInfo, setup, chatter, talk, tablePanel, controls, feedback, results, previous, makeRankGuide());
   const journal=node('details','','v37-history')
   journal.append(node('summary','История раздач · текущая сессия'))
   root.append(journal)
@@ -438,11 +451,18 @@
 
     onlineTab.setAttribute("aria-pressed", String(online));
     soloTab.setAttribute("aria-pressed", String(!online));
-    const blinds = state && (online || table) ? ` · Блайнды ${state.small_blind}/${state.big_blind}` : "";
-    const summary = online
-      ? state ? `Кошелёк сервера · ${amount(state.balance)} монет` : ""
-      : state ? `Кошелёк · ${amount(state.balance)} · Итог с ботами ${amount(state.net)}${table ? " · "+levels[table.level]+(state.big_blind===10?" · Тренировка":" · Монеты") : ""}` : "";
-    setText(account, summary + blinds);
+    setText(account, Number.isFinite(state?.balance) ? amount(state.balance)+" монет" : "");
+    const info = [];
+    if (!online && table) {
+      if (Number.isInteger(table.level) && levels[table.level]) info.push(levels[table.level]);
+      if (Number.isFinite(state.big_blind)) info.push(state.big_blind===10 ? "Тренировка · без списаний" : "Монеты");
+    }
+    if ((online || table) && Number.isFinite(state?.small_blind) && Number.isFinite(state?.big_blind)) {
+      info.push(`Блайнды ${amount(state.small_blind)}/${amount(state.big_blind)}`);
+    }
+    if (!online && Number.isFinite(state?.net)) info.push("Итог платных раздач с ботами · "+amount(state.net)+" монет");
+    setText(tableInfo, info.join(" · "));
+    tableInfo.hidden = !info.length;
     const dealDuration = renderTable(table, previousState, action, audible);
     renderClock();
 
@@ -464,11 +484,11 @@
     cashOut.hidden = online || !finished;
     cashOut.disabled = busy;
     if (!cashOut.hidden) setText(cashOut, state.big_blind===10 ? "Завершить тренировку" : "Забрать "+amount(table.seats[0].stack)+" монет");
-    soloStart.hidden = online || !state || (table && (!finished || !table.can_continue));
+    nextHand.hidden = online || !finished || !table.can_continue;
+    nextHand.disabled = busy;
     soloStart.disabled = busy;
-    if (finished) setText(soloStart,"Следующая раздача");
-    else if (!setup.hidden) configure();
-    lobbyControls.hidden = start.hidden && leave.hidden && soloStart.hidden && cashOut.hidden;
+    if (!setup.hidden) configure();
+    lobbyControls.hidden = start.hidden && leave.hidden && nextHand.hidden && cashOut.hidden;
 
     handControls.hidden = !actions;
     fold.disabled = busy || !actions?.fold;

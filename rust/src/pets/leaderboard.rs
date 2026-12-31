@@ -15,11 +15,15 @@ pub(crate) struct LeaderboardPlayer {
     pub balance: i64,
     pub xp: i64,
     pub hourly_income: i128,
+    pub premium: bool,
+    pub display_color: String,
+    pub glow: bool,
     pub best_pets: Vec<LeaderboardPet>,
 }
 
 pub(crate) fn player_leaderboard(database: &Database, viewer: Wallet<'_>) -> rusqlite::Result<Vec<LeaderboardPlayer>> {
     let connection = database.lock();
+    let now_ms=(crate::db::now() as i64)*1000;
     let mut statement = connection.prepare(
         "WITH players(user_id) AS (
              SELECT user_id FROM economy WHERE guild_id = ?1
@@ -30,16 +34,21 @@ pub(crate) fn player_leaderboard(database: &Database, viewer: Wallet<'_>) -> rus
          )
          SELECT players.user_id, COALESCE(NULLIF(levels.name, ''), NULLIF(economy.name, ''), NULLIF(word_profiles.name, '')),
                 CASE WHEN economy.user_id IS NULL THEN ?3 ELSE COALESCE(economy.balance, 0) END,
-                COALESCE(levels.xp, 0), pets.species, COALESCE(pets.level, 1), pets.inactive_since IS NULL
+                COALESCE(levels.xp, 0), pets.species, COALESCE(pets.level, 1), pets.inactive_since IS NULL,
+                EXISTS(SELECT 1 FROM receipts44 WHERE g=?1 AND u=players.user_id AND item=50 AND end>?4),c.data,h.i
          FROM players
          LEFT JOIN economy ON economy.guild_id = ?1 AND economy.user_id = players.user_id
          LEFT JOIN levels ON levels.guild_id = ?1 AND levels.user_id = players.user_id
          LEFT JOIN pets ON pets.guild_id = ?1 AND pets.user_id = players.user_id
          LEFT JOIN word_profiles ON word_profiles.guild_id = ?1 AND word_profiles.user_id = players.user_id
+         LEFT JOIN closet44 c ON c.g=?1 AND c.u=players.user_id
+         LEFT JOIN display40 d ON d.g=?1 AND d.u=players.user_id
+         LEFT JOIN honors h ON h.g=?1 AND h.u=players.user_id AND h.claimed IS NOT NULL
+           AND h.i=CASE WHEN json_valid(d.data) THEN json_extract(d.data,'$.role') ELSE NULL END
          WHERE players.user_id > 0
          ORDER BY players.user_id, pets.id",
     )?;
-    let mut rows = statement.query(params![viewer.guild as i64, viewer.user as i64, viewer.start.max(0)])?;
+    let mut rows = statement.query(params![viewer.guild as i64, viewer.user as i64, viewer.start.max(0),now_ms])?;
     let mut players = BTreeMap::new();
     while let Some(row) = rows.next()? {
         let user = row.get::<_, i64>(0)? as u64;
@@ -51,9 +60,12 @@ pub(crate) fn player_leaderboard(database: &Database, viewer: Wallet<'_>) -> rus
                 } else {
                     row.get::<_, Option<String>>(1)?.unwrap_or_else(|| "Игрок".to_owned())
                 };
+                let premium: bool=row.get(7)?;
+                let closet=row.get::<_,Option<String>>(8)?.and_then(|v|serde_json::from_str(&v).ok()).unwrap_or_default();
+                let (display_color,glow)=crate::pet_trades::member_style(&closet,row.get(9)?,premium,now_ms);
                 entry.insert(LeaderboardPlayer {
                     user, name, balance: row.get(2)?, xp: row.get(3)?,
-                    hourly_income: 0, best_pets: Vec::new(),
+                    hourly_income: 0, best_pets: Vec::new(),premium,display_color,glow,
                 })
             }
         };

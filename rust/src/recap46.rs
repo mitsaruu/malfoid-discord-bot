@@ -33,6 +33,20 @@ pub(crate) fn summary(c: &Connection, guild: u64, user: u64) -> Result<Value> {
         k,
         |r| r.get(0),
     )?;
+    // Same lifetime counter as the milestones in v46::quests.
+    let days: i64 = c.query_row(
+        "SELECT count(*) FROM v46_prizes WHERE g=? AND u=? AND kind='day'",
+        k,
+        |r| r.get(0),
+    )?;
+    // Count only realized transactions, as in the exchange's closedDay total.
+    let trades: i64 = c.query_row(
+        "SELECT count(*) FROM btc_log WHERE g=? AND u=?
+         AND at>=unixepoch('2026-01-01','-3 hours') AND at<unixepoch('2027-01-01','-3 hours')
+         AND kind IN ('sell','close','liquidation','take','stop')",
+        k,
+        |r| r.get(0),
+    )?;
     let mut album = c.prepare("SELECT species FROM pet_album WHERE guild_id=? AND user_id=?")?;
     let mut found = album
         .query_map(k, |r| r.get::<_, String>(0))?
@@ -49,9 +63,11 @@ pub(crate) fn summary(c: &Connection, guild: u64, user: u64) -> Result<Value> {
         k,
         |r| r.get(0),
     )?;
-    Ok(
-        json!({"rows":rows,"found":pets,"total":crate::pets::SPECIES.len(),"cases":cases,"xp":xp,"level":crate::levels::level_info(xp).0,"awards":awards}),
-    )
+    Ok(json!({
+        "rows":rows, "found":pets, "total":crate::pets::SPECIES.len(), "cases":cases,
+        "xp":xp, "level":crate::levels::level_info(xp).0, "awards":awards,
+        "days":days, "trades":trades,
+    }))
 }
 
 #[cfg(test)]
@@ -67,7 +83,21 @@ mod tests {
           (1,2,'poker','c',94,1,1,unixepoch('2026-12-31 21:00:00'),0),
           (1,3,'poker','d',95,1,1,unixepoch('2026-01-01'),0),
           (2,2,'poker','e',96,1,1,unixepoch('2026-01-01'),0);").unwrap();
+        c.execute_batch(
+            "INSERT INTO v46_prizes(g,u,kind,seq,at) VALUES
+               (1,2,'day',1,0),(1,2,'threshold',3,0),(1,3,'day',1,0),(2,2,'day',1,0);
+             INSERT INTO btc_log(g,u,kind,at) VALUES
+               (1,2,'buy',unixepoch('2026-01-01')),
+               (1,2,'sell',unixepoch('2025-12-31 21:00:00')),
+               (1,2,'stop',unixepoch('2026-12-31 20:59:59')),
+               (1,2,'close',unixepoch('2026-12-31 21:00:00')),
+               (2,2,'sell',unixepoch('2026-01-01')),
+               (1,3,'sell',unixepoch('2026-01-01'));",
+        )
+        .unwrap();
         let s = super::summary(&c, 1, 2).unwrap();
+        assert_eq!(s["days"], 1);
+        assert_eq!(s["trades"], 2);
         assert_eq!(s["rows"], serde_json::json!([["poker", 1, 1, 4]]));
     }
 }

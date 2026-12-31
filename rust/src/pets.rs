@@ -300,7 +300,7 @@ fn buy_pet(
     species: &Species,
     price: i64,
     max_pets: i64,
-) -> rusqlite::Result<Result<(i64, i64), String>> {
+) -> rusqlite::Result<Result<(i64, i64, i64), String>> {
     let count = Database::pet_count_on(tx, wallet.guild, wallet.user)?;
     let max_pets=crate::pets46::capacity(tx,wallet.guild,wallet.user,max_pets)?;
     if count >= max_pets {
@@ -315,11 +315,12 @@ fn buy_pet(
     let now = db::now();
     let active = Database::active_pet_count_on(tx, wallet.guild, wallet.user)? < ACTIVE_PET_LIMIT && crate::pets46::active(tx,wallet.guild,wallet.user,species.key,-1)?;
     insert_owned_pet(tx, wallet, (species, 1), now, price, active)?;
+    let pet_id = tx.last_insert_rowid();
     tx.execute(
         "INSERT INTO case_openings (guild_id, user_id, name, face, species, case_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![wallet.guild as i64, wallet.user as i64, wallet.name, face, species.key, kind.key()],
     )?;
-    Ok(Ok((tx.last_insert_rowid(), balance)))
+    Ok(Ok((tx.last_insert_rowid(), balance, pet_id)))
 }
 
 pub(crate) fn insert_owned_pet(
@@ -469,53 +470,16 @@ pub(crate) struct CaseRequest<'a> {
     pub price: i64,
 }
 
-pub(crate) fn buy_case(
-    database: &Database,
-    wallet: Wallet<'_>,
-    face: &str,
-    settings: &PetSettings,
-    kind: Case,
-    request: Option<CaseRequest<'_>>,
-) -> rusqlite::Result<Result<(&'static Species, i64), String>> {
-    database.transaction(|tx| {
-        let price = settings.case_prices[kind as usize];
-        if let Some(request) = request {
-            let earlier: Option<(String, String)> = tx.query_row(
-                "SELECT requests.case_key, openings.species FROM case_opening_requests AS requests
-                 JOIN case_openings AS openings ON openings.id = requests.opening_id
-                 WHERE requests.guild_id = ?1 AND requests.user_id = ?2 AND requests.request_id = ?3",
-                params![wallet.guild as i64, wallet.user as i64, request.id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            ).optional()?;
-            if let Some((case_key, species)) = earlier {
-                if case_key != kind.key() {
-                    return Ok(Err("Этот запрос уже использован для другого кейса.".into()));
-                }
-                let species = find_species(&species).ok_or(rusqlite::Error::InvalidQuery)?;
-                return Ok(Ok((species, wallet.open(tx)?.0)));
-            }
-            if request.price != price {
-                return Ok(Err("Цена кейса изменилась. Проверь новую цену.".into()));
-            }
-        }
+mod batch;
+pub(crate) use batch::{buy_cases, BatchOptions};
 
-        let mut rng = rand::rng();
-        let species = crate::pets46::roll(tx,wallet,kind, rng.random_range(0.0..100.0), rng.random_range(0..usize::MAX))?;
-        let (opening_id, _) = match buy_pet(tx, wallet, face, kind, species, price, settings.max_pets)? {
-            Ok(opening) => opening,
-            Err(reason) => return Ok(Err(reason)),
-        };
-        crate::pets46::record(tx,wallet,kind,species)?;
-        if let Some(request) = request {
-            tx.execute(
-                "INSERT INTO case_opening_requests (guild_id, user_id, request_id, case_key, opening_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![wallet.guild as i64, wallet.user as i64, request.id, kind.key(), opening_id],
-            )?;
-        }
-        crate::pets46::settle_discoveries(tx,wallet)?;
-        Ok(Ok((species, wallet.open(tx)?.0)))
-    })
+#[cfg(test)]
+fn buy_case(
+    database: &Database, wallet: Wallet<'_>, face: &str, settings: &PetSettings,
+    kind: Case, request: Option<CaseRequest<'_>>,
+) -> rusqlite::Result<Result<(&'static Species, i64), String>> {
+    Ok(buy_cases(database,wallet,face,settings,kind,request,BatchOptions::default())?
+        .map(|batch|(batch.items[0].0,batch.balance)))
 }
 
 pub(crate) struct CaseOpening {
@@ -582,6 +546,13 @@ pub(crate) fn has_opened_stellochka(database: &Database, guild: u64, user: u64) 
     )
 }
 
+pub(crate) fn pending_total(pets: &[(Pet, &Species)], now: f64, cap_hours: i64) -> rusqlite::Result<i64> {
+    pets.iter().try_fold(0_i64, |total, (pet, species)| {
+        total.checked_add(owned_pending(pet, species, now, cap_hours))
+            .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, total))
+    })
+}
+
 pub(crate) fn collect_pets(
     database: &Database,
     wallet: Wallet<'_>,
@@ -594,11 +565,7 @@ pub(crate) fn collect_pets(
             return Ok(Err("🐾 Питомцев пока нет. Открой кейс в «Зверушнике» через /games."));
         }
         let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,cap_hours)?;
-        let total = pets.iter().try_fold(0_i64, |total, (pet, species)| {
-            total.checked_add(owned_pending(pet, species, now, cap_hours))
-                .ok_or(rusqlite::Error::IntegralValueOutOfRange(0, total))
-        })?;
-        let total=perks.income(total);
+        let total=perks.income(pending_total(&pets,now,cap_hours)?);
         if total <= 0 {
             return Ok(Err("⏳ Питомцы ещё ничего не накопили — загляни попозже."));
         }
@@ -624,12 +591,36 @@ pub(crate) struct Feeding {
     pub balance: i64,
 }
 
-pub(crate) fn feed_owned_pet(
+pub(crate) fn release_bound(database:&Database,w:Wallet,id:i64)->rusqlite::Result<bool>{
+    database.transaction(|tx|{
+        let (g,u)=(w.guild as i64,w.user as i64);
+        let Some(pet)=Database::own_pet_on(tx,id,w.guild,w.user)? else {return Ok(false)};
+        if pet.inactive_since.is_none() {return Ok(false);}
+        tx.execute_batch("SAVEPOINT release_bound")?;
+        if tx.execute("DELETE FROM v46_bound WHERE g=? AND u=? AND pet=?",[g,u,id])?!=1
+            || crate::pets46::locked(tx,w.guild,w.user,id)?
+            || tx.execute("DELETE FROM pets WHERE guild_id=? AND user_id=? AND id=? AND inactive_since IS NOT NULL",[g,u,id])?!=1 {
+            tx.execute_batch("ROLLBACK TO release_bound; RELEASE release_bound")?;
+            return Ok(false);
+        }
+        tx.execute_batch("RELEASE release_bound")?;
+        Ok(true)
+    })
+}
+
+#[cfg(test)]
+fn feed_owned_pet(database:&Database,wallet:Wallet<'_>,id:i64,settings:&PetSettings,expected_level:Option<i64>)
+    ->rusqlite::Result<Result<Feeding,String>> {
+    feed_with_voucher(database,wallet,id,settings,expected_level,None)
+}
+
+pub(crate) fn feed_with_voucher(
     database: &Database,
     wallet: Wallet<'_>,
     id: i64,
     settings: &PetSettings,
     expected_level: Option<i64>,
+    voucher: Option<i64>,
 ) -> rusqlite::Result<Result<Feeding, String>> {
     database.transaction(|tx| {
         let found = Database::own_pet_on(tx, id, wallet.guild, wallet.user)?
@@ -644,7 +635,10 @@ pub(crate) fn feed_owned_pet(
             return Ok(Err(format!("{} уже вырос до максимума!", title(species, pet.level))));
         }
         let (perks,cap_hours)=crate::summon46::pet_terms(tx,wallet.guild,wallet.user,settings.collect_cap_hours)?;
-        let cost = perks.feed(feed_cost(species, pet.level));
+        if voucher.is_some_and(|v|species.special() || !matches!(v,2000|10000)) {
+            return Ok(Err("Купон недоступен для этого питомца.".into()));
+        }
+        let cost = (perks.feed(feed_cost(species, pet.level))-voucher.unwrap_or(0)).max(0);
         let (balance, _) = wallet.open(tx)?;
         if balance < cost {
             return Ok(Err(insufficient_money(balance, cost, "корм")));
@@ -657,6 +651,11 @@ pub(crate) fn feed_owned_pet(
         if pending(species, new_level, last_collect, now, cap_hours) < saved {
             // The timestamp conversion can round up by one float step.
             last_collect = last_collect.next_down();
+        }
+        if let Some(v)=voucher {
+            if !crate::styles46::redeem_voucher(tx,wallet,v)? {
+                return Ok(Err("Купон уже использован или недоступен.".into()));
+            }
         }
         let balance = db::change_balance(tx, wallet.guild, wallet.user, -cost)?;
         tx.execute(
@@ -743,6 +742,9 @@ pub(crate) fn sell_inventory_pets(
         for id in ids {
             if crate::profile::protected(tx, wallet.guild, wallet.user, *id)? {
                 return Ok(Err("Питомец защищён от продажи. Сними звезду на складе."));
+            }
+            if crate::pets46::locked(tx, wallet.guild, wallet.user, *id)? {
+                return Ok(Err("Питомец занят или привязан к аккаунту."));
             }
             let animal = Database::own_pet_on(tx, *id, wallet.guild, wallet.user)?
                 .and_then(|pet| find_species(&pet.species).map(|species| (pet, species)));

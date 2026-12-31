@@ -82,7 +82,8 @@
     const mines=r?r.mine_count:Number(mineCount.value),opened=r?r.safe_count:0;
     const stake=r?r.stake:Number(bet.value);
     const valid=s&&Number.isSafeInteger(stake)&&stake>=s.min_bet&&stake<=s.max_bet;
-    if(!valid||opened>=25-mines){outlook.replaceChildren();return}
+    if(!valid||!Number.isInteger(s.house_edge_bps)||!Number.isInteger(mines)||mines<1||mines>24||
+      !Number.isInteger(opened)||opened<0||opened>=25-mines){outlook.replaceChildren();return}
     const limit=s.limits?.[mines-1]??s.max_bet;
     if(!r&&stake>limit){
       outlook.replaceChildren(element("small","","Максимальная ставка"),element("strong","",number.format(limit)+" мон."));
@@ -130,7 +131,22 @@
   };
 
   function setText(node, text) {
-    if (node.textContent !== text) node.textContent = text;
+    if (!text.includes("🪙")) {
+      delete node.dataset.coinText46;
+      if (node.textContent !== text) node.textContent = text;
+      return;
+    }
+    if (node.dataset.coinText46 === text) return;
+    node.dataset.coinText46 = text;
+    node.replaceChildren();
+    text.split("🪙").forEach((part,i) => {
+      if (i) {
+        const coin=document.createElement("span");
+        coin.className="gameCoin46";coin.setAttribute("role","img");coin.setAttribute("aria-label","монет");
+        node.append(coin);
+      }
+      if (part) node.append(part);
+    });
   }
 
   function accept(result) {

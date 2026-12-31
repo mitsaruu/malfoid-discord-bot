@@ -26,11 +26,10 @@ pub async fn ai_limits(ctx: Context<'_>) -> Result<(), Error> {
         return whisper(ctx, NOT_READY).await;
     }
     let settings = &data.ai.settings;
-    // Личный лимит (его ведёт сам бот); обнуляется в полночь по времени компьютера, на котором запущен бот
-    let (count, last) = data.ai.usage_today(ctx.author().id.get());
+    // Личный лимит Discord обнуляется в полночь по Москве.
+    let (count, last) = data.ai.usage_today(&data.db, ctx.author().id.get())?;
     let left = (settings.daily_limit - count).max(0);
-    let tomorrow = (chrono::Local::now().date_naive() + chrono::Duration::days(1)).and_hms_opt(0, 0, 0).unwrap();
-    let personal_reset = tomorrow.and_local_timezone(chrono::Local).earliest().map_or(0, |time| time.timestamp());
+    let personal_reset = ai::moscow_reset_time();
     let wait = settings.cooldown as f64 - (db::now() - last);
     let energy = crate::ai_activity::quota(&data.db.lock(), ctx.author().id.get())?;
     let provider_usage = ai::provider_usage(data, &ai::google_day())?;
@@ -39,11 +38,11 @@ pub async fn ai_limits(ctx: Context<'_>) -> Result<(), Error> {
     let mut lines = vec![
         "📊 **Лимиты ИИ**".to_string(),
         String::new(),
-        "**Твой личный лимит** (ограничение бота):".to_string(),
+        "**Твой личный лимит в Discord**:".to_string(),
         format!("• Осталось вопросов сегодня: **{left}** из {}", settings.daily_limit),
         format!("• Обновится: <t:{personal_reset}:t> (<t:{personal_reset}:R>)"),
-        format!("• В Mini App доступно **{} из {}** энергии. Malfoid AI — {}, Pro — {}. Сброс в 00:00 МСК (<t:{}:R>)",
-                energy["energy"], energy["capacity"], energy["basic_cost"], energy["pro_cost"], energy["reset_at"]),
+        format!("• В Mini App доступно **{} из {}** энергии. Air — {}, Pro — {}, Ultra — {}, Uncensored — {}. Сброс в 00:00 МСК (<t:{}:R>)",
+                energy["energy"], energy["capacity"], energy["basic_cost"], energy["pro_cost"], energy["ultra_cost"], energy["uncensored_cost"], energy["reset_at"]),
     ];
     if wait > 0.0 {
         lines.push(format!("• Следующий вопрос можно задать через {} сек", wait as i64 + 1));
@@ -101,7 +100,7 @@ pub async fn summary(
     if !may_read_summary(ctx) {
         return whisper(ctx, "Для пересказа нужно право «Читать историю сообщений» в этом канале.").await;
     }
-    if let Some(refusal) = data.ai.limit_check(ctx.author().id.get()) {
+    if let Some(refusal) = data.ai.limit_check(&data.db, ctx.author().id.get()) {
         return whisper(ctx, refusal).await;
     }
     ctx.defer_ephemeral().await?;
@@ -233,7 +232,7 @@ pub async fn quiz(
         return whisper(ctx, "В этом канале уже идёт викторина — сначала ответьте на неё.").await;
     }
     let _running = Running { data, channel };
-    if let Some(refusal) = data.ai.limit_check(ctx.author().id.get()) {
+    if let Some(refusal) = data.ai.limit_check(&data.db, ctx.author().id.get()) {
         return whisper(ctx, refusal).await;
     }
     ctx.defer().await?;

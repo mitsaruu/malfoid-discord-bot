@@ -642,7 +642,7 @@ test("slots waits for the last reel before displaying a winning payout", async (
   assert.match(f.node("slots-payout-last").textContent, /—$/);
   last.finish();
   await f.flush();
-  assert.match(f.node("slots-payout-last").textContent, /1 🪙$/);
+  assert.match(f.node("slots-payout-last").textContent, /1 $/);assert.ok(f.node("slots-payout-last").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
   assert.equal(f.node("slots-win-overlay").hidden, true);
   assert.deepEqual(f.sounds, []);
 });
@@ -695,7 +695,7 @@ test("slots paints a confirmed win with reduced motion and skips the animation",
   const f = await startSlots({ reduced: true });
   await f.respond("spin", winningSlots);
   assert.equal(f.animations.length, 0);
-  assert.match(f.node("slots-payout-last").textContent, /1 🪙$/);
+  assert.match(f.node("slots-payout-last").textContent, /1 $/);assert.ok(f.node("slots-payout-last").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
 });
 
 test("slots paints the confirmed win when reduced motion ends an active spin", async () => {
@@ -703,7 +703,7 @@ test("slots paints the confirmed win when reduced motion ends an active spin", a
   await f.respond("spin", winningSlots);
   f.reduce();
   await f.flush();
-  assert.match(f.node("slots-payout-last").textContent, /1 🪙$/);
+  assert.match(f.node("slots-payout-last").textContent, /1 $/);assert.ok(f.node("slots-payout-last").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
 });
 
 test("slots can present a result with reduced motion and no audio API", async () => {
@@ -801,16 +801,16 @@ test("slots extends auto-spin and shows the portrait and both payouts after ever
   assert.equal(winning.length, 3);
   assert.ok(winning.every((cell) => cell.children[0].children[0].src === "static/slots-portrait.png"));
   assert.ok(winning.every((cell) => cell.getAttribute("aria-label") === "Даня, выигрыш"));
-  assert.match(f.node("slots-payout-last").textContent, /1 🪙$/);
-  assert.match(f.node("slots-payout-series").textContent, /1 🪙$/);
+  assert.match(f.node("slots-payout-last").textContent, /1 $/);assert.ok(f.node("slots-payout-last").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
+  assert.match(f.node("slots-payout-series").textContent, /1 $/);assert.ok(f.node("slots-payout-series").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
   const [id, next] = f.timers.entries().next().value;
   assert.equal(next.delay, 1350);
   f.timers.delete(id);
   f.reduce();
   next();
   await f.respond("spin", multiSlotsResult("second", 2));
-  assert.match(f.node("slots-payout-last").textContent, /0 🪙$/);
-  assert.match(f.node("slots-payout-series").textContent, /1 🪙$/);
+  assert.match(f.node("slots-payout-last").textContent, /0 $/);assert.ok(f.node("slots-payout-last").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
+  assert.match(f.node("slots-payout-series").textContent, /1 $/);assert.ok(f.node("slots-payout-series").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
 });
 
 test("slots selects the effect and pause using the highest payout multiplier on any board", async () => {
@@ -840,7 +840,7 @@ test("slots flashes the total payout once the last reel lands on a win of at lea
   last.finish();
   await f.flush();
   assert.equal(f.node("slots-win-overlay").hidden, false);
-  assert.equal(f.node("slots-win-amount").textContent, "4 🪙");
+  assert.equal(f.node("slots-win-amount").textContent, "4 ");assert.ok(f.node("slots-win-amount").children.some(e=>e.className==="gameCoin46"&&e.getAttribute("aria-label")==="монет"));
   f.node("slots-win-amount").dispatchEvent(new Event("animationend"));
   assert.equal(f.node("slots-win-overlay").hidden, true);
 });

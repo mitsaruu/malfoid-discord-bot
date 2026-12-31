@@ -43,7 +43,10 @@ function paintBets(bets,locked){
  $('#slip').innerHTML=bets.length?bets.slice().reverse().map(b=>'<div class="bet">'+chip(b.value,nominal.indexOf(b.value))+'<b>'+(b.mine?'Вы':b.player)+'</b><span>'+names[b.key]+'</span><strong>'+fmt(b.value)+'</strong>'+(b.mine&&!locked?'<button aria-label="Отменить ставку" data-cancel="'+b.id+'">'+ic('close')+'</button>':'')+'</div>').join(''):'<p>Выберите фишку и нажмите на поле для ставки.</p>'
 }
 let wheel
-if(location.hash!=='#slots')try {wheel=wheel3D($('#wheel'))}catch(e){console.warn(e)}
+const embeddedGame=new URLSearchParams(location.search).get('game')
+const selectedGame=embeddedGame||location.hash.slice(1)
+if(embeddedGame&&window.frameElement?.gameRequest) $('.title').hidden=true
+if(selectedGame!=='slots')try {wheel=wheel3D($('#wheel'))}catch(e){console.warn(e)}
 const fruits=['🍒','🍋','🍇','🥝','Семёрка','💎'],values=[[2,5,15],[3,7,25],[4,9,35],[6,13,50],[7,17,75],[7,24,120]]
 const lines=[[0,0,0,0,0],[1,1,1,1,1],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2]],titles=['Верхняя','Средняя','Нижняя','V-образная','Обратная V']
 const symbol=n=>n===4?'<span role="img" aria-label="Золотая семёрка" class="seven">7</span>':fruits[n]
@@ -67,7 +70,7 @@ function view(g){
  $('h1').textContent=g==='roulette'?'Рулетка':'Слоты'
  all('[data-game]').forEach(b=>b.classList.toggle('on',b.dataset.game===g))
 }
-view(location.hash==='#slots'?'slots':'roulette')
+view(selectedGame==='slots'?'slots':'roulette')
 
 ;'use strict'
 const slotTiers=[
@@ -174,14 +177,14 @@ function init(){
  $('#help').onclick=()=>dialog(viewName==='roulette'?'Правила рулетки':'Правила слотов',viewName==='roulette'?
  '<p>Выберите фишку или введите сумму от 10. Нажатие на поле сразу размещает ставку. Снять последнюю можно кнопкой «Отменить», любую свою — крестиком в списке.</p><p>Приём ставок длится 15 секунд, вращение — 5, результат виден ещё 3 секунды. За точное число выплата ×36, за дюжину или колонку ×3, за остальные группы ×2. Ноль выигрывает только на поле 0.</p><p>На телефоне колонки слева направо начинаются с 1, 2 и 3. В историю попадают последние 10 раундов.</p>':
  '<p>От трёх одинаковых символов подряд с левого края. Нажмите на схему линии под таблицей выплат, чтобы увидеть пример. Каждый набор оплачивается отдельно.</p><p>«Пропустить» завершает анимацию текущего вращения. «Стоп» отменяет оставшиеся запуски серии. На всех автоматах «+» и «−» меняют общую ставку на один набор. Любая кнопка SPIN запускает выбранные наборы вместе. Общая стоимость указана на кнопке «Вращать». Пример выигрыша бесплатный.</p>')
- $('#historyBtn').onclick=()=>dialog('История раундов',state?.history.length?state.history.map(h=>'<div class="bet"><b>№ '+h.round.slice(-6)+'</b>'+badge(h.result)+'<strong>'+(h.net>0?'+':'')+(h.net==null?'—':fmt(h.net))+'</strong></div>').join(''):'<p>Здесь появятся номера и ваш итог после завершения раунда.</p>')
+ $('#historyBtn').onclick=()=>dialog('История раундов',state?.history?.length?state.history.map(h=>'<div class="bet"><b>№ '+escapeName(String(h.round??'—').slice(-6))+'</b>'+badge(h.result)+'<strong>'+(h.net>0?'+':'')+(h.net==null?'—':fmt(h.net))+'</strong></div>').join(''):'<p>Здесь появятся номера и ваш итог после завершения раунда.</p>')
 // Both games use the authenticated parent request, including wager confirmations.
  const host=window.frameElement
  const spaces={col0:'1st',col1:'2nd',col2:'3rd',doz0:'1-12',doz1:'13-24',doz2:'25-36',out0:'1-18',out1:'even',out2:'red',out3:'black',out4:'odd',out5:'19-36'}
  const field=Object.fromEntries(Object.entries(spaces).map(([k,v])=>[v,k]))
  const escapeName=name=>String(name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const receiptNet=new Map()
- let receipt,loaded=false
+ let receipt,loaded=false,initialStateSettled46=false
  function adaptSpin(spin){
   const boards=spin.boards||[spin]
   return {grids:boards.map(b=>b.grid),prize:spin.payout,
@@ -207,9 +210,9 @@ function init(){
    const mine=b.user_id===s.user_id
    return {key:field[b.space]||b.space,value:b.amount,player:escapeName(b.name),mine,id:mine?r.your_bets[mineIndex++].request_id:null}
   })
-  if(last&&!last.refunded)receiptNet.set(last.id,last.players.find(p=>p.id===s.user_id)?.net??0)
+  if(last&&!last.refunded)receiptNet.set(last.id,(last.players||[]).find(p=>p.id===s.user_id)?.net??0)
   if(receiptNet.size>12)receiptNet.delete(receiptNet.keys().next().value)
-  const history=s.history.map(h=>({round:h.id,result:h.number,net:receiptNet.get(h.id)}))
+  const history=(s.history||[]).map(h=>({round:h.id??h.round??null,result:h.number,net:receiptNet.get(h.id)}))
   const elapsed=r.phase==='betting'?0:r.phase==='spinning'?15000:20000
   return {round:r.id,balance:s.balance,bets,paid,locked:r.phase!=='betting',result:r.number??last?.number??0,
    start:(now+Date.now())/2-elapsed-r.duration_ms+r.remaining_ms,now:Date.now(),history,error:s.bet_error,refund:r.phase==='refunding'||r.phase==='results'&&last?.refunded}
@@ -263,7 +266,10 @@ function init(){
   }catch(e){note(e.message||'Нет соединения');if(viewName==='slots'&&action){loaded=false;await sync()}}
  }
  async function poll(){
-  if(!polling&&!pending&&host.isConnected&&!document.hidden&&(viewName!=='slots'||!loaded)){polling=true;await sync();polling=false}
+  if(!polling&&!pending&&host.isConnected&&!document.hidden&&(host.gameActive46!==false||!initialStateSettled46)&&(viewName!=='slots'||!loaded)){
+   polling=true;
+   try{await sync()}finally{polling=false;if(!initialStateSettled46){initialStateSettled46=true;host.gameDataReady46=true;host.gameReady46?.()}}
+  }
  }
  poll();setInterval(poll,900)
  let drawKey='',stageKey='',second=-1
@@ -563,5 +569,5 @@ function init(){
   if(loaded&&!spinning){amount.value=Math.min(state.max,Math.floor(state.balance/(+boards.value * +series.value)));cost()}
  }
  $('#spin').onclick=()=>play()
- host.ready=true
+ host.ready=true;host.gameReady46?.()
 }

@@ -332,7 +332,12 @@
    lastMove46=null;park();return
   }
   if(roll&&Math.abs(dy)>42&&Math.abs(dx)<9)park()
-  if(brush46(x,y,dx,dy,e.timeStamp??now))return
+  const sample=Number.isFinite(e.timeStamp)?e.timeStamp:now;
+  const elapsed=lastMove46===null?Infinity:Math.max(1,sample-lastMove46);
+  const fast=elapsed<=110&&Math.hypot(dx,dy)/elapsed>=1.04;
+  if(brush46(x,y,dx,dy,sample))return;
+  // Even when a fast stroke misses the solid snow, it can never seed a ball.
+  if(fast){park();return}
   const edge=shelf(x,y,roll?7:3)
   if(blocked){
    if(edge===blocked.l&&Math.abs(x-blocked.x)<48&&now-blocked.t<380)return
@@ -343,11 +348,12 @@
   }
   if(!edge||Math.abs(dx)>95||Math.abs(dy)>42){sweep=null;return}
   if(!roll){
-   if(!sweep||sweep.edge!==edge||sweep.sign*dx<0||now-sweep.at>180){
-    sweep={edge,x,y,sign:Math.sign(dx),at:now};return
+   if(!sweep||sweep.edge!==edge||sweep.sign*dx<0||sample-sweep.at>180||sample<sweep.at){
+    sweep={edge,x,y,sign:Math.sign(dx),at:sample,started:sample,samples:1};return
    }
-   sweep.at=now
-   if(Math.abs(x-sweep.x)<8||Math.abs(x-sweep.x)<Math.abs(y-sweep.y))return
+   sweep.at=sample;sweep.samples++
+   // Coalesced mouse events must prove a sustained, deliberate stroke before we render a ball.
+   if(sample-sweep.started<45||sweep.samples<3||Math.abs(x-sweep.x)<12||Math.abs(x-sweep.x)<Math.abs(y-sweep.y))return
    roll={edge,x:sweep.x,y:ground(edge,sweep.x)-2,px:sweep.x,py:ground(edge,sweep.x)-2,skin:2,r:5,sign:Math.sign(x-sweep.x),prev:sweep.x,spin:0,at:now}
   }
   const b=roll,d=(x-b.prev)*b.sign
@@ -388,7 +394,7 @@
    snowHeap(b.edge,b.px,b.skin);burst(b.px,b.py,b.skin);blocked={l:b.edge,x:b.px,t:now}
    return park(false)
   }
-  paintSphere(b.px,b.py,b.skin,b.spin)
+  if(b.r>=8)paintSphere(b.px,b.py,b.skin,b.spin)
   if(now-b.at>260)park()
  }
  function start(e){
@@ -606,15 +612,42 @@
  }
  function pageFor(doc){
    const id=x=>doc.getElementById(x),game=doc.body.dataset.game;
+   const panel=doc.querySelector?.("main.page46:not([hidden])");
+   if(panel){
+     if(panel.classList.contains("profilePage46")){
+       const frame=panel.querySelector("iframe"),page=frame?.contentDocument,root=page?.querySelector("main");
+       if(!root)return null;
+       return {root,frame,key:4,view:"profile:"+(page.body?.dataset.tab||"0"),tiles:".hero,#page section,#page article,.shopHero46,.shopStyle46,.shopPage46 .swatch,.shopPage46 .card,.shopPage46 .tile,.marketHero46,.marketCard46,.rankPerson"};
+     }
+     if(!panel.classList.contains("m46")||panel.dataset.folio)return null;
+     return {root:panel,key:3,view:[panel.dataset.route,panel.querySelector?.(".financeTabs46 .current,.taskTabs46 .current")?.textContent].join(":"),tiles:".taskHero46,.taskRow46,.milestones46,.dailyBonus46,.finBoard46,.plasticDesk,.m46hero,.m46box,.workshopPet46"};
+   }
    if(game==="lobby"){
      const root=id("game-lobby");
      if(!root||root.hidden||root.inert||root.querySelector(".p34")?.hidden===false)return null;
      return {root,key:1,tiles:".arc-story,.deck341,.sharedNews46,.arc-tile,.v-strip>*"};
    }
-   if(game==="cases"){
-     const root=id("cases-catalogue");
-     if(!root||root.hidden||id("cases")?.hidden||id("cases-trades")?.hidden===false)return null;
-     return {root,key:2,tiles:".case-card"};
+   if(game==="libertify"){
+     const root=id("libertify");
+     return root&&!root.hidden?{root,key:7,view:"libertify:"+(root.querySelector?.("[data-lib-page]:not([hidden])")?.dataset.libPage||"home"),tiles:".lib-feature,.lib-quick-grid .lib-shortcut,.lib-art-card,.lib-playlist-card,.lib-linked-card,.lib-spotify-preview"}:null;
+   }
+   if(game==="forecasts"){
+     const root=id("forecasts");return root&&!root.hidden?{root,key:5,view:"forecasts",tiles:".pm-card,.pm-row,#pm-detail"}:null;
+   }
+   if(game==="exchange"){
+     const root=id("exchange");return root&&!root.hidden?{root,key:6,view:"exchange:"+(root.dataset.exchangePage||"trading"),tiles:".ex-summary-cards46>article,.ex-movers46>article,#ex-catalog,#ex-bitcoin,#ex-ticket,.ex-assets"}:null;
+   }
+   if(game==="cases"||game==="trades"){
+     const cases=id("cases"),root=id("cases-catalogue"),trades=id("cases-trades");
+     if(!cases||cases.hidden)return null;
+     if(trades?.hidden===false)return {root:trades,key:2,view:"trades",tiles:".tradeOffer46,.tradeDesk46"};
+     if(game==="trades")return null;
+     const warehouse=id("cases-warehouse"),album=id("cases-album"),detail=id("cases-case");
+     if(warehouse?.hidden===false)return {root:warehouse,key:2,view:"warehouse",tiles:".inventory-header,.inventory-pet,.inventory-group"};
+     if(album?.hidden===false)return {root:album,key:2,view:"album",tiles:".albumSummary46,.album35>button"};
+     if(detail?.hidden===false)return {root:cases,key:2,view:root?.querySelector?.(".case-card-button[aria-pressed=true]")?.textContent||"case",tiles:".case-card,.case-pet,.case-display46,.case-opening46"};
+     if(!root||root.hidden)return null;
+     return {root,key:2,view:root.querySelector?.(".case-card-button[aria-pressed=true]")?.textContent||"catalogue",tiles:".case-card"};
    }
    return null;
  }
@@ -629,15 +662,145 @@
    const cv=node("canvas","snowLayer46"), c=cv.getContext("2d");
    if(!c){cv.remove();return}
    cv.setAttribute("aria-hidden","true");
-   const tools=node("div","snowTools46"),bar=node("div","snowDock46"),pad=node("div","snowPad46");
+   const toolbar=node("div","shellToolbar46"),tools=node("div","snowTools46",toolbar),bar=node("div","snowDock46"),pad=node("div","snowPad46");
+   const snowIcon46="<svg class=\"lucide lucide-snowflake\" xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"m10 20-1.25-2.5L6 18\"></path>\n  <path d=\"M10 4 8.75 6.5 6 6\"></path>\n  <path d=\"m14 20 1.25-2.5L18 18\"></path>\n  <path d=\"m14 4 1.25 2.5L18 6\"></path>\n  <path d=\"m17 21-3-6h-4\"></path>\n  <path d=\"m17 3-3 6 1.5 3\"></path>\n  <path d=\"M2 12h6.5L10 9\"></path>\n  <path d=\"m20 10-1.5 2 1.5 2\"></path>\n  <path d=\"M22 12h-6.5L14 15\"></path>\n  <path d=\"m4 10 1.5 2L4 14\"></path>\n  <path d=\"m7 21 3-6-1.5-3\"></path>\n  <path d=\"m7 3 3 6h4\"></path>\n</svg>",cloudOff46="<svg class=\"lucide lucide-cloud-off\" xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057\"></path>\n  <path d=\"M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78\"></path>\n  <path d=\"m2 2 20 20\"></path>\n</svg>",weatherIcon46="<svg class=\"lucide lucide-cloud-snow\" xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M8 15h.01\" /> <path d=\"M8 19h.01\" /> <path d=\"M12 17h.01\" /> <path d=\"M12 21h.01\" /> <path d=\"M16 15h.01\" /> <path d=\"M16 19h.01\" /> </svg>",askIcon46="<svg class=\"lucide lucide-message-square\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"></path>\n</svg>";
+   const route=id=>document.querySelector('[data-route46="'+id+'"]')?.click();
+   const shortcut=(label,icon,action,cls="")=>{const b=node("button","shellShortcut46 "+cls,toolbar);b.type="button";b.setAttribute("aria-label",label);b.dataset.shortcut46=label;b.innerHTML=icon+'<span>'+label+'</span>';b.addEventListener("click",action);return b};
+   function openAskShortcut46(origin){
+     if(window.askMalfoidContext46?.(origin))return;
+     const box=node("dialog","askContextDialog46"),head=node("header","askContextHeader46",box),h=node("h2","",head),close=node("button","askContextClose46",head),msg=node("p","askContextStatus46",box);
+     box.setAttribute("aria-label","Спросить Малфоид");h.textContent="Спросить Малфоид";close.type="button";close.textContent="×";close.setAttribute("aria-label","Закрыть");msg.textContent="Malfoid AI сейчас недоступен. Попробуйте позже.";
+     close.onclick=()=>box.close();box.addEventListener("close",()=>{box.remove();if(origin?.isConnected)origin.focus?.({preventScroll:true})},{once:true});box.showModal();
+   }
+   shortcut("Спросить Малфоид",askIcon46,function(){openAskShortcut46(this)});
+   const gameKeys46=new Set(["words","rocket","mines","poker","durak","slots","blackjack","roulette","coinflip"]);
+   const gameAccount=node("div","arc-account gameAccount46",toolbar);gameAccount.hidden=true;
+   const serviceAccount=document.createElement("div");serviceAccount.className="serviceAccount46";
+   const serviceProfile=node("button","serviceProfile46",serviceAccount),serviceBalance=node("span","serviceBalance46",serviceAccount),serviceBell=node("button","serviceBell46",serviceAccount);
+   serviceProfile.type=serviceBell.type="button";serviceProfile.setAttribute("aria-label","Профиль игрока");serviceBell.setAttribute("aria-label","Уведомления");serviceBalance.setAttribute("aria-label","Баланс монет");
+   serviceProfile.addEventListener("click",()=>document.querySelector("#game-lobby .arc-user")?.click());serviceBell.addEventListener("click",()=>document.querySelector("#game-lobby .arc-alerts")?.click());
+   function placeServiceAccount(header){
+     if(!header){serviceAccount.remove();return}
+     const user=document.querySelector("#game-lobby .arc-user"),bell=document.querySelector("#game-lobby .arc-alerts");if(!user||!bell)return;
+     const avatar=user.querySelector("i");const avatarHtml=avatar?.outerHTML||"<i>M</i>";if(serviceProfile.querySelector("i")?.outerHTML!==avatarHtml){serviceProfile.replaceChildren();serviceProfile.insertAdjacentHTML("afterbegin",avatarHtml)}
+     let accountName=serviceProfile.querySelector(".serviceName46");if(!accountName)accountName=node("span","serviceName46",serviceProfile);const who=avatar?.dataset.username46||"M";if(accountName.textContent!==who)accountName.textContent=who;
+     const sourceBalance=header.querySelector("#pm-balance")?.textContent?.trim()||user.querySelector("strong")?.textContent?.trim()||"—";
+     if(serviceBalance.textContent!==sourceBalance)serviceBalance.textContent=sourceBalance;
+     if(serviceBell.innerHTML!==bell.innerHTML)serviceBell.innerHTML=bell.innerHTML;
+     serviceBell.classList.toggle("unread",bell.classList.contains("unread"));if(serviceAccount.parentNode!==header)header.append(serviceAccount);
+   }
+
+   function mirrorGameAccount(){
+     const original=document.querySelector("#game-lobby .arc-account"),user=original?.querySelector(".arc-user"),bell=document.querySelector("#game-lobby .arc-alerts");if(!user||!bell)return;
+     if(!gameAccount.querySelector(".gameProfile46")){
+       gameAccount.replaceChildren();const profile=node("button","arc-user gameProfile46 serviceProfile46",gameAccount),wallet=node("button","gameWallet46 serviceBalance46",gameAccount),alerts=node("button","arc-alerts gameBell46 serviceBell46",gameAccount);
+       for(const b of [profile,wallet,alerts])b.type="button";profile.setAttribute("aria-label","Профиль игрока");wallet.setAttribute("aria-label","Баланс монет · банк");alerts.setAttribute("aria-label","Уведомления");profile.onclick=()=>user.click();wallet.onclick=()=>route("bank");alerts.onclick=()=>bell.click();
+     }
+     const avatar=user.querySelector("i"),profile=gameAccount.querySelector(".gameProfile46"),wallet=gameAccount.querySelector(".gameWallet46"),alerts=gameAccount.querySelector(".gameBell46"),html=avatar?.outerHTML||"<i>M</i>";
+     if(profile.querySelector("i")?.outerHTML!==html){profile.replaceChildren();profile.insertAdjacentHTML("afterbegin",html)}let who=profile.querySelector(".serviceName46");if(!who)who=node("span","serviceName46",profile);const player=avatar?.dataset.username46||"Игрок";if(who.textContent!==player)who.textContent=player;
+     const value=user.querySelector("strong")?.textContent?.trim()||"—";if(wallet.textContent!==value)wallet.textContent=value;if(alerts.innerHTML!==bell.innerHTML)alerts.innerHTML=bell.innerHTML;alerts.classList.toggle("unread",bell.classList.contains("unread"));
+   }
+
+   function toolbarTarget(){
+     const panel=document.querySelector("main.page46:not([hidden])");
+     if(panel?.dataset.folio)return null; // special full-screen character folio has its own approved header
+     if(panel?.classList.contains("profilePage46")){
+       const doc=panel.querySelector("iframe")?.contentDocument;
+       const header=doc?.querySelector("main>header");
+       if(!header)return null;
+       // A profile/shop page has its own document. Install the same shared winter
+       // rules there, and keep the controls under the page title at every width.
+       if(!doc.querySelector("link[data-winter-shared46]")){
+         const link=doc.createElement("link");link.rel="stylesheet";link.dataset.winterShared46="";
+         link.href=new URL("static/winter46.css?v=4754",document.baseURI).href;doc.head.append(link);
+       }
+       return {anchor:header,after:true};
+     }
+     const game=document.body.dataset.game;
+     const main=panel||document.getElementById(({lobby:"game-lobby",ai:"ai-chat",words:"app"})[game]||game);
+     if(!main||main.hidden)return null;
+     if(main.id==="game-lobby"){
+       const slot=main.querySelector(".winterHome46");
+       if(slot)return {anchor:slot,after:false,home:true};
+     }
+     // Exchange and Weather have dedicated account/search rows. Insert the shared
+     // toolbar as a second header row, never an extra flex child or a scene sibling.
+     if(main.id==="exchange"){
+       const header=main.querySelector(".ex-head");if(header)return {anchor:header,after:false};
+     }
+     if(main.id==="weather"){
+       const header=main.querySelector(".weather-main>header");if(header)return {anchor:header,after:false,serviceHead:header,hideSnow:true};
+     }
+     const slot=main.querySelector(".winterSlot46");if(slot)return {anchor:slot,after:false};
+     if(main.id==="cases"){
+       return {anchor:main.querySelector(".cases-header"),after:false};
+     }
+     const header=main.querySelector(":scope>header,.arc-top,.casino-header,.rocket-header,.lib-header,.weather-header,.ex-head,.ai-topbar,.pm-head");
+     // Games use the same labelled winter/account strip as the lobby, preserving game controls.
+     if(gameKeys46.has(game))return header?{anchor:header,after:false,game:true}:{anchor:main,prepend:true,game:true};
+     // Libertify is a two-row grid; keep its reference tools inside the header (not as a third grid child).
+     if(main.id==="libertify"&&header)return {anchor:header,after:false,serviceHead:header};
+     if((main.id==="ai-chat"||main.id==="forecasts")&&header)return {anchor:header,after:true,serviceHead:header,ai:main.id==="ai-chat"};
+     // Browsing/service pages keep the reference's separate compact winter/AI row.
+     return header?{anchor:header,after:true}: {anchor:main,prepend:true};
+   }
+   let frameToolbar=null;
+   function placeToolbar(){
+     const target=toolbarTarget();
+     placeServiceAccount(target?.serviceHead);
+     if(!target?.game&&gameAccount.children.length){gameAccount.hidden=true;gameAccount.replaceChildren()}
+     toolbar.classList.toggle("aiToolbar46",!!target?.ai);
+      tools.hidden=!!target?.hideSnow;
+     const child=target?.anchor.ownerDocument!==document&&target?.anchor.ownerDocument;
+     // Never adopt the live control nodes from one frame into another. Chrome drops
+     // listeners when the first iframe unloads, leaving an apparently clickable button
+     // with no action. The top-level controls remain the state owner; per-frame controls
+     // are fresh mirrors bound for that document's lifetime.
+     if(frameToolbar&&(!child||frameToolbar.ownerDocument!==child||!frameToolbar.isConnected)){
+       frameToolbar.remove();frameToolbar=null;
+     }
+     if(!target){if(!toolbar.hidden)toolbar.hidden=true;return}
+     if(child){
+       if(!frameToolbar){
+         frameToolbar=child.importNode(toolbar,true);
+         frameToolbar.hidden=false;frameToolbar.className="shellToolbar46 referenceToolbar46";frameToolbar.querySelector(".gameAccount46")?.remove();
+         const [framePlay,frameHide]=frameToolbar.querySelectorAll(".snowBtn46");
+         framePlay.addEventListener("click",()=>play.click());
+         frameHide.addEventListener("click",()=>hide.click());
+         frameToolbar.querySelector(".shellShortcut46")?.addEventListener("click",e=>openAskShortcut46(e.currentTarget));
+       }
+       if(target.anchor.nextElementSibling!==frameToolbar)target.anchor.after(frameToolbar);
+       const special=child.querySelector(".frameSpecial46");if(special&&special.parentNode!==frameToolbar)frameToolbar.append(special);
+       const notify=child.querySelector(".frameBell46");if(notify)notify.classList.toggle("unread",!!document.querySelector("#game-lobby .arc-alerts.unread"));
+       toolbar.hidden=true;
+       return;
+     }
+     toolbar.classList.toggle("homeToolbar46",!!target.home);toolbar.classList.toggle("inlineToolbar46",!!target.inline);
+     toolbar.classList.toggle("gameToolbar46",!!target.game);toolbar.classList.toggle("referenceToolbar46",!target.home&&!target.inline&&!target.game);
+     if(gameAccount.hidden===!!target.game)gameAccount.hidden=!target.game;
+     if(target.game)mirrorGameAccount();
+     if(target.after){if(target.anchor.nextElementSibling!==toolbar)target.anchor.after(toolbar)}else if(target.prepend){if(target.anchor.firstElementChild!==toolbar)target.anchor.prepend(toolbar)}else if(toolbar.parentNode!==target.anchor)target.anchor.append(toolbar);
+     if(toolbar.hidden)toolbar.hidden=false;
+   }
+   function mirrorToolbar(){
+     if(!frameToolbar)return;
+     const [framePlay,frameHide]=frameToolbar.querySelectorAll(".snowBtn46");
+     for(const [copy,source] of [[framePlay,play],[frameHide,hide]]){
+       if(copy.innerHTML!==source.innerHTML)copy.innerHTML=source.innerHTML;
+       copy.disabled=source.disabled;
+       copy.title=source.title;
+       for(const name of ["aria-label","aria-pressed"]){const value=source.getAttribute(name);if(value!==null)copy.setAttribute(name,value);}
+     }
+   }
+   document.addEventListener("load",e=>{if(e.target instanceof HTMLIFrameElement)sync()},true);
    pad.setAttribute("aria-hidden","true");
    const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
-   let enabled=!calm,playing=false,scene=createSnow(c,calm),root,frame=0,last=0;
-   let dirty=true,prevent=false,active=false;
+   let enabled=!calm,playing=false,scene=createSnow(c,calm),root,viewKey,frame=0,last=0,settleUntil=0;
+   let dirty=true,prevent=false,active=false,capture=null,frameDoc=null,frameAbort=null,frameWatch=null;
    try{const x=localStorage.getItem("malfoid.snow.v46");if(x!==null)enabled=x==="on"}catch{}
    const button=(parent,label,run)=>{
      const b=node("button","snowBtn46",parent);
-     b.type="button";b.textContent=label;b.onclick=run;return b
+     b.type="button";b.textContent=label;b.addEventListener("click",run);return b
    };
    function save(value){
      enabled=value;
@@ -645,24 +808,43 @@
    }
    const play=button(tools,"❄  Площадка",()=>{playing=!playing;if(playing)save(true);sync()});
    play.title="Добавить сугроб для лепки внизу экрана";
-   const hide=button(tools,"Убрать снег",()=>{save(!enabled);playing=false;scene=createSnow(c,calm);sync()});
-   button(bar,"Обновить снег",()=>{scene=createSnow(c,calm);dirty=true});
+   const setVisible=value=>{save(value);playing=false;resetScene();sync()};
+   const hide=button(tools,"Убрать снег",()=>setVisible(!enabled));
+   hide.classList.add("snowSwitch46");hide.setAttribute("aria-pressed",String(!enabled));
+   const dockHide=button(bar,"Отключить снег",()=>setVisible(false));dockHide.title="Отключить снег";dockHide.setAttribute("aria-label","Отключить снег");dockHide.innerHTML=cloudOff46;
+   const dockReset=button(bar,"Обновить снег",()=>{resetScene();dirty=true});dockReset.title="Обновить снег";dockReset.setAttribute("aria-label","Обновить снег");dockReset.innerHTML='<svg class="lucide lucide-rotate-ccw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 9 9 8.7 8.7 0 0 1-7-3"/><path d="M3 3v9h9"/></svg>';
    button(bar,"Готово",()=>{playing=false;sync()});
+   function clearCanvas(){c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.restore();}
+   function releaseInteraction(){
+     if(capture?.el?.hasPointerCapture?.(capture.id))try{capture.el.releasePointerCapture(capture.id)}catch{}
+     capture=null;
+     scene.cancel();prevent=false;
+   }
+   function resetScene(){releaseInteraction();scene=createSnow(c,calm);clearCanvas();last=0;dirty=true;settleUntil=performance.now()+400;}
    function sync(){
      const page=pageFor(document);
-     const blocked=document.hidden||!!document.querySelector("dialog[open],.arc-overlay:not([hidden]),.activity-sidebar[aria-modal=true]");
-     if(page?.root!==root){
-       root=page?.root;playing=false;scene=createSnow(c,calm);
-       const dock=root?.querySelector(".m46bar")||root?.querySelector("#cases-title")?.parentElement;
-       if(dock&&tools.parentNode!==dock)dock.append(tools);
-     }
-     tools.hidden=!page||blocked;
+     bindFrame(page?.frame);
+     const blocked=document.hidden||!!document.querySelector("dialog[open],.arc-overlay:not([hidden]),.activity-sidebar[aria-modal=true],.case-reel:not([hidden])")||!!page?.frame?.contentDocument?.querySelector("dialog[open]");
+     const key=page?.view||page?.key;
+     if(page?.root!==root||key!==viewKey){root=page?.root;viewKey=key;playing=false;resetScene()}
+     placeToolbar();
+     // Snow preferences are available everywhere; particles/dragging stay off in actual games/chat.
+     if(tools.hidden)tools.hidden=false;
+     play.disabled=!page;
+     play.title=page?"Дополнительная площадка для лепки внизу экрана":"Площадка доступна на обзорных страницах";
      active=!!page&&!blocked&&enabled;
+     hide.setAttribute("aria-pressed",String(!enabled));
      play.setAttribute("aria-pressed",String(playing));
-     hide.textContent=enabled?"Убрать снег":"Вернуть снег";
-     cv.hidden=!active;bar.hidden=pad.hidden=!playing||!active;
+     const stateKey=String(enabled);
+     if(play.dataset.visual46!==stateKey){
+       play.dataset.visual46=stateKey;
+       play.innerHTML=snowIcon46+'<span>Площадка</span>';play.setAttribute("aria-label","Площадка для снега");
+       hide.innerHTML=(enabled?cloudOff46:weatherIcon46)+'<span>'+(enabled?"Убрать снег":"Вернуть снег")+'</span>';hide.setAttribute("aria-label",enabled?"Убрать снег":"Вернуть снег");hide.title=enabled?"Убрать снег":"Вернуть снег";
+     }
+     mirrorToolbar();
+     cv.hidden=!active;cv.classList.toggle("atPlay46",playing&&active);bar.hidden=pad.hidden=!playing||!active;
      dirty=true;
-     if(!active){scene.cancel();cancelAnimationFrame(frame);frame=0;last=0;return}
+     if(!active){releaseInteraction();clearCanvas();cancelAnimationFrame(frame);frame=0;last=0;return}
      if(!frame)frame=requestAnimationFrame(loop)
    }
    function measure(){
@@ -672,49 +854,77 @@
      const w=innerWidth,h=innerHeight,p=Math.min(2,devicePixelRatio,Math.sqrt(3000000/(w*h)));
      const width=Math.round(w*p),height=Math.round(h*p);
      if(cv.width!==width||cv.height!==height){cv.width=width;cv.height=height;c.setTransform(p,0,0,p,0,0)}
+     const offset=page.frame?.getBoundingClientRect()||{left:0,top:0};
      const boxes=Array.from(page.root.querySelectorAll(page.tiles),el=>{
        const {left,top,width,height}=el.getBoundingClientRect();
-       return {left,top,width,height,el};
-     });
+       return {left:left+offset.left,top:top+offset.top,width,height,el};
+     }).filter(b=>!page.frame||b.top>=offset.top-1&&b.top<offset.bottom&&b.left>=offset.left-1&&b.left<offset.right);
      scene.layout(page.key,w,h,boxes,playing)
    }
    function loop(now){
      frame=0;if(!active)return;
-     if(dirty||scene.held||scene.roll||scene.flights.length)measure();
-     scene.tick(Math.min(.05,(now-last)/1000),now);last=now;
+     if(dirty||now<settleUntil||scene.held||scene.roll||scene.flights.length)measure();
+     scene.tick(last?Math.min(.05,(now-last)/1000):0,now);last=now;
      frame=requestAnimationFrame(loop);
    }
-   const skip=e=>e.target.closest?.(".snowTools46,.snowDock46,.activity-sidebar,input,select,textarea,dialog,a,[contenteditable=true]");
-   addEventListener("pointerdown",e=>{
+   const skip=e=>e.target.closest?.(".shellToolbar46,.snowTools46,.snowDock46,.activity-sidebar,.game-menu-bar,.arc-account,.arc-search,.arc-tools,.modes341,.v-arrows,.switchNews46,main>header,#tabs,.shopNav46,.shopFilters46,.inventory-drag-area,.trade-heading,.case-open-actions,.upgrade-options,.contract-options,.ex-housing,#ex-plot,#ex-tv,#ex-marks,#ex-panels,#ex-ticket,input,select,textarea,dialog,a,[contenteditable=true]");
+   function translated(e,frame){
+     if(!frame)return e;
+     const r=frame.getBoundingClientRect(),point=p=>({clientX:p.clientX+r.left,clientY:p.clientY+r.top,timeStamp:p.timeStamp});
+     return {...point(e),target:e.target,pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,button:e.button,buttons:e.buttons,type:e.type,detail:e.detail,relatedTarget:e.relatedTarget,
+       getCoalescedEvents:()=>Array.from(e.getCoalescedEvents?.()||[],point),preventDefault:()=>e.preventDefault(),stopPropagation:()=>e.stopPropagation(),stopImmediatePropagation:()=>e.stopImmediatePropagation()};
+   }
+   function down(e){
      prevent=false;
      if(!active||skip(e))return;
      if(dirty)measure();
      if(!scene.start(e))return;
-     prevent=true;e.preventDefault();e.stopPropagation();cv.setPointerCapture?.(e.pointerId)
-   },true);
-   addEventListener("pointermove",e=>{
+     prevent=true;e.preventDefault();e.stopPropagation();
+     try{const el=e.target?.setPointerCapture?e.target:cv;el.setPointerCapture?.(e.pointerId);capture={el,id:e.pointerId}}catch{}
+   }
+   function move(e){
      if(!active)return;
      if(!scene.held&&skip(e)){scene.cancel();return}
      scene.move(e)
-   },{passive:true});
-   const release=e=>{
+   }
+   function release(e){
      if(!active||!scene.held||e.pointerId!==scene.held.id)return;
-     scene.release(e);setTimeout(()=>prevent=false,0)
-   };
+     scene.release(e);capture=null;setTimeout(()=>prevent=false,0)
+   }
+   function click(e){if(prevent&&e.detail){prevent=false;e.preventDefault();e.stopImmediatePropagation()}}
+   function out(e){if(!e.relatedTarget&&!scene.held)scene.cancel()}
+   addEventListener("pointerdown",down,true);
+   addEventListener("pointermove",move,{passive:true});
    addEventListener("pointerup",release,true);
    addEventListener("pointercancel",release,true);
-   addEventListener("click",e=>{if(prevent&&e.detail){prevent=false;e.preventDefault();e.stopImmediatePropagation()}},true);
-   addEventListener("pointerout",e=>{if(!e.relatedTarget&&!scene.held)scene.cancel()});
-   addEventListener("blur",()=>{scene.cancel();prevent=false});
+   addEventListener("click",click,true);
+   addEventListener("pointerout",out);
+   function bindFrame(frame){
+     const next=frame?.contentDocument||null;
+     if(next===frameDoc)return;
+     frameAbort?.abort();frameWatch?.disconnect();frameDoc=next;
+     if(!next)return;
+     frameAbort=new AbortController();const signal=frameAbort.signal;
+     const listen=(name,fn,opts={})=>next.addEventListener(name,e=>fn(translated(e,frame)),{...opts,signal});
+     listen("pointerdown",down,{capture:true});listen("pointermove",move,{passive:true});listen("pointerup",release,{capture:true});listen("pointercancel",release,{capture:true});listen("click",click,{capture:true});listen("pointerout",out);
+     next.addEventListener("scroll",()=>dirty=true,{capture:true,passive:true,signal});
+     next.addEventListener("keydown",e=>{if(e.key==="Escape"&&playing&&active){playing=false;sync()}},{signal});
+     frameWatch=new MutationObserver(records=>{if(records.some(r=>!frameToolbar?.contains(r.target)))sync()});
+     frameWatch.observe(next.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-tab","hidden","open","inert"]});
+   }
+   addEventListener("blur",releaseInteraction);
    addEventListener("keydown",e=>{if(e.key==="Escape"&&playing&&active){playing=false;sync()}});
-   addEventListener("resize",()=>dirty=true);
+   addEventListener("resize",()=>{dirty=true;settleUntil=performance.now()+400;sync()});
    addEventListener("scroll",()=>dirty=true,{capture:true,passive:true});
+   addEventListener("transitionstart",()=>{dirty=true;settleUntil=performance.now()+400},true);
    addEventListener("transitionend",()=>dirty=true,true);
+   addEventListener("animationstart",()=>{dirty=true;settleUntil=performance.now()+400},true);
+   addEventListener("animationend",()=>dirty=true,true);
    document.addEventListener("visibilitychange",sync);
    const watcher=new MutationObserver(records=>{
-     if(records.some(r=>r.target!==cv&&r.target!==bar&&r.target!==pad&&!tools.contains(r.target)))sync()
+     if(records.some(r=>r.target!==cv&&r.target!==bar&&r.target!==pad&&!toolbar.contains(r.target)))sync()
    });
-   watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-game","hidden","open","aria-modal","inert"]});
+   watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-game","data-route","data-folio","hidden","open","aria-modal","inert"]});
    sync()
  }
 })();

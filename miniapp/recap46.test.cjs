@@ -41,6 +41,18 @@ test("two news selectors keep rotating after clicks, focus, hover and a swipe", 
 test("year archive lists v46 and v45 once and scrolls independently of search",()=>{
   const releases=JSON.parse(source.match(/const yearlyLog46=(.*)/)[1]);
   assert.deepEqual(releases.slice(0,2).map(([v])=>v),["v46","v45"]);
+  // Two release sections belong to the same configured release; older entries are not rewritten.
+  const published=readFileSync(join(__dirname,"..","patchnotes.txt"),"utf8");
+  const date46=published.match(/^## v46 \| ([^|]+) \|/m)[1].trim();
+  assert.deepEqual(releases.slice(0,2).map(([,d])=>d),[date46,date46]);
+  for(const [v,d,title,items] of releases.slice(2)) {
+    const group=published.split(/^## /m).find(x=>x.startsWith(v+" | "));
+    assert.ok(group,v);
+    const [head,...lines]=group.trim().split(/\r?\n/);
+    assert.equal(head,`${v} | ${d} | ${title}`);
+    assert.deepEqual(lines.filter(line=>line.startsWith("- ")).map(line=>line.slice(2)),items);
+  }
+
   assert.equal(new Set(releases.map(([v])=>v)).size,releases.length);
   const env={yearlyLog46:releases,esc:String,ic:()=>""};
   runInNewContext(source.slice(source.indexOf("function yearArchive46"),source.indexOf("const yearChapters46")),env);
@@ -50,20 +62,72 @@ test("year archive lists v46 and v45 once and scrolls independently of search",(
   assert.doesNotMatch(source,/демо|превью|yearDisc46|yearTracks46|пластинк|проигрывател/iu);
 });
 
-test("patch search covers the full list and clears after no matches",()=>{
-  const input={value:""}, status={}, chapters=[];
-  const root={open:true,replaceChildren(){},addEventListener(){},
-    querySelectorAll(){return chapters},
-    querySelector(name){return name===".findPatch46 input"?input:name===".findPatch46 span"?status:{}},
-    set innerHTML(html){chapters.push(...Array.from(html.matchAll(/<section>/g),()=>({hidden:false})))}
-  };
-  const env={window:{},document:{createElement:()=>root}};
-  runInNewContext(source.replace("window.openPatchOnly46=function(){","window.testPatch=showPatch;window.openPatchOnly46=function(){"),env);
-  env.window.testPatch();
-  assert.equal(chapters.length,18);
-  for(const [text,expected] of [["КИТАЙ-город   21:00",1],["__empty__",0],["",18]]){
-    input.value=text;
-    input.oninput();
-    assert.equal(chapters.filter(s=>!s.hidden).length,expected);
+test("home and Discord share the seven scenes and production content",()=>{
+  assert.match(source,/querySelector\('\.patchWindow'\)\.onclick=showPatch/)
+  assert.match(source,/window\.openPatchOnly46=function\(\)\{[^}]*showPatch\(\)/)
+  const patch=source.slice(source.indexOf("function showPatch"),source.indexOf("function initPatch46"))
+  assert.equal((patch.match(/<section /g)||[]).length,7)
+  assert.match(patch,/Для сделок доступна пара BTC\/USD/)
+  assert.doesNotMatch(patch,/Сравнивай акции|href=|прототип|превью/i)
+  assert.equal((patch.match(/<video\b/g)||[]).length,1);
+  assert.match(patch,/<video id="snowClip46" src="static\/snow-motion46\.mp4" controls muted loop playsinline preload="metadata"/);
+  const video=readFileSync(join(__dirname,"snow-motion46.mp4"));
+  assert.equal(video.length,720190);
+  assert.equal(require("node:crypto").createHash("sha256").update(video).digest("hex"),"41ec1eedb35714243c7421acd039894a1286e9212ee978d9dd67c925effdd692");
+  assert.match(source,/entry.intersectionRatio>=\.65/);
+  assert.match(source,/observer\?\.disconnect\(\);clip\?\.pause\(\)/);
+  const css=readFileSync(join(__dirname,"recap46.css"),"utf8")
+  for(const [,file] of css.slice(css.indexOf("#release46")).matchAll(/url\('([^']+)'\)/g))
+    assert.ok(require("node:fs").existsSync(join(__dirname,file)),file)
+})
+
+test("patch search filters individual items, clears, folds and releases listeners",()=>{
+  const input={value:""},fold={},none={},progress={style:{}}
+  const index={children:[],append(btn){this.children.push(btn)}}
+  const scene={getBoundingClientRect:()=>({top:0,height:100}),style:{setProperty(k,v){this[k]=v}}}
+  const rows=[]
+  const nodes={"input":input,"#pubFold46":fold,"#nothing46":none,".pubIndex46":index,".pubProgress":progress,".pubIntro":scene}
+  const el={clientHeight:100,scrollHeight:300,scrollTop:100,
+    querySelector:q=>nodes[q],querySelectorAll:q=>q==="details"?rows:[],
+    addEventListener(k,f){this[k]=f},removeEventListener(k){delete this[k]}}
+  const root={open:true,replaceChildren(){},addEventListener(){},querySelector:()=>el,
+    set innerHTML(html){
+      for(const [,head,body] of html.matchAll(/<details open><summary>(.*?)<\/summary><ul>(.*?)<\/ul>/g)){
+        const items=Array.from(body.matchAll(/<li>(.*?)<\/li>/g),m=>({textContent:m[1]}))
+        rows.push({open:true,items,querySelector:()=>({textContent:head.replace(/<[^>]+>/g,"")}),
+          querySelectorAll:()=>items,addEventListener(){}})
+      }
+    }}
+  const env={window:{addEventListener:el.addEventListener,removeEventListener:el.removeEventListener},
+    document:{createElement:tag=>tag==="dialog"?root:{}},matchMedia:()=>({matches:true}),
+    requestAnimationFrame:()=>1,cancelAnimationFrame(){}}
+  runInNewContext(source.replace("window.openPatchOnly46=function(){","window.testPatch=showPatch;window.reset=reset;window.openPatchOnly46=function(){"),env)
+  env.window.testPatch()
+  assert.equal(index.children.length,18)
+  assert.equal(progress.style.transform,"scaleX(0.5)")
+  assert.equal(scene.style["--show"],1)
+  for(const [text,expected] of [["КИТАЙ-город   10:00",1],["__empty__",0],["",18]]){
+    input.value=text
+    input.oninput()
+    assert.equal(rows.filter(s=>!s.hidden).length,expected)
+    assert.equal(none.hidden,expected>0)
+    if(expected===1)assert.equal(rows.flatMap(r=>r.items).filter(i=>!i.hidden).length,1)
   }
+  fold.onclick()
+  assert.ok(rows.every(r=>!r.open))
+  fold.onclick()
+  assert.ok(rows.every(r=>r.open))
+  env.window.reset()
+  assert.equal(env.window.resize,undefined)
+  assert.equal(el.scroll,undefined)
+})
+
+test("archive chest uses real static illustration and keeps sealed pets",()=>{
+  const chest=source.match(/<div class="pubChest">([\s\S]*?)<\/div><div class="pubPets">/);
+  assert.ok(chest);
+  assert.match(chest[1],/<img src="\/static\/archive\.svg"[^>]*>/);
+  assert.ok(require("node:fs").existsSync(join(__dirname,"archive.svg")));
+  const pets=source.slice(chest.index+chest[0].length,source.indexOf('<div class="pubAmount">',chest.index));
+  assert.equal((pets.match(/role="img"/g)||[]).length,4);
+  assert.doesNotMatch(pets,/<img|onyx|huang|stellochka/i);
 });

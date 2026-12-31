@@ -482,12 +482,6 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
         (true, true) => "(просто позвал тебя, ничего не написав)".to_string(),
     };
 
-    if let Some(refusal) = data.ai.limit_check(message.author.id.get()) {
-        if !message.author.bot {
-            let _ = message.channel_id.send_message(ctx, no_pings(&refusal).reference_message(message)).await;
-        }
-        return;
-    }
     let Ok(_slot) = data.ai.ask_slots.try_acquire() else {
         if !message.author.bot {
             let error = ai::error_text(&ai::AiError::Busy);
@@ -495,6 +489,12 @@ async fn ai_reply(ctx: &serenity::Context, data: &Data, guild: serenity::GuildId
         }
         return;
     };
+    if let Some(refusal) = data.ai.limit_check(&data.db, message.author.id.get()) {
+        if !message.author.bot {
+            let _ = message.channel_id.send_message(ctx, no_pings(&refusal).reference_message(message)).await;
+        }
+        return;
+    }
     let typing = message.channel_id.start_typing(&ctx.http); // «бот печатает…», пока ИИ думает
     let mut images = Vec::new();
     for attachment in attachments {

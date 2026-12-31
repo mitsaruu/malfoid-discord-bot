@@ -141,6 +141,7 @@ pub(crate) struct Claim {
     base: i64,
     bonus: i64,
     balance: i64,
+    job: Option<&'static str>,
 }
 
 impl Claim {
@@ -152,7 +153,7 @@ impl Claim {
 fn credit_claim(tx: &Transaction<'_>, wallet: Wallet<'_>, base: i64, bonus: i64) -> rusqlite::Result<Claim> {
     let total = base.checked_add(bonus).ok_or(rusqlite::Error::IntegralValueOutOfRange(0, base))?;
     let balance = db::change_balance(tx, wallet.guild, wallet.user, total)?;
-    Ok(Claim { base, bonus, balance })
+    Ok(Claim { base, bonus, balance, job: None })
 }
 
 fn claim_work(
@@ -165,19 +166,34 @@ fn claim_work(
     database.transaction(|tx| work_on(tx,wallet,earned,time,cooldown))
 }
 
+pub(crate) fn work_bonus(tx:&Transaction<'_>,wallet:Wallet<'_>,time:f64) -> rusqlite::Result<i64> {
+    Ok((recent_income(tx, wallet, time)? / (INCOME_DAYS * 20)).min(WORK_BONUS_CAP))
+}
+
+pub(crate) fn last_work_receipt(tx:&Transaction<'_>,wallet:Wallet<'_>) -> rusqlite::Result<Option<(String,i64)>> {
+    let ids=[wallet.guild as i64,wallet.user as i64];
+    let saved=tx.query_row("SELECT job,total FROM v46_work_receipt WHERE g=?1 AND u=?2",ids,|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+    if saved.is_some() {return Ok(saved)}
+    tx.query_row("SELECT reason,delta FROM v46_ledger WHERE g=?1 AND u=?2 AND kind='coins' AND reason=?3 AND delta>0 ORDER BY id DESC LIMIT 1",params![ids[0],ids[1],"Подработка"],|r|Ok((r.get(0)?,r.get(1)?))).optional()
+}
+
 pub(crate) fn work_on(tx:&Transaction<'_>,wallet:Wallet<'_>,earned:i64,time:f64,cooldown:i64) -> rusqlite::Result<Result<Claim,(i64,f64)>> {
         let (balance, last_work) = wallet.open(tx)?;
         let remaining = last_work + cooldown as f64 - time;
         if remaining > 0.0 {
             return Ok(Err((balance, remaining)));
         }
-        let bonus = (recent_income(tx, wallet, time)? / (INCOME_DAYS * 20)).min(WORK_BONUS_CAP);
+        let bonus = work_bonus(tx,wallet,time)?;
         let mut claim = credit_claim(tx, wallet, earned, bonus)?;
         tx.execute(
             "UPDATE economy SET last_work = ?3 WHERE guild_id = ?1 AND user_id = ?2",
             params![wallet.guild as i64, wallet.user as i64, time],
         )?;
         crate::v46::log(tx, wallet, "coins", claim.total(), "Подработка")?;
+        let job=*WORK_TEXTS.choose(&mut rand::rng()).unwrap();
+        tx.execute("INSERT INTO v46_work_receipt(g,u,job,total,at) VALUES(?,?,?,?,?) ON CONFLICT(g,u) DO UPDATE SET job=excluded.job,total=excluded.total,at=excluded.at",
+            params![wallet.guild as i64,wallet.user as i64,job,claim.total(),time])?;
+        claim.job=Some(job);
         claim.balance=wallet.open(tx)?.0;
         Ok(Ok(claim))
 }
@@ -264,10 +280,7 @@ pub async fn work(ctx: Context<'_>) -> Result<(), Error> {
     let (data, guild, user) = (ctx.data(), ctx.guild_id().unwrap().get(), ctx.author().id.get());
     let economy = &data.economy;
     let name = display_name(ctx).await;
-    let (earned, job) = {
-        let mut rng = rand::rng();
-        (rng.random_range(economy.work_min..=economy.work_max), *WORK_TEXTS.choose(&mut rng).unwrap())
-    };
+    let earned = rand::rng().random_range(economy.work_min..=economy.work_max);
     let wallet = Wallet { guild, user, name: &name, start: economy.start_balance };
     let claim = match claim_work(&data.db, wallet, earned, db::now(), economy.work_cooldown)? {
         Ok(claim) => claim,
@@ -275,6 +288,7 @@ pub async fn work(ctx: Context<'_>) -> Result<(), Error> {
             "⏳ Рано! Следующая смена через **{}**. Баланс: {}.",
             time_left_text(remaining), money_text(balance))).await,
     };
+    let job=claim.job.unwrap_or("Подработка");
     say(ctx, format!(
         "💼 {job} — <@{user}> получает **+{}**.\nБаза: {} · Бонус за активность: {}\nБаланс: **{}**. Следующая смена — через {}.",
         money_text(claim.total()), money_text(claim.base), money_text(claim.bonus),

@@ -7,3 +7,179 @@
 .snowDock46{position:fixed;inset:auto 12px calc(66px + env(safe-area-inset-bottom)) auto;z-index:12;padding:8px;background:#102127e8;border:1px solid #426871;border-radius:16px}
 .snowPad46{position:fixed;bottom:0;left:0;right:0;height:41px;touch-action:none;cursor:grab;z-index:11}
 @media(max-width:680px){.snowTools46{grid-column:1/-1;width:100%;margin:0}.snowTools46 .snowBtn46{flex:1;font-size:12px}.snowDock46{inset:calc(10px + env(safe-area-inset-top)) 12px auto auto}}
+
+.snowTools46 .snowBtn46{position:relative;gap:5px;flex:none;min-height:32px;min-width:32px;padding:6px;border-radius:50%}
+#game-lobby .snowTools46 .snowBtn46:first-child{border-radius:12px;padding:7px 10px}
+.snowTools46 .snowSlash46{position:absolute;height:2px;width:19px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 0 1px #172b32}
+/* Ported reference toolbar, without demo-only free draw and demo navigation. */
+.shellToolbar46{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #303b35;box-sizing:border-box;font:600 12px/1.35 MalfoidRef46,Arial,sans-serif;position:relative;z-index:2}
+.shellToolbar46[hidden]{display:none!important}.shellToolbar46 .snowTools46{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;width:auto;margin:0;padding:0}
+.shellToolbar46 .snowBtn46,.shellToolbar46 .shellShortcut46{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:31px;border:0;border-radius:8px;background:#1b2520;padding:6px 12px;color:#add2bf;font:600 12px/1.35 MalfoidRef46,Arial,sans-serif;white-space:nowrap;cursor:pointer}
+.shellToolbar46 .snowBtn46{min-width:28px;min-height:28px;width:28px;height:28px;padding:4px 6px;border-radius:50%;border:1px solid #395259;background:#172b32;color:#d0edfa}
+.shellToolbar46 .snowBtn46:nth-child(2){background:#131e20;color:#bdced6;border-color:#34484d}
+.shellToolbar46 .snowBtn46 svg{width:17px;height:17px;flex:none}.shellToolbar46 .shellShortcut46 svg{width:15px;height:15px;flex:none}
+.shellToolbar46 .snowBtn46:disabled{opacity:.55;cursor:default}
+.shellToolbar46 .shellShortcut46:hover{background:#284638}.shellToolbar46 .shellPatch46{margin-left:auto}
+@media(max-width:780px){.shellToolbar46{gap:6px;margin-bottom:8px;padding-bottom:8px}.shellToolbar46 .shellShortcut46{font-size:11px;padding:5px 8px;min-height:28px}.shellToolbar46 .snowBtn46{min-width:24px;width:24px;height:28px;padding:3px}.shellToolbar46 .snowBtn46 svg{width:15px}.shellToolbar46 .snowTools46{gap:2px}.shellToolbar46 .shellPatch46{margin-left:auto}}
+@media(max-width:780px){
+ .shellToolbar46 .shellShortcut46[data-shortcut46="Спросить Малфоид"]>span,.shellToolbar46 .shellPatch46>span{display:none}
+ .shellToolbar46 .shellShortcut46[data-shortcut46="Спросить Малфоид"]::after{content:"ИИ"}.shellToolbar46 .shellPatch46::after{content:"v45–46"}
+ .shellToolbar46 .shellShortcut46{padding-inline:7px;gap:4px}.shellToolbar46 .shellPatch46{margin-left:auto}
+}
+
+/* Preferences belong in the settings dialog, not the global navigation. */
+body.shell46 #audio-settings34 .game-audio{display:flex;align-items:center;gap:12px;margin:0;padding:10px;border:1px solid #33433a;border-radius:12px;background:#1a231e;min-width:0}
+body.shell46 #audio-settings34 .game-audio input{flex:1;min-width:80px}
+body.shell46 .ready46 button[aria-pressed=true] small.online44{color:#1b674c!important}
+
+/* Keep the section separator between rows, never through an active entry. */
+body.shell46 .activity-navigation.ready46 button[data-route46=words]{margin-top:13px}
+body.shell46 .activity-navigation.ready46 button[data-route46=words]:before{inset:-7px 6px auto;height:1px}
+
+#audio-settings34{margin:8px 0 16px} #audio-settings34 small{display:block;margin-bottom:8px}
+
+@media(max-width:780px){ body.shell46 #game-lobby .arc-account .arc-options{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:32px;width:32px;padding:0} }
+
+body.shell46 .activity-navigation.ready46 .activity-sections{border-bottom:0;margin-bottom:0;padding-bottom:0}
+
+/* Homepage carries the actual two snow controls inside its reference top row. */
+.shellToolbar46 .snowBtn46 span{display:none}
+body.shell46 #game-lobby .winterHome46{flex:none;min-width:0}
+body.shell46 #game-lobby .homeToolbar46{display:flex;width:auto;margin:0;padding:0;border:0;gap:5px;flex-wrap:nowrap}
+body.shell46 #game-lobby .homeToolbar46 .shellShortcut46{display:none}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46{width:auto;margin:0;gap:5px}
+body.shell46 #game-lobby .homeToolbar46 .snowBtn46{width:auto;height:36px;min-width:36px;min-height:36px;padding:8px;border-radius:12px;font-size:13px;gap:7px}
+body.shell46 #game-lobby .homeToolbar46 .snowBtn46 span{display:inline}
+@media(max-width:1500px){body.shell46 #game-lobby .homeToolbar46 .snowBtn46:nth-child(2) span{display:none}}
+@media(max-width:780px){body.shell46 #game-lobby .homeToolbar46 .snowBtn46{width:36px;height:36px;min-width:36px;padding:6px;gap:0}body.shell46 #game-lobby .homeToolbar46 .snowBtn46 span{display:none}}
+
+@media(min-width:1080px){
+ .shellToolbar46.inlineToolbar46{display:inline-flex;flex:0 0 auto;align-self:center;width:auto;margin:0;padding:0;border:0;flex-wrap:nowrap}
+ #libertify .lib-header:has(.inlineToolbar46){grid-template-columns:auto minmax(120px,1fr) auto auto}
+ #exchange .ex-head:has(.inlineToolbar46){align-items:center;flex-wrap:wrap}
+ #app .top:has(.inlineToolbar46){flex-wrap:wrap}
+}
+
+/* Snow controls from the reference, not the circular placeholder buttons. */
+.snowLayer46.atPlay46{z-index:10}
+.shellToolbar46.referenceToolbar46{width:auto;border:0;padding:0;margin:0 0 10px;justify-content:flex-start;align-self:start;gap:4px}
+.shellToolbar46 .snowTools46{gap:4px}
+.shellToolbar46 .snowTools46 .snowBtn46,.snowDock46 .snowBtn46{min-width:28px;width:auto;min-height:28px;height:28px;padding:4px 6px;border-radius:12px;border:1px solid #416066;background:#183338;color:#c5eeff;font:650 13px/1.3 MalfoidRef46,Arial,sans-serif;gap:7px;box-sizing:border-box}
+.shellToolbar46 .snowTools46 .snowSwitch46{background:#131e20;color:#bdced6;border-color:#34484d}
+.shellToolbar46 .snowTools46 .snowBtn46 svg{width:18px;height:18px;flex:none}
+.shellToolbar46 .snowTools46 .snowSwitch46 svg{width:16px;height:16px}
+.shellToolbar46 .snowTools46 .snowBtn46:is(:hover,[aria-pressed=true]),.snowDock46 .snowBtn46:hover{background:#315c6b;color:white}
+.shellToolbar46 .snowTools46 .snowSwitch46:is(:hover,[aria-pressed=true]){background:#26383e;color:#bdced6}
+.shellToolbar46.referenceToolbar46 .snowBtn46 span{display:none}
+.snowDock46 .snowBtn46{min-height:36px;height:auto;padding:8px}
+.snowDock46 .snowBtn46:last-child{background:#b4e2eb;color:#0d262b;font-weight:700}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46{gap:4px}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowBtn46{min-width:36px;min-height:36px;height:36px;padding:8px;gap:7px;border-radius:12px;background:#183338;border-color:#416066}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowSwitch46{background:#131e20;border-color:#34484d}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowBtn46:is(:hover,[aria-pressed=true]){background:#315c6b;color:white}
+body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowSwitch46:is(:hover,[aria-pressed=true]){background:#26383e;color:#bdced6}
+@media(max-width:1440px){body.shell46 #game-lobby .homeToolbar46 .snowSwitch46 span{display:none}}
+@media(max-width:780px){
+ .shellToolbar46 .snowTools46{gap:2px}
+ .shellToolbar46 .snowTools46 .snowBtn46{width:28px;min-width:28px;height:30px;min-height:30px;padding:5px}
+ .shellToolbar46 .snowTools46 .snowBtn46 svg,.shellToolbar46 .snowTools46 .snowSwitch46 svg{width:15px;height:15px}
+ body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowBtn46{width:30px;height:30px;min-width:30px;min-height:30px;padding:5px;gap:0;background:#0d272cbd}
+ body.shell46 #game-lobby .homeToolbar46 .snowBtn46 span{display:none}
+ .snowDock46{inset:calc(64px + env(safe-area-inset-top)) auto auto 13px;border-radius:13px;width:max-content;max-width:calc(100vw - 26px);padding:7px}
+ .snowDock46 .snowBtn46{min-height:30px;padding:6px;font-size:11px}
+}
+
+/* Avoid inheriting the profile's `transition: all` when attaching a fresh shared row. */
+.shellToolbar46 .snowTools46 .snowBtn46{transition:background-color .12s,color .12s,border-color .12s}
+.shellToolbar46 .snowTools46 .snowSwitch46:not(:hover),body.shell46 #game-lobby .homeToolbar46 .snowTools46 .snowSwitch46:not(:hover){background:#131e20;color:#bdced6;border-color:#34484d}
+
+/* Game header: the lobby's real account/settings/notification controls, mirrored without changing gameplay. */
+.shellToolbar46 .gameAccount46[hidden]{display:none!important}
+.shellToolbar46.gameToolbar46{display:flex;width:auto;max-width:100%;margin:0 0 0 auto;padding:0;border:0;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex:0 1 auto}
+.shellToolbar46.gameToolbar46 .shellShortcut46{display:none}
+.shellToolbar46.gameToolbar46 .snowTools46{gap:4px}
+.shellToolbar46.gameToolbar46 .snowBtn46{width:auto;min-width:36px;height:36px;min-height:36px;padding:8px;gap:7px;border-radius:12px;white-space:nowrap}
+.shellToolbar46.gameToolbar46 .snowBtn46 span{display:inline}
+.gameToolbar46 .gameAccount46{display:flex;align-items:center;gap:8px;flex:none;color:#f5f8f6}
+.gameToolbar46 .gameAccount46 button:not(.arc-user){height:42px;width:42px;min-height:42px;min-width:42px;padding:0;border:1px solid #303b35;border-radius:12px;background:transparent;display:grid;place-items:center;flex:none;color:#e5eee7}
+.gameToolbar46 .gameAccount46 button.arc-user{display:flex;align-items:center;gap:10px;padding:0 0 0 4px;flex:none;background:transparent;border:0;color:#f5f8f6;text-align:right;font-size:14px}
+.gameToolbar46 .gameAccount46 .arc-user i,.gameToolbar46 .gameAccount46 .arc-user img{width:38px;height:38px;border-radius:50%;flex:none}
+.gameToolbar46 .gameAccount46 .arc-alerts.unread::after{background:#ff565f}
+:is(header,.casino-header,.rocket-header):has(>.gameToolbar46){flex-wrap:wrap}
+main>.gameToolbar46{margin-bottom:12px}
+@media(max-width:780px){
+ .shellToolbar46.gameToolbar46{flex:1 1 100%;justify-content:flex-end;gap:5px}
+ .shellToolbar46.gameToolbar46 .snowBtn46{width:30px;min-width:30px;height:32px;min-height:32px;padding:5px;gap:0}
+ .shellToolbar46.gameToolbar46 .snowBtn46 span{display:none}
+ .gameToolbar46 .gameAccount46{gap:5px}
+ .gameToolbar46 .gameAccount46 button:not(.arc-user){width:32px;min-width:32px;height:32px;min-height:32px;border-radius:9px}
+ .gameToolbar46 .gameAccount46 button.arc-user{gap:6px;font-size:12px}
+ .gameToolbar46 .gameAccount46 .arc-user i,.gameToolbar46 .gameAccount46 .arc-user img{width:30px;height:30px}
+}
+#libertify>.referenceToolbar46{flex:none;padding-inline:14px}
+#forecasts>.referenceToolbar46{margin-top:-6px;margin-bottom:12px}
+
+/* Ordinary service header: Discord avatar, coin balance and real bell in the reference order. */
+.serviceAccount46{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;min-width:0;white-space:nowrap;color:#f5f8f6;font:700 13px/1.35 MalfoidRef46,Arial,sans-serif}
+.serviceAccount46 :is(button,.serviceBalance46){box-sizing:border-box;display:grid;place-items:center;min-width:36px;height:40px;padding:6px;border:1px solid #35443d;border-radius:12px;background:#1a201d;color:inherit;position:relative}
+.serviceAccount46 .serviceProfile46{border-radius:24px;width:40px;padding:4px}
+.serviceAccount46 .serviceProfile46 i{width:30px;height:30px;display:grid;place-items:center;overflow:hidden;border-radius:50%;font-style:normal;background:#5464bc;color:#fff}
+.serviceAccount46 .serviceProfile46 img{height:100%;width:100%;object-fit:cover;border-radius:50%}
+.serviceAccount46 .serviceBalance46{display:inline-flex;gap:7px;padding:7px 12px;border-radius:24px;min-width:0}
+.serviceAccount46 .serviceBalance46::before{content:'';display:block;width:14px;height:14px;flex:none;border-radius:50%;background:#d6a245;border:2px solid #edcd82;box-shadow:inset 0 0 0 1px #b3863c}
+.serviceAccount46 .serviceBell46 svg{width:18px;height:18px;display:block}
+.serviceAccount46 .serviceBell46.unread::after{content:'';position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff565f;box-shadow:0 0 0 1px #1a201d}
+#libertify .lib-header:has(.serviceAccount46){grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:10px 16px}
+#libertify .lib-header:has(.serviceAccount46) .lib-profile{display:none}
+#libertify .lib-header>.referenceToolbar46{grid-row:2;grid-column:1/-1;margin:0;padding:0;width:auto}
+#libertify .lib-header>.serviceAccount46{grid-column:3;grid-row:1}
+#ai-chat .ai-topbar:has(.serviceAccount46){flex-wrap:wrap}
+#ai-chat .ai-topbar>.serviceAccount46{margin-left:auto}
+#ai-chat .aiToolbar46 .shellShortcut46{display:none}
+#weather .weather-main>header.top:has(.serviceAccount46){grid-template-rows:auto auto auto}
+#weather .top>.serviceAccount46{grid-column:2;grid-row:1;justify-self:end}
+#weather .top:has(.serviceAccount46)>.tools{grid-column:1/-1;grid-row:3;justify-self:end}
+#forecasts .pm-head:has(.serviceAccount46) .pm-wallet{display:none}
+#forecasts .pm-head>.serviceAccount46{margin-left:auto}
+@media(max-width:780px){
+ .serviceAccount46{gap:4px;font-size:12px}
+ .serviceAccount46 :is(button,.serviceBalance46){min-height:32px;height:32px;min-width:30px;padding:4px;border-radius:9px}
+ .serviceAccount46 .serviceProfile46{width:32px;border-radius:50%}.serviceAccount46 .serviceProfile46 i{width:25px;height:25px}
+ .serviceAccount46 .serviceBalance46{gap:4px;padding:4px 7px;border-radius:18px}
+ .serviceAccount46 .serviceBalance46::before{width:11px;height:11px}
+ #libertify .lib-header:has(.serviceAccount46){grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:7px}
+ #libertify .lib-header>.serviceAccount46{grid-column:2;grid-row:1}
+ #libertify .lib-header>.lib-search{grid-row:2;grid-column:1/-1;max-width:none}
+ #libertify .lib-header>.referenceToolbar46{grid-row:3}
+ #weather .weather-main>header.top:has(.serviceAccount46){grid-template-columns:minmax(0,1fr) auto}
+ #weather .top>.shellToolbar46{grid-column:1/-1}
+ #weather .top>.serviceAccount46{grid-row:1;grid-column:2}
+ #weather .top:has(.serviceAccount46)>.tools{justify-self:stretch}
+ #forecasts .pm-head:has(.serviceAccount46){flex-wrap:wrap}
+}
+
+/* Reference account pill: nickname and Discord portrait, wallet and bell separated. */
+.serviceAccount46 .serviceProfile46{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;height:44px;padding:8px 14px;border-radius:28px;background:#202923}
+.serviceAccount46 .serviceProfile46 i{width:24px;height:24px;flex:none}
+.serviceAccount46 .serviceName46{max-width:18ch;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:750}
+.serviceAccount46 .serviceBalance46{min-height:40px;padding:8px 14px;background:#202923}
+.serviceAccount46 .serviceBell46{height:36px;width:39px;border-radius:10px;background:#202923}
+@media(max-width:780px){.serviceAccount46 .serviceProfile46{width:32px;height:32px;padding:3px;border-radius:50%}.serviceAccount46 .serviceProfile46 i{width:25px;height:25px}.serviceAccount46 .serviceName46{display:none}.serviceAccount46 .serviceBalance46{min-height:32px;padding:4px 7px}.serviceAccount46 .serviceBell46{width:32px;height:32px}}
+
+/* Forecast controls must override the generic #forecasts button rules. */
+#forecasts .serviceAccount46 .serviceProfile46{border:1px solid #35443d;background:#202923;border-radius:28px;display:flex;align-items:center;gap:8px;padding:8px 14px;height:44px;width:auto;min-width:0;color:#f5f8f6}
+#forecasts .serviceAccount46 .serviceBell46{border:1px solid #35443d;background:#202923;color:#f5f8f6}
+#forecasts .shellToolbar46 .snowTools46 .snowBtn46{border:1px solid #416066;background:#183338;color:#c5eeff;padding:4px 6px;min-width:28px;min-height:28px;height:28px;border-radius:12px}#forecasts .shellToolbar46 .snowTools46 .snowSwitch46{background:#131e20;color:#bdced6;border-color:#34484d}#forecasts .shellToolbar46 .snowTools46 .snowBtn46:hover{background:#315c6b;color:white}#forecasts .shellToolbar46 .snowTools46 .snowSwitch46:hover{background:#26383e;color:#bdced6}
+@media(max-width:780px){#forecasts .serviceAccount46 .serviceProfile46{width:32px;height:32px;padding:3px;min-width:32px}}
+
+/* Shared game account uses the same name, wallet, bell pills as reference services. */
+.gameToolbar46 .gameAccount46 button.gameProfile46{display:flex;align-items:center;gap:8px;padding:8px 13px;height:40px;border:1px solid #35443d;border-radius:24px;background:#202923;color:#f5f8f6}.gameToolbar46 .gameAccount46 .gameProfile46 i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:#5966cb;color:white;font-style:normal}.gameProfile46 .serviceName46{max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gameToolbar46 .gameAccount46 button.gameWallet46{width:auto;min-width:0;height:36px;min-height:36px;display:inline-flex;padding:7px 12px;gap:7px;border-radius:24px;background:#202923;color:#fff4dc;white-space:nowrap}.gameToolbar46 .gameAccount46 button.gameBell46{width:38px;height:36px;min-height:36px;background:#202923;border-radius:10px}.shellToolbar46.gameToolbar46 .shellShortcut46{display:inline-flex}.frameHeader46:has(.gameAccount46)>.casino-balance{display:none}.frameHeader46{align-items:center;gap:12px}.frameHeader46 .frameRules46{border:1px solid #35443d;border-radius:10px;padding:7px 12px}.gameToolbar46 .gameWallet46::before{content:"";width:15px;height:15px;flex:none;border-radius:50%;background:linear-gradient(110deg,#bc7526,#ffdb79);border:2px solid #ffd585;box-shadow:inset 0 0 0 1px #885d29;box-sizing:border-box}
+@media(max-width:780px){.gameToolbar46 .gameAccount46 button.gameProfile46{height:32px;padding:4px 6px;gap:5px}.gameToolbar46 .gameAccount46 .gameProfile46 i{width:23px;height:23px}.gameProfile46 .serviceName46{display:inline-block;max-width:8ch;font-size:11px}.gameToolbar46 .gameAccount46 button.gameWallet46{height:32px;min-height:32px;padding:4px 7px;gap:4px;font-size:12px}.gameToolbar46 .gameAccount46 button.gameBell46{width:32px;height:32px;min-height:32px}.shellToolbar46.gameToolbar46 .shellShortcut46 span{display:none}.shellToolbar46.gameToolbar46 .shellShortcut46{width:30px;min-width:30px;padding:5px}.shellToolbar46.gameToolbar46{justify-content:space-between;gap:4px}}
+
+/* Shared reference sliding selection, without moving the page or changing layout. */
+button.sharedSlide46,[role=tab].sharedSlide46,a.sharedSlide46{position:relative!important;isolation:isolate;overflow:visible!important;background:transparent!important}
+.sharedSlide46::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:var(--sharedInk46,#294637);z-index:-1;transform-origin:top left;animation:sharedTabGlide46 .31s cubic-bezier(.2,.8,.24,1) both}
+@keyframes sharedTabGlide46{from{transform:var(--sharedFrom46)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.sharedSlide46::before{animation:none}}
+
+.sharedSlide46.sharedUnderline46::before{inset:auto 0 0;height:2px;border-radius:2px}

@@ -12,7 +12,8 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
   const needle = wheel.querySelector(".upgrade-needle");
   const chanceLabel = root.querySelector("#upgrade-chance");
   const speed = root.querySelector("#upgrade-speed");
-  const fastMode = root.querySelector("#upgrade-fast");
+  const fastMode = root.querySelector("#upgrade-fast"), normalMode=speed.querySelector('input[value="normal"]');
+  let premium=false; speed.disabled=true;
   const submit = root.querySelector("#upgrade-submit");
   const status = root.querySelector("#upgrade-status");
   const retry = root.querySelector("#upgrade-retry");
@@ -115,6 +116,24 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
     }));
   }
 
+  function syncSpeed46(){
+    if(!premium&&fastMode.checked)normalMode.checked=true;
+    speed.style.setProperty("--upgrade-speed-index",fastMode.checked?"1":"0");
+    speed.toggleAttribute("data-premium-locked",!premium);
+    speed.toggleAttribute("data-premium-fast",premium&&fastMode.checked);
+    fastMode.setAttribute("aria-label",premium?"Быстрый":"Быстрый · Premium");
+    fastMode.closest("label").title=premium?"Быстрый апгрейд":"Быстрый апгрейд доступен с Premium";
+    speed.disabled=busy||!ready;
+  }
+  speed.addEventListener("change",()=>{
+    if(fastMode.checked&&!premium){
+      normalMode.checked=true;syncSpeed46();
+      const library=document.getElementById("game-lobby")?.library;
+      library?.openPremium?.(async()=>{const origin=view;if(!origin)return;await load();if(view===origin&&premium){fastMode.checked=true;syncSpeed46()}});
+      return;
+    }
+    syncSpeed46();
+  });
   function render() {
     const enabled = ready && !busy && canMutate();
     const selected = selectedStakes();
@@ -125,7 +144,7 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
     showStakes(selected, total);
     targetPreview.replaceChildren(target ? content(target, selected.length < 2) : "Выбери питомца, которого хочешь получить");
     submit.disabled = !enabled || !chance;
-    speed.disabled = busy;
+    syncSpeed46();
     renderOptions(owned, pets, (entry) => stakes.has(entry.id), (entry) => entry.id, "На складе пока нет питомцев.",
       (entry) => {
         if (stakes.has(entry.id)) stakes.delete(entry.id);
@@ -141,7 +160,7 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
     const { signal } = view;
     const version = balanceVersion();
     const requestId = ++read;
-    ready = false;
+    ready = false;syncSpeed46();
     retry.hidden = true;
     status.textContent = notice || "Загружаем питомцев…";
     submit.disabled = true;
@@ -151,6 +170,7 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
       if (!Array.isArray(state.pets) || !Array.isArray(state.upgrade_targets) || typeof state.balance !== "string") {
         throw new Error("Не удалось загрузить список питомцев.");
       }
+      premium=state.premium===true;
       pets = state.pets.slice().sort(byPriceDescending);
       choices = state.upgrade_targets.slice().sort(byPriceDescending);
       secretSprite = state.secret_sprite;
@@ -188,8 +208,8 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
     const selected = selectedStakes();
     if (!view || !ready || busy || !canMutate() || !chanceFor(stakeValue(selected), target)) return;
     const origin = view;
-    const fast = fastMode.checked;
-    const order = { stakes: selected.map(({ id, level }) => ({ id, level })), target: target.pet.key };
+    const fast = fastMode.checked&&premium;
+    const order = { stakes: selected.map(({ id, level }) => ({ id, level })), target: target.pet.key, fast };
     busy = true;
     status.textContent = "Крутим колесо…";
     render();
@@ -229,7 +249,7 @@ function createCasesUpgrade({ root, request, showPetArt, balanceVersion, updateA
       view.abort();
       view = null;
       animation?.cancel();
-      ready = false;
+      ready = false;premium=false;normalMode.checked=true;syncSpeed46();
       stakes.clear();
       target = undefined;
       lastChance = undefined;

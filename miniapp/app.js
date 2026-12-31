@@ -111,7 +111,7 @@ function createActivityMenu() {
   function setMenu(open, restoreFocus = true) {
     const wasOpen = menuOpen;
     menuOpen = open && mobile.matches && Boolean(document.body.dataset.game);
-    sidebar.inert = mobile.matches && !menuOpen;
+    sidebar.inert = mobile.matches ? !menuOpen : document.body.classList.contains("fold341");
     content.inert = menuOpen;
     toggle.setAttribute("aria-expanded", String(menuOpen));
     backdrop.hidden = !mobile.matches;
@@ -240,6 +240,7 @@ window.addEventListener("message", (event) => {
     }
     pending.clear();
     session = null;
+    cancelCasinoWarmup46();
     gameLobby.library?.enter(null);
     gameLobby.inert = true;
     aiChat?.disconnect(reason);
@@ -753,7 +754,61 @@ async function loadWords() {
   }
 }
 
-function openGame(game, launch) {
+function ensureCasinoView46(game) {
+  const root = document.getElementById(game);
+  if (!casinoViews.has(game)) {
+      const mount = window.CasinoGames?.[game];
+      if (typeof mount !== "function") {
+        root.textContent = "Не удалось загрузить игру. Откройте Activity заново.";
+        return null;
+      }
+      const request = (action, fields = {}) => {
+        if (!session) return Promise.reject(new Error("Соединение с Discord закрыто."));
+        return api(`api/games/${game}/${action}`, fields);
+      };
+      const avatar = game === "durak"
+        ? (room, user) => loadActivityImage(`api/durak/avatar/${encodeURIComponent(room)}/${encodeURIComponent(user)}.png`)
+        : gameAvatar;
+      casinoViews.set(game, mount({ root, request, avatar,
+        openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
+        profile: game === "durak" || game === "exchange" ? activityProfile : null,
+        openProfile: game === "exchange" ? ()=>gameLobby?.library.openProfile(()=>gameLobby.library.journal?.()) : null,
+        openNotifications: game === "exchange" ? ()=>document.querySelector('.arc-alerts')?.click() : null,
+        openPatch: game === "exchange" ? ()=>{openGame('lobby');document.querySelector('.patchWindow')?.click()} : null }));
+    }
+  return casinoViews.get(game);
+}
+let pendingCasino46=null;
+function cancelCasinoWarmup46(){
+  const pending=pendingCasino46;if(!pending)return;
+  pendingCasino46=null;pending.view.cancelPrepare?.();
+}
+// The old route stays interactive while a requested v38 frame warms. A
+// different route click (including profile/shop) cancels this pending intent.
+document.addEventListener("click",e=>{
+  if(!pendingCasino46)return;
+  const route=e.target.closest?.("[data-route46]")?.dataset.route46;
+  if(route&&route!==pendingCasino46.game)cancelCasinoWarmup46();
+},true);
+function openGame(game, launch, prepared46=false) {
+  if(!prepared46){
+    if(pendingCasino46?.game===game)return;
+    cancelCasinoWarmup46();
+    if(game===activeGame)return;
+    if(game==="slots"||game==="roulette"){
+      const view=ensureCasinoView46(game);
+      if(view?.prepare){
+        const pending={game,view};pendingCasino46=pending;
+        const commit=()=>{if(pendingCasino46!==pending)return;pendingCasino46=null;openGame(game,launch,true);
+          const title=document.getElementById(game)?.querySelector("h1");
+          if(title){title.tabIndex=-1;title.focus({preventScroll:true})}
+        };
+        try{Promise.resolve(view.prepare()).then(commit,()=>{if(pendingCasino46===pending){view.cancelPrepare?.();commit()}})}
+        catch{view.cancelPrepare?.();commit()}
+        return;
+      }
+    }
+  }
   if (game === activeGame) return;
   if (["rocket","blackjack","slots","mines","roulette","coinflip"].includes(activeGame)) {
     void api("api/edition46",{section:"session",action:"leave",request_id:crypto.randomUUID()})
@@ -789,6 +844,7 @@ function openGame(game, launch) {
   for (const button of navLinks) {
     button.setAttribute("aria-pressed", String(button.dataset.game === game));
   }
+  window.MalfoidPages?.highlight(game);
   if (game === "ai") {
     document.title = "Чат с ИИ · Malfoid";
     document.documentElement.lang = "ru";
@@ -828,30 +884,16 @@ function openGame(game, launch) {
     const root = document.getElementById(game);
     document.title = casinoTitles[game];
     document.documentElement.lang = "ru";
-    if (!casinoViews.has(game)) {
-      const mount = window.CasinoGames?.[game];
-      if (typeof mount !== "function") {
-        root.textContent = "Не удалось загрузить игру. Откройте Activity заново.";
-        return;
-      }
-      const request = (action, fields = {}) => {
-        if (!session) return Promise.reject(new Error("Соединение с Discord закрыто."));
-        return api(`api/games/${game}/${action}`, fields);
-      };
-      const avatar = game === "durak"
-        ? (room, user) => loadActivityImage(`api/durak/avatar/${encodeURIComponent(room)}/${encodeURIComponent(user)}.png`)
-        : gameAvatar;
-      casinoViews.set(game, mount({ root, request, avatar,
-        openExternal: url => discordCommand("OPEN_EXTERNAL_LINK", { url }),
-        profile: game === "durak" ? activityProfile : null }));
-    }
-    casinoViews.get(game).show(launch);
+    const gameView=ensureCasinoView46(game);
+    if(!gameView)return;
+    gameView.show(launch);
   }
 }
 
 for (const button of gameLinks) {
   button.addEventListener("click", () => {
     if (activeGame === button.dataset.game) {
+      cancelCasinoWarmup46();
       activityMenu?.close();
       return;
     }
@@ -864,7 +906,7 @@ for (const button of gameLinks) {
     const heading = document.getElementById(navButton?.getAttribute("aria-controls"))?.querySelector("h1");
     if (heading) {
       heading.tabIndex = -1;
-      heading.focus();
+      heading.focus({preventScroll:true});
     } else if (document.getElementById("game-menu-toggle")?.getClientRects().length) {
       document.getElementById("game-menu-toggle").focus({ preventScroll: true });
     }
@@ -967,6 +1009,9 @@ async function start() {
         tradesRequest: (body, signal) => api("api/cases/trades", body, {
           signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
         }),
+        giftRequest: (studio, fields, signal) => api("api/rewards", { studio, ...fields }, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        }),
         inventoryRequest: (action, fields, signal) => api(
           action ? `api/cases/inventory/${action}` : "api/cases/inventory",
           fields,
@@ -990,12 +1035,13 @@ async function start() {
         guild:params.get("guild_id"),navLinks,launch(game, options) {
           activityMenu?.close(false);
           openGame(game, options);
-          window.scrollTo(0, 0);
+          if(pendingCasino46?.game!==game)window.scrollTo(0, 0);
         }});
       gameLobby.library.player = createPlayerProfile(gameLobby.library, activityProfile, api,
         url => discordCommand("OPEN_EXTERNAL_LINK", { url }));
       void gameLobby.library.player.sync();
-      window.mountEdition46?.(gameLobby,api,activityProfile?.name,()=>activityMenu?.close(false));
+      window.mountEdition46?.(gameLobby,api,activityProfile?.name,()=>activityMenu?.close(false),activityProfile);
+      installPages46(gameLobby.library);
       window.mountWinter46?.();
       window.mountRecap46?.(gameLobby,api,activityProfile?.name,login.game === "patch46" ? new URLSearchParams("custom_id=patch46") : params);
     }

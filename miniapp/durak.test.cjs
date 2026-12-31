@@ -98,7 +98,9 @@ test("starts and sends the exact revision and legal numeric card once", async ()
   const ui = fixture();
   ui.view.show();
   await ui.respond(null);
-  ui.byText("Начать игру").click();
+  assert.deepEqual(ui.sent(), [["state", {}]]);
+  assert.ok(ui.find(n => n.textContent === "36 карт · один бот · без списаний"));
+  ui.byText("Начать тренировку").click();
   await ui.respond(game());
   ui.byCard(20).click();
   ui.byCard(0).click();
@@ -189,7 +191,7 @@ test("the solo table deals and moves cards using the shared event stream", async
   const ui = fixture();
   ui.view.show();
   await ui.respond(null);
-  ui.byText("Начать игру").click();
+  ui.byText("Начать тренировку").click();
   const deal = [
     { id: 1, kind: "deal", player: "you", card, count: 25 },
     { id: 2, kind: "deal", player: "bot", count: 24 },

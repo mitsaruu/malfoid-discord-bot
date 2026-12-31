@@ -15,19 +15,23 @@ body:has(dialog[open]){overflow:hidden}dialog{color:inherit;max-width:min(440px,
 
 .study{margin-top:16px}.study .grid{margin-top:18px}.forecast{background:#121614;border-radius:16px;padding:18px}.slider{margin:8px 0}.slider b{color:var(--mint)}input[type=range]{padding:0;accent-color:var(--mint);cursor:pointer;min-height:29px}.forecast .money{margin-top:0;color:var(--mint)}.study h2{line-height:1.15}.study .link{flex-shrink:0}@media(max-width:440px){.slider .between{font-size:13px}.study .between{flex-wrap:wrap;gap:4px}}
 .avatar{display:grid;place-items:center;overflow:hidden}.item,.pin,.reward{overflow-wrap:anywhere}.avatar img{min-height:0}.money{font-size:clamp(19px,4vw,32px)}@media(max-width:370px){header .soft{font-size:11px;padding:7px}.brand{font-size:0}}</style></head>
-<link rel="stylesheet" href="v44.css?v=4612"><body><aside id="rail44"></aside><main>
-<header class="row"><b class="brand"><i>M</i>Malfoid</b><div class="grow"></div><button data-a="device" class="soft">Журнал игр</button><button data-a="compare" class="soft" aria-label="Сравнить"><i data-i="people"></i></button><button class="soft" data-a="back" aria-label="Закрыть профиль"><i data-i="close"></i></button></header>
-<section class="hero"><div class="person"><div class="avatar" role="button" tabindex="0" aria-label="Портрет"></div><div style="min-width:0;overflow-wrap:anywhere"><h1></h1><button data-a="roles" class="title"><i data-i="crown"></i><span id="role">Титул</span><i data-i="down"></i></button></div></div>
+<link rel="stylesheet" href="v44.css?v=4754"><link rel="stylesheet" href="relic46.css?v=4712"><body><main>
+<header class="row"><b class="profileTitle46">Мой профиль</b><b class="brand"><i>M</i>Malfoid</b><div class="grow"></div><button class="frameProfile46" data-a="tab:0" type="button"><i aria-hidden="true"></i><span></span></button><button class="frameBell46" data-a="header-notifications" type="button" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button class="soft" data-a="back" aria-label="Закрыть профиль"><i data-i="close"></i></button></header><div class="frameSpecial46"><button data-a="device" class="soft" aria-label="Журнал игр">Журнал игр</button><button data-a="compare" class="soft" aria-label="Сравнить"><i data-i="people"></i></button></div>
+<section class="hero"><div class="person"><div class="avatar" role="button" tabindex="0" aria-label="Портрет"></div><div style="min-width:0;overflow-wrap:anywhere"><h1></h1><div id="profilePremiumMark46" hidden></div><span id="profileLevelLabel46"></span><button data-a="roles" class="title"><i data-i="crown"></i><span id="role">Титул</span><i data-i="down"></i></button></div></div>
 <div class="xp"><div class="between"><strong id="level">Уровень</strong><small id="points"></small></div><div class="bar"><i id="progress"></i></div></div></section>
 <nav id="tabs"></nav><div id="page">Загружаем профиль…</div>
 <footer>За каждый новый уровень автоматически начисляется 500 монет.</footer>
 </main><dialog id="modal" aria-labelledby="heading"></dialog><div role="status" id="notice"></div>
 <script>
-const $=s=>document.querySelector(s), fmt=n=>Math.round(n).toLocaleString('ru-RU'),coin='<i class="coin"></i>'
+const $=s=>document.querySelector(s), fmt=n=>n!=null&&Number.isFinite(Number(n))?Math.round(n).toLocaleString('ru-RU'):'—',coin='<i class="coin"></i>'
 const paths={
+zap:'M13 2L3 14h8l-1 8 11-13h-9z',
+'chart-candlestick':'M5 8h4v8H5zM7 4v4m0 8v3M14 5h4v8h-4zM16 2v3m0 8v5M3 22h18',
+'package-open':'M2 5l6-3 4 3 4-3 6 3-4 3 4 3-6 3-4-3-4 3-6-3 4-3zM6 8l6-3 6 3-6 3v11l-8-4v-6m16 0v6l-8 4',
+palette:'M12 2a10 10 0 1 0 0 20q4 0 2-4t4-4q5 0 4-5T12 2M7 11h.5M10 7h.5M15 7h.5M18 10h.5',
 people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q6 3 0 6m1 5q4 1 4 6',
 reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
-crown:'M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',close:'M5 5l14 14M5 19L19 5',
+crown:'M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12',back:'M19 12H5m7-7-7 7 7 7',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',close:'M5 5l14 14M5 19L19 5',
 stats:'M3 3v18h18M8 16v-5m5 5V5m5 11V8',home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
 cup:'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10',
 bank:'M2 9l10-6 10 6zM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20',
@@ -43,16 +47,23 @@ const tabs=['Обзор','Достижения','Статистика','Офор
 const colors=['#8cdebb','#8dc4ff','#c6a4ff','#ff9d99','#8cdebb','#ecc37a','#8dc4ff','#8cdebb','#ff9ed6']
 const btn=(a,t,c='link')=>'<button class="'+c+'" data-a="'+a+'">'+t+'</button>'
 function menu(){
+ if(tab===0){
+  $('#tabs').innerHTML=btn('tab:1',icon('cup')+'Достижения · '+awardClaimed46()+'/'+awardTotal46(),'profileAction46')+btn('wardrobe46',icon('palette')+'Оформление','profileAction46')+btn('edit','Настроить','profileAction46')+btn('premium46',premiumIcon46('gem',17)+' Premium','profileAction46 profilePro46');
+  return;
+ }
  $('#tabs').innerHTML=tabs.map((t,i)=>i===4&&tab!==4?'':btn('tab:'+i,icon(['home','cup','spark','frame','bank','time','people'][i])+t+(i===1&&s.unlocked.some(i=>!has(i))?'<b class="dot"></b>':''),i===tab?'active':'')).join('')
 }
 const title=(t,a='')=>'<div class="between"><h2>'+t+'</h2>'+a+'</div>'
 
 const bridge=window.frameElement.rewards
+if(bridge.premiumOnly){document.documentElement.classList.add('premiumOnly46');document.body.classList.add('premiumOnly46')}
+if(bridge.publicTarget){document.documentElement.classList.add('publicOnly46');document.body.classList.add('publicOnly46')}
 $('h1').textContent=bridge.who
-Promise.resolve(bridge.avatar()).then(blob=>{if(blob){const url=URL.createObjectURL(blob);document.body.style.setProperty('--portrait','url('+url+')');document.body.classList.add("photo44");addEventListener('unload',()=>URL.revokeObjectURL(url))}}).catch(()=>{})
-const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+$('.frameProfile46 span').textContent=bridge.who;$('.frameProfile46 i').textContent=(bridge.who||'M').slice(0,1).toUpperCase();
+ if(!bridge.publicTarget)Promise.resolve(bridge.avatar?.()).then(blob=>{if(blob){const url=URL.createObjectURL(blob);document.body.style.setProperty('--portrait','url('+url+')');document.body.classList.add("photo44");addEventListener('unload',()=>URL.revokeObjectURL(url))}}).catch(()=>{})
+const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;') .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 let s,tab=0,period=7,names,prizes,tier,loading=false
-const xp=i=>s.xp[i],has=i=>s.claimed.includes(i)
+const xp=i=>fmt(s.xp?.[i]),has=i=>s.claimed.includes(i)
 const status=i=>has(i)?s.pending.includes(i)?'Роль в очереди':'Получено':tier[i]===100?'Забрать награду':tier[i]+'%'
 let conditions=[]
 const rares=['Легендарное','Эпическое','Эпическое','Эпическое','Легендарное','Редкое','Эпическое','Редкое','Легендарное']
@@ -62,11 +73,26 @@ const field=(k,v)=>'<div class="between item"><span>'+k+'</span><b>'+v+'</b></di
 const bar=n=>'<div class="bar"><i style="width:'+n+'%"></i></div>'
 function chips(list,index,a){return '<div class="chips">'+list.map((v,i)=>btn(a+':'+i,v,i===index?'primary':'soft')).join('')+'</div>'}
 function toast(t){clearTimeout(timer);$('#notice').textContent=t;timer=setTimeout(()=>$('#notice').textContent='',2900)}
-function popup(t,html){modal.innerHTML='<div class="between"><h2 id="heading">'+t+'</h2><button class="soft" aria-label="Закрыть" data-a="close">'+icon('close')+'</button></div>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
+function popup(t,html){modal.innerHTML='<div class="between"><h2 id="heading">'+t+'</h2><button class="soft" aria-label="Закрыть" data-a="close">'+icon('close')+'</button></div>'+html;if(!modal.open)modal.showModal();parentPremium46(true);modal.scrollTop=0;positionPremium46()}
+let patronState46=null,patronPending46=false;
+const patronOwned46=()=>available44(403);
+const awardTotal46=()=>names.length+1;
+const awardClaimed46=()=>s.claimed.length+Number(patronOwned46());
+function refreshPatron46(){if(!bridge.patron||patronPending46||patronState46!==null)return;patronPending46=true;Promise.resolve(bridge.patron()).then(b=>{patronState46=!!b.can_claim;if(tab===1)$('#page').innerHTML=list()}).catch(()=>{}).finally(()=>{patronPending46=false})}
+const hiddenAward46=i=>names[i]==='???'&&!has(i)&&tier[i]<100;
+function awardTags46(i){if(hiddenAward46(i))return '';const type=['Рамка','Баннер','Эффект','Титул','Аватар'];return '<div class="awardExtras46">'+(s.titles?.[i]?'<span class="awardTitleTag46">Титул · '+safe(s.titles[i])+'</span>':'')+perksList46(i).map(name=>{const product=catalog.find(a=>a.name===name),label=product?type[product.cat]+' · '+name:name.startsWith('+5 мест')?'Склад · +5 мест':name;return '<span>'+safe(label)+'</span>'}).join('')+'</div>'}
 function list(){
- const ids=[9,5,7,1,0,10,3,11,2,12,4,6,13,14,15,8,...names.map((_,i)=>i).slice(16)].filter(i=>[true,has(i),tier[i]<100,!has(i)&&tier[i]===100][filter])
- return '<section>'+title('Достижения',s.claimed.length+' / '+names.length)+bar(s.claimed.length*100/names.length)+chips(['Все','Получены','В процессе','К выдаче'],filter,'filter')+
- '<div class="cards">'+ids.map(i=>btn('badge:'+i,medal(i)+'<div class="grow"><small style="color:'+colors[i]+'">'+rares[i]+'</small><h3>'+names[i]+'</h3><p>'+conditions[i]+'</p>'+perks46(i)+'<div class="between"><strong>'+coin+' '+fmt(prizes[i])+' · '+xp(i)+' XP · ✦ '+s.sparks[i]+'</strong><span class="mint">'+status(i)+'</span></div>'+(tier[i]<100?bar(tier[i]):'')+'</div>','card'+(tier[i]<100?' locked':has(i)?'':' ready'))).join('')+'</div>'+(!ids.length?'<p>Все доступные награды получены.</p>':'')+'</section>'
+ const ids=[9,5,7,1,0,10,3,11,2,12,4,6,13,14,15,8,...names.map((_,i)=>i).slice(16)].filter(i=>i<names.length&&[true,!has(i)&&tier[i]===100,has(i),tier[i]<100][filter]);
+ const controls='<div class="awardControls46">'+btn('tab:0',icon('back')+' Профиль','awardBack46 soft')+'<span class="awardCount46">'+awardClaimed46()+' / '+awardTotal46()+'</span><div class="awardFilters46">'+['Все','Доступны','Получены','В процессе'].map((label,i)=>'<button data-a="filter:'+i+'" aria-pressed="'+(filter===i)+'">'+label+'</button>').join('')+'</div></div>';
+ const row=i=>{
+  const hide=hiddenAward46(i),earned=has(i),ready=tier[i]===100&&!earned,reward=[Number.isFinite(s.xp?.[i])?fmt(s.xp[i])+' XP':'',Number.isFinite(s.sparks?.[i])?fmt(s.sparks[i])+' Искр':''].filter(Boolean).join(' · ');
+  const identity=btn('badge:'+i,(hide?'<span class="lockedBadge46">'+icon('lock')+'</span>':medal(i))+'<div class="awardDesc46"><b>'+safe(hide?'???':names[i])+'</b><small>'+safe(hide?'Секретное достижение':conditions[i]||'')+'</small>'+awardTags46(i)+'</div>','awardIdentity46');
+  const state=earned?'<span class="awardEarned46">✓ Получено</span>'+(s.pending.includes(i)?'<small>Роль в очереди</small>':''):ready?btn('claim:'+i,'Забрать','primary awardClaim46'):'<span class="awardLock46" aria-label="В процессе · '+tier[i]+'%" title="В процессе · '+tier[i]+'%">'+icon('lock')+'</span>';
+  return '<div class="awardRow46">'+identity+'<div class="awardReward46"><b>'+fmt(prizes[i])+' мон.</b><small>'+reward+'</small></div><div class="awardStatus46">'+state+'</div></div>';
+ };
+ const patron=!![true,!patronOwned46()&&patronState46===true,patronOwned46(),!patronOwned46()&&patronState46!==true][filter];
+ const special=patron?'<div class="awardRow46 awardPatron46">'+btn('patron46','<span class="lockedBadge46">'+icon('bank')+'</span><div class="awardDesc46"><b>Меценат академии</b><small>Участвовать в успешном сборе на библиотеку</small><div class="awardExtras46"><span class="awardTitleTag46">Титул · Меценат академии</span></div></div>','awardIdentity46')+'<div class="awardReward46"><b>1 000 мон.</b><small>500 XP · 15 Искр</small></div><div class="awardStatus46">'+(patronOwned46()?'<span class="awardEarned46">✓ Получено</span>':patronState46?btn('patron46','Забрать','primary awardClaim46'):'<span class="awardLock46" aria-label="В процессе" title="К сбору">'+icon('lock')+'</span>')+'</div></div>':'';
+ return '<div class="awardPage46">'+controls+bar(awardClaimed46()*100/awardTotal46())+'<section class="awardList46">'+ids.map(row).join('')+special+(!ids.length&&!patron?'<p>Нет достижений по этому фильтру.</p>':'')+'</section></div>';
 }
 function count(el,n,from=0){
  if(!motion||!el)return
@@ -85,59 +111,103 @@ function balance(){
 function log(n=100,f=0){
  return s.history.slice(0,available44(50)?500:100).filter(r=>!f||(f===1?r[1]>0:r[1]<0)).slice(0,n).map(([time,v,total])=>'<div class="record row"><span class="grow">'+(v>0?'Начисление':'Списание')+'<small>'+new Date(time*1000).toLocaleString('ru-RU')+' · Баланс '+fmt(total)+'</small></span><b>'+(v>0?'+':'')+fmt(v)+' '+coin+'</b></div>').join('')||'<p>Операций пока нет.</p>'
 }
+let albumCount46='—',albumPending46=false;
+function profileLevel46(){
+ const [level,x,max]=s.level;
+ return '<section class="profileLevel46"><h2>Уровень '+fmt(level)+'</h2><div class="bar"><i style="width:'+Math.min(100,Math.max(0,100*x/Math.max(1,max)))+'%"></i></div><p>До следующего · '+fmt(Math.max(0,max-x))+' XP</p>'+field('Альбом','<span id="albumCount46">'+albumCount46+'</span>')+field('Статус',available44(50)?'Premium до '+date44(state44.closet.until[50]):'Обычный')+
+ (available44(50)&&Number.isFinite(state44.visits)?field('Посещения',fmt(state44.visits)):'')+premiumSouvenir46(state44)+field('Дней подряд',fmt(s.streak))+'</section>';
+}
+function refreshAlbum46(){
+ if(!bridge.album||albumPending46||albumCount46!=='—')return;
+ albumPending46=true;Promise.resolve(bridge.album()).then(value=>{albumCount46=safe(value);const node=$('#albumCount46');if(node)node.textContent=value}).catch(()=>{}).finally(()=>{albumPending46=false});
+}
 function overview(){
- const a=s.unlocked.find(i=>!has(i))
- return '<div class="grid"><section>'+title('Витрина',btn('edit',icon('edit')+'Изменить'))+'<div class="shelf">'+Array.from({length:pinLimit46()},(_,j)=>{const i=s.pins[j];return i==null?btn('tab:1',icon('star')+'Открыть','pin'):btn('badge:'+i,medal(i)+'<strong>'+names[i]+'</strong>','pin m'+i)}).join('')+'</div><div class="reward row">'+(a==null?'<b class="grow">Достижения · '+s.claimed.length+' / '+names.length+'</b>'+btn('tab:1','Все '+icon('right')):medal(a)+'<strong class="grow">'+names[a]+'</strong>'+btn('badge:'+a,'Забрать '+coin+fmt(prizes[a]),'primary'))+'</div></section>'+balance()+'<section>'+title('Последние операции',btn('tab:5','Все '+icon('right')))+log(3)+'</section><section>'+title('Профиль',btn('tab:6','Найти игрока'))+field('Титул',title44(active44()[3],s.role))+details46(state44,true)+btn('tab:3','Оформление и Premium','soft wide')+'</section></div>'
+ const pins=Array.from({length:pinLimit46()},(_,j)=>{
+  const i=s.pins[j]
+  return i==null?btn('tab:1',icon('star')+'Открыть','pin'):btn('badge:'+i,medal(i)+'<strong>'+safe(names[i])+'</strong>','pin m'+i)
+ }).join('')
+ const people=(state44.people||[]).slice(0,5).map(row=>btn('visit44:'+row[0],peerMark46(row,true),'soft')).join('')
+ return '<div class="grid profileOverview46"><section>'+title('Витрина',btn('edit',pinLimit46()+' мест','profileSlots46'))+
+ '<div class="shelf">'+pins+'</div>'+details46(state44)+'<div class="quickPeers46">'+people+'</div></section>'+profileLevel46()+'</div>'
 }
 function badge(i){
- popup('Достижение','<div class="center">'+medal(i)+'<h2>'+names[i]+'</h2><p>'+conditions[i]+'</p></div>'+bar(tier[i])+(i===8?'<p>'+safe(s.clue||'Внимательнее присмотрись к своему портрету.')+'</p>':field('Прогресс',fmt(tier[i]===100?s.goals[i]:s.progress[i])+' / '+fmt(s.goals[i])))+field('Награда',coin+fmt(prizes[i])+' · '+xp(i)+' XP · ✦ '+s.sparks[i])+field('Титул и роль Discord',s.titles[i]||'Нет')+extras44(i)+(tier[i]===100?(has(i)&&!s.pending.includes(i)?btn('edit','На витрину','primary wide'):btn('claim:'+i,status(i),'primary wide')):''))
+ popup('Достижение','<div class="center">'+(hiddenAward46(i)?'<span class="lockedBadge46">'+icon('lock')+'</span>':medal(i))+'<h2>'+safe(names[i])+'</h2><p>'+safe(conditions[i]||'')+'</p></div>'+bar(tier[i])+(i===8?'<p>'+safe(s.clue||'Внимательнее присмотрись к своему портрету.')+'</p>':field('Прогресс',fmt(tier[i]===100?s.goals[i]:s.progress[i])+' / '+fmt(s.goals[i])))+field('Награда',coin+fmt(prizes[i])+' · '+xp(i)+' XP · ✦ '+fmt(s.sparks?.[i]))+field('Титул и роль Discord',s.titles[i]||'Нет')+extras44(i)+(tier[i]===100?(has(i)&&!s.pending.includes(i)?btn('edit','На витрину','primary wide'):btn('claim:'+i,status(i),'primary wide')):''))
 }
-function stats(){return '<section>'+title('Статистика',btn('compare','Сравнить'))+field('Игра','Победы / завершено')+s.games.map(([g,w,n])=>field(safe(({rocket:'Ракетка',poker:'Покер',blackjack:'Блэкджек',durak:'Дурак',slots:'Слоты',coinflip:'Орёл или решка',mines:'Минное поле',roulette:'Рулетка'})[g]||g),w+' / '+n)).join('')+'<p>По сохранённым раундам. Победа в играх со ставками — положительный итог раунда.</p></section>'}
+function stats(){return '<section>'+title('Статистика',btn('compare','Сравнить'))+field('Игра','Победы / завершено')+(s.games||[]).map(([g,w,n])=>field(safe(({rocket:'Ракетка',poker:'Покер',blackjack:'Блэкджек',durak:'Дурак',slots:'Слоты',coinflip:'Орёл или решка',mines:'Минное поле',roulette:'Рулетка'})[g]||g),w+' / '+n)).join('')+(!s.games?.length?'<p>Завершённых партий пока нет.</p>':'')+'<p>По сохранённым раундам. Победа в играх со ставками — положительный итог раунда.</p></section>'}
 
+function pinButtons46(){
+ return [...new Set(s.claimed)].filter(i=>names[i]).map(i=>'<button class="bt pinBadge46" data-a="pin:'+i+'" aria-pressed="'+temp.includes(i)+'" '+(!temp.includes(i)&&temp.length>=pinLimit46()?'disabled':'')+'>'+medal(i)+'<b>'+safe(names[i])+'</b></button>').join('')
+}
+const profilePalette46=['#A096F4','#D99AFF','#FF91B1','#FF9A75','#FFDA85','#A8EABD','#68DCD7','#80BFFF','#F2F5FF'];
+function favoritePreview46(id){const pet=(state44.inventory||[]).find(row=>String(row[0])===String(id));if(!pet||!/^[a-z0-9_]+$/.test(pet[1]))return '';if(window.MalfoidRelic46?.isRare(pet[1]))return window.MalfoidRelic46.markup(pet[1],{hidden:true,size:54});return '<img src="pets/'+encodeURIComponent(pet[1])+'.webp" alt="'+safe(pet[3]||pet[1])+'">'}
 function edit(){
- popup('Изменить витрину','<p>Выбери до '+pinLimit46()+' наград в порядке показа.</p><div class="options">'+s.claimed.map(i=>btn('pin:'+i,medal(i)+'<b>'+names[i]+'</b>'+(temp.includes(i)?'<em>'+(temp.indexOf(i)+1)+'</em>':''),temp.includes(i)?'chosen':'')).join('')+'</div><button class="primary wide" data-a="save" >Сохранить · '+temp.length+' / '+pinLimit46()+'</button>')
+ const p=state44.profile,accent=/^#[0-9a-f]{6}$/i.test(p?.color||'')?p.color.toUpperCase():'#A096F4',favorite=state44.closet.favorite||0;
+ const personal=p?'<div class="profilePersonal46"><div class="between"><b>Цвет имени</b><div class="chooseHue46"><label class="picker46">'+icon('palette')+' Свой цвет<input aria-label="Свой цвет" type="color" id="color46" value="'+accent+'"></label><input id="hex46" aria-label="Цвет в формате HEX" spellcheck="false" maxlength="7" value="'+accent+'" aria-invalid="false"><input id="custom46" type="checkbox" hidden '+(p.color?'checked':'')+'></div></div>'+
+ '<div class="palette46">'+profilePalette46.map(c=>'<button class="bt hue46" aria-label="Цвет '+c+'" style="--hue:'+c+'" data-a="hue46:'+c+'" aria-pressed="'+(c===accent)+'">'+icon('check')+'</button>').join('')+'</div>'+
+ '<div class="detailsPair46"><label>О себе<input id="bio46" maxlength="160" aria-label="О себе" placeholder="До 160 символов" value="'+safe(p.bio||'')+'"></label><label>Любимый питомец<select id="pet46" aria-label="Любимый питомец"><option value="0">Без питомца</option>'+(state44.inventory||[]).map(([id,key,lvl,name])=>'<option value="'+safe(id)+'" '+(String(favorite)===String(id)?'selected':'')+'>'+safe(name||key)+' · ур. '+safe(lvl)+'</option>').join('')+'</select></label></div></div>':btn('premium46',premiumIcon46('gem',16)+' Цвет имени, описание и питомец · Premium','soft profilePro46');
+ popup('Настройки профиля','<div class="editProfile46"><div class="identity46" data-frame46="0" style="--accent:'+accent+'">'+framed(0)+'<div class="stack"><b class="val">'+safe(bridge.who)+'</b><small>'+safe(p?.bio||'Уровень '+fmt(s.level[0]))+'</small></div><span class="pinPet46">'+(p?favoritePreview46(favorite):'')+'</span></div>'+personal+
+ '<div class="between"><b>Витрина достижений</b><span class="usedPins46">'+temp.length+' / '+pinLimit46()+'</span></div><div class="pickBadges46">'+pinButtons46()+'</div><div class="saveProfile46">'+btn('close','Отмена','soft')+btn('save','Сохранить','primary')+'</div></div>');
 }
+function tintProfile46(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;const color=c.toUpperCase(),hex=$('#hex46');$('#custom46').checked=true;$('#color46').value=color;$('.editProfile46 .identity46').style.setProperty('--accent',color);hex.value=color;hex.setAttribute('aria-invalid','false');document.querySelectorAll('.editProfile46 .hue46').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.a.slice(6)===color)))}
+document.addEventListener('input',e=>{
+ if(!$('.editProfile46'))return;
+ if(e.target.id==='bio46')$('.identity46 small').textContent=e.target.value.trim()||'Уровень '+fmt(s.level[0]);
+ if(e.target.id==='color46')tintProfile46(e.target.value);
+ if(e.target.id==='hex46'){const v=e.target.value.replace(/^#?/,'#');e.target.setAttribute('aria-invalid',String(!/^#[0-9a-f]{6}$/i.test(v)));if(/^#[0-9a-f]{6}$/i.test(v))tintProfile46(v)}
+});
+document.addEventListener('change',e=>{if(e.target.id==='pet46'&&$('.editProfile46 .pinPet46'))$('.editProfile46 .pinPet46').innerHTML=favoritePreview46(e.target.value)});
+function historyPage(){return '<div class="grid">'+balance()+'<section>'+title('История операций')+chips(['Все','Доходы','Расходы'],historyFilter,'history')+log(available44(50)?500:100,historyFilter)+'</section></div>'}
 
-function historyPage(){return '<section>'+title('История операций')+chips(['Все','Доходы','Расходы'],historyFilter,'history')+log(available44(50)?500:100,historyFilter)+'</section>'}
-
-async function update(b={}){
+async function update(b={},paint=render){
  if(loading)return false
  loading=true
  try{
  const d=await bridge.read(b)
- s=d;names=d.names;prizes=d.cash;conditions=d.conditions
-
- s.role=d.style?.role??d.claimed.find(i=>s.titles[i]);state44=await request44('view');
- s.pins=(d.style?.pins??d.claimed).slice(0,pinLimit46())
- tier=d.progress.map((v,i)=>d.unlocked.includes(i)?100:Math.max(0,Math.min(99,Math.floor(v*100/d.goals[i]))))
- render();return true
- }catch(e){console.error(e);modal.close();if(!s)$('#page').innerHTML=btn('retry','Обновить профиль','primary');toast('Не удалось обновить профиль. Попробуй ещё раз.');return false}
+ if(d.error)throw new Error(d.error)
+ const view=await request44('view')
+ for(const key of ['names','cash','xp','claimed','pending','unlocked','conditions','progress','goals','sparks','titles','extras','games','history'])if(!Array.isArray(d[key]))d[key]=[]
+ if(!Array.isArray(d.level))d.level=[null,0,0]
+ s=d;names=d.names;prizes=d.cash;conditions=d.conditions;state44=view
+ s.money=state44.cash
+ s.role=d.style&&Object.hasOwn(d.style,'role')?d.style.role:d.claimed.find(i=>s.titles[i])
+ s.pins=(d.style?.pins??d.claimed).filter(i=>has(i)&&names[i]).slice(0,pinLimit46())
+ tier=names.map((_,i)=>d.unlocked.includes(i)||has(i)?100:d.goals[i]>0?Math.max(0,Math.min(99,Math.floor((d.progress[i]||0)*100/d.goals[i]))):0)
+ paint();return true
+ }catch(e){console.error(e);modal.close();if(!state44)$('#page').innerHTML=btn('retry','Обновить профиль','primary');toast('Не удалось обновить профиль. Попробуй ещё раз.');return false}
  finally{loading=false}
 }
 function render(){
+ document.body.dataset.tab=tab
+ bridge.tabChanged?.(tab)
  menu();$('#role').textContent=names[s.role]||'Выбрать титул'
  const [level,x,max]=s.level
- $('#level').textContent='Уровень '+level;$('#points').textContent=fmt(x)+' / '+fmt(max)+' XP';$('#progress').style.width=x/max*100+'%'
+ $('#profileLevelLabel46').textContent='Уровень '+fmt(level)+' · Профиль игрока';
+ $('#level').textContent='Уровень '+level;$('#points').textContent=fmt(x)+' / '+fmt(max)+' XP';$('#progress').style.width=x/Math.max(1,max)*100+'%'
  $('#page').innerHTML=[overview,list,stats,shop44,market44,historyPage,people44][tab]()
  dress44()
- if(motion)$('#page').animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:240})
+ if(tab===1)refreshPatron46();
+ const wallet=$('#wallet44'),headTitle={0:'Мой профиль',1:'Достижения',3:'Магазин',4:'Рынок'}[tab];
+ if(headTitle){$('.profileTitle46').textContent=headTitle;$('main>header').insertBefore(wallet,$('.frameBell46'));if(tab===0)refreshAlbum46()}else if(wallet.parentElement!==$('.hero')){$('.hero').append(wallet)}
+ {const page=$('#page');page.getAnimations().forEach(a=>a.cancel());if(tab!==3&&motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)page.animate([{opacity:.78},{opacity:1}],{duration:155,easing:'ease-out'})}
 }
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-a]');if(!button)return
  const [a,p]=button.dataset.a.split(':'),i=Number(p)
+ if(a==='header-notifications')return bridge.notifications?.();
  if(a==='back'||a==='device')return bridge.back(a==='device')
+ if((bridge.premiumOnly||bridge.publicTarget)&&a==='close'){modal.close();return}
  if(loading&&a!=='retry')return
  if(!state44&&a!=='retry')return
  switch(a){
  case 'retry':await update();break
  case 'close':modal.close();break
- case 'tab':tab=i;filter=historyFilter=0;render();$('#tabs .active').scrollIntoView({block:'nearest',inline:'nearest'});break
+ case 'tab':tab=i;filter=historyFilter=0;render();$('#tabs .active')?.scrollIntoView({block:'nearest',inline:'nearest'});break
  case 'badge':badge(i);break
  case 'claim':{
  const retry=has(i)
  button.textContent='Получение…'
  if(!await update({claim:i})||!has(i))break
- popup(retry?'Роль Discord':'Награда получена','<div class="center win">'+medal(i)+'<h2>'+names[i]+'</h2>'+(retry?'':'<div class="money">'+coin+' +<span id="sum">'+fmt(prizes[i])+'</span></div><b class="mint">+'+xp(i)+' XP · ✦ '+s.sparks[i]+'</b>'+extras44(i)+(s.bonus?'<p>За повышение уровня +'+fmt(s.bonus)+'</p>':''))+'<p>'+(!s.titles[i]?'':s.pending.includes(i)?'Роль Discord в очереди. Бот выдаст её автоматически.':'Роль выдана')+'</p></div>'+(s.titles[i]?btn('role:'+i,'Выбрать титул','primary wide'):'')+btn('edit','На витрину','soft wide'))
+ popup(retry?'Роль Discord':'Награда получена','<div class="center win">'+medal(i)+'<h2>'+names[i]+'</h2>'+(retry?'':'<div class="money">'+coin+' +<span id="sum">'+fmt(prizes[i])+'</span></div><b class="mint">+'+xp(i)+' XP · ✦ '+fmt(s.sparks?.[i])+'</b>'+extras44(i)+(s.bonus?'<p>За повышение уровня +'+fmt(s.bonus)+'</p>':''))+'<p>'+(!s.titles[i]?'':s.pending.includes(i)?'Роль Discord в очереди. Бот выдаст её автоматически.':'Роль выдана')+'</p></div>'+(s.titles[i]?btn('role:'+i,'Выбрать титул','primary wide'):'')+btn('edit','На витрину','soft wide'))
  if(!retry)count($('#sum'),prizes[i])
  break}
  case 'filter':filter=i;render();break
@@ -145,13 +215,56 @@ document.addEventListener('click',async e=>{
  case 'compare':tab=6;render();break
 
  case 'edit':temp=s.pins.slice();edit();break
- case 'pin':if(temp.includes(i))temp=temp.filter(x=>x!==i);else if(temp.length<pinLimit46())temp.push(i);else {$('#modal p').textContent='Сначала сними один из значков.';return}edit();break
- case 'save':if(await action44('showcase',{pins:temp,role:s.role})){modal.close();tab=0;render();toast('Витрина обновлена')}break
+ case 'hue46':tintProfile46(p);break
+ case 'pin':
+ if(temp.includes(i))temp=temp.filter(x=>x!==i)
+ else if(temp.length<pinLimit46())temp.push(i)
+ else{$('.usedPins46').textContent='Лимит · '+pinLimit46();return}
+ button.setAttribute('aria-pressed',String(temp.includes(i)))
+ $('.usedPins46').textContent=temp.length+' / '+pinLimit46();document.querySelectorAll('.editProfile46 .pinBadge46').forEach(el=>el.disabled=el.getAttribute('aria-pressed')!=='true'&&temp.length>=pinLimit46());break
+ case 'save':{
+ const hex=$('#hex46');if(hex?.getAttribute('aria-invalid')==='true'){hex.focus();hex.select();return}
+ const profile=state44.profile?{bio:$('#bio46').value.trim(),favorite:Number($('#pet46').value),color:$('#custom46').checked?$('#hex46').value.toUpperCase():''}:undefined
+ if(await action44('showcase',{pins:temp,role:Number.isInteger(s.role)&&s.role>=0?s.role:null,profile})){modal.close();tab=0;render();toast('Профиль обновлён')}
+ break}
  case 'roles':tab=3;category44=3;render();break
  case 'role':if(has(i)&&s.titles[i]&&await action44('showcase',{role:i,pins:s.pins,chooseTitle:true})){modal.close();toast('Выбран титул «'+s.titles[i]+'»')}break
  case 'period':period=period===7?30:7;render();break
  }
 })
 
-</script><script src="v44.js?v=4612"></script><script>tab=bridge.initial||0;if(tab===7){marketTab=2;tab=4}refreshNav44();update()
+</script><script src="relic46.js?v=4754"></script><script src="v44.js?v=4754"></script><script>tab=bridge.initial||0;const premiumRequested46=Boolean(bridge.premiumOnly)||tab===3&&bridge.initialCategory===4;if(tab===3)category44=Number.isInteger(bridge.initialCategory)&&[0,1,2,3,5,6].includes(bridge.initialCategory)?bridge.initialCategory:1;if(tab===7){marketTab=2;tab=4}if(bridge.publicTarget)bootPublicOnly46();else if(bridge.premiumOnly)bootPremiumOnly46();else update().then(ok=>{bridge.ready?.(ok);if(ok&&premiumRequested46)openPremiumModal46();else if(ok&&bridge.initialAction==="styles46")showStyles46()})
+// Authenticated same-origin parent route bridge. The frame is reused only
+// inside this own-profile surface; public and Premium-only frames are excluded.
+let parentRouteIntent46=null,parentRouteWorker46=false
+window.MalfoidProfileRoute46=(initial=0,initialCategory=null,initialAction=null)=>{
+ if(bridge.publicTarget||bridge.premiumOnly||![0,1,2,3,4,5,6,7].includes(initial))return false
+ parentRouteIntent46={initial,initialCategory,initialAction}
+ if(!parentRouteWorker46)void runParentRoute46()
+ return true
+}
+async function runParentRoute46(){
+ parentRouteWorker46=true
+ try{
+  while(parentRouteIntent46){
+   // Do not interrupt an accepted purchase or a profile action already pending.
+   while(loading||busy44)await new Promise(resolve=>setTimeout(resolve,50))
+   const target=parentRouteIntent46;parentRouteIntent46=null
+   const next=target.initial===7?4:target.initial
+   if(modal.open)modal.close()
+   clearTimeout(marketLedgerTimer46);marketLedgerTimer46=0
+   tab=next;filter=historyFilter=0
+   resetShopFit46();mine44=0
+   if(next===3)category44=Number.isInteger(target.initialCategory)&&[0,1,2,3,5,6].includes(target.initialCategory)?target.initialCategory:1
+   if(next===4){marketTab=target.initial===7?2:0;marketQuery46='';marketRarity46='';marketSort46='new';rareMarket46=null}
+   const ok=await update()
+   if(!ok&&state44)render()
+   // The actual new DOM is complete before the one intentional reset. Preview
+   // clicks within the shop use their existing independent animation/scroll.
+   window.scrollTo({top:0,left:0,behavior:'instant'})
+   if(ok&&target.initial===3&&target.initialCategory===4)openPremiumModal46()
+   else if(ok&&target.initialAction==='styles46')showStyles46()
+  }
+ }finally{parentRouteWorker46=false;if(parentRouteIntent46)void runParentRoute46()}
+}
 </script></body></html>

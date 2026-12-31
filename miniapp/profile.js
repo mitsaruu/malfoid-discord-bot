@@ -13,9 +13,9 @@ function tick(){
 }
 tick();
 const nav=$('#game-switch [data-game=lobby]');
-nav.insertAdjacentHTML('afterend',btn('profile',`<span>${ic('user')}</span>Мой профиль`,'pnav34'));
 root.insertAdjacentHTML('beforeend','<section class="p34" hidden></section>');
 const page=$('.p34');
+const gameAudioControls=document.getElementById('game-audio'),gameAudioHolder=document.getElementById('game-audio-holder');
 let portrait=$('.brand-mark img').src;
 profile?.avatar?.().then(blob=>{
   if(!blob)return;
@@ -50,6 +50,7 @@ function paint(){
  const tabs=['Обзор','История','Настройки'];
  const recent=kind==='Все'?all:all.filter(r=>r.type===kind);
  const dates=['Сегодня','7 дней','30 дней'];
+ if(gameAudioControls&&page.contains(gameAudioControls))gameAudioHolder?.append(gameAudioControls);
  page.innerHTML=`<header class="phead34">${btn('home',ic('back'),'square34')}<h1>Журнал игр</h1>${btn('bell',ic('bell'),'square34')}${btn('settings',ic('gear'),'square34')}</header>
  <section hidden style="display:none" class="forest34"><img src="${portrait}" alt=""><div><h2></h2><span></span></div><b>${coin} <span id="cash34">${lib.stats.balance==null?'—':signBalance(lib.stats.balance)}</span></b></section>
  <div class="ptabs34"><nav>${tabs.map((t,i)=>`<button aria-pressed="${tab===t}" data-p34="tab${i}">${t}</button>`).join('')}</nav>${tab!=='Настройки'?group('period',periods,periods[period]):''}</div>
@@ -66,6 +67,7 @@ function paint(){
  page.querySelector('.forest34 h2').textContent=profile?.name||'Игрок';
  updateCash();
  if(tab==='Настройки'){
+   const audioSlot=page.querySelector('#audio-settings34');if(audioSlot&&gameAudioControls)audioSlot.append(gameAudioControls);
    loadPets();
    if(!since){
      for(const el of page.querySelectorAll('input[type=number],[data-p34=store],[data-p34=bet]'))el.disabled=true;
@@ -90,12 +92,17 @@ function medals(){
 function show(on=true){
  if(on&&document.body.dataset.game!=='lobby')lib.go('lobby');
  root.classList.toggle('view34',on);page.hidden=!on;
- $('.pnav34').setAttribute('aria-pressed',String(on));
- nav.setAttribute('aria-pressed',String(!on));
- if(on){paint();void sync()}else if(document.body.dataset.game!=='lobby')nav.setAttribute('aria-pressed','false');window.scrollTo(0,0);
+ if(on){
+   window.MalfoidPages?.highlight('profile');
+   paint();void sync();
+ }else if(!document.body.classList.contains('subpage46')){
+   window.MalfoidPages?.highlight(document.body.dataset.game||'lobby');
+ }
+ window.scrollTo(0,0);
 }
 
 lib.journal=()=>screen(0);
+// Premium is owned by library.openPremium; do not override it with shop navigation.
 function openProfile(){
  activityMenu?.close(false);
  lib.openProfile(()=>screen(0));
@@ -157,10 +164,16 @@ async function loadPets(){
    for(const {id,pet} of data.pets.slice(0,8)){
      const el=document.createElement('button');
      el.dataset.petStar=String(id);
-     const img=document.createElement('img');img.alt='';
-     img.src=pet.rarity==='secret'?'static/secret-pet-silhouette.webp':'static/pets/'+encodeURIComponent(pet.key)+'.webp';
-     img.onerror=()=>img.replaceWith(pet.emoji||'');
-     el.append(img,pet.name);el.insertAdjacentHTML('beforeend',ic('star'));
+     const relic=window.MalfoidRelic46;
+     if(relic?.isRare(pet.key)){
+       const source=pet.key==='stellochka'&&data.secret_sprite?'data:image/webp;base64,'+data.secret_sprite:undefined;
+       el.append(relic.art(pet.key,{source,size:98}),pet.name);
+     }else{
+       const img=document.createElement('img');img.alt='';
+       img.src='static/pets/'+encodeURIComponent(pet.key)+'.webp';img.onerror=()=>img.replaceWith(pet.emoji||'');
+       el.append(img,pet.name);
+     }
+     el.insertAdjacentHTML('beforeend',ic('star'));
      el.onclick=async()=>{
        el.disabled=true;
        await sync({kind:'pets',item:String(id),on:!lib.prefs.pets.includes(String(id))});
@@ -179,7 +192,7 @@ function notify(){
  if(lib.incoming)messages.push(btn('trade',ic('layers')+'<div><b>Входящие обмены · '+lib.incoming+'</b><small>Открыть трейд</small></div>'+ic('chev'),'medal34'));
  activeTables.forEach((g,i)=>messages.push(btn('resume:'+i,ic(g.game)+`<div><b>${games[g.game]}${g.mode==='online'?' · Онлайн':''}</b><small>Вернуться за стол</small></div>`+ic('chev'),'medal34')));
  for(const r of rows.slice(0,6))messages.push(btn('round:'+r.id,ic('clock')+`<div><b>${games[r.k]} · ${r.kind===1?'Возврат':sign(r.net)+(r.kind===2?' фиш.':' мон.')}</b><small>Посмотреть итог</small></div>`+ic('chev'),'medal34'));
- modal('Уведомления',messages.join('')||'<p>Новых событий нет.</p>')
+ modal('Уведомления',messages.join('')||'<p>Новых событий нет.</p>').classList.add('notifications46')
 }
 
 function ledger(all){
@@ -195,7 +208,7 @@ function settings(){
  <div id="limitInfo" role="status"></div></article>
  <article><h3>Защита от продажи</h3><small>Выбранные питомцы отмечены звёздочкой на складе.</small>
  <div class="pets34"></div>${btn('pets','Открыть склад '+ic('chev'),'link34')}</article></div>
- <div class="col34"><article><h3>На этом устройстве</h3>${[['music','Музыка'],['effects','Эффекты'],['static','Без анимаций'],['lite','Экономичный режим']].map(([k,t],i)=>`<label class="line34 gap34">${t}<input data-setting="${k}" ${i<2?`type="range" min="0" max="100" value="${lib.prefs[k]??100}"`:`type="checkbox" ${lib.prefs[k]?'checked':''}`}></label>`).join('')}${btn('themes','Оформление игр '+ic('chev'),'link34')}</article>
+ <div class="col34"><article><h3>На этом устройстве</h3><div id="audio-settings34"><small>Звуковые эффекты игр</small></div>${[['static','Без анимаций'],['lite','Экономичный режим']].map(([k,t])=>`<label class="line34 gap34">${t}<input data-setting="${k}" type="checkbox" ${lib.prefs[k]?'checked':''}></label>`).join('')}${btn('themes','Оформление игр '+ic('chev'),'link34')}</article>
  <article><h3>Впечатления от Mini App</h3>${btn('feedback','Оставить отзыв','mint34')}</article><article><h3>На этом сервере</h3><small>Профиль, лимиты и избранное синхронизируются. Старые результаты хранятся отдельно в браузере.</small>${btn('local','Статистика на устройстве','link34')}</article></div>`;
 }
 function modal(title,content){
@@ -287,11 +300,7 @@ if(Date.now()<lastEvent){
 }
 
 
-for(let i=0;i<23;i++){
- const star=document.createElement('u');star.className='snow34';star.style.cssText=`left:${(i*79)%63+38}%;animation-delay:-${i*.83}s;animation-duration:${4+i%4}s`;$('.event34').append(star)
-}
-
-
+// Seasonal snow is rendered by the shared winter canvas, not extra flex items.
 setupLibraryLayout(root,lib);
 function feedback(){
  const d=modal('Оставить отзыв',`<form class="review341">

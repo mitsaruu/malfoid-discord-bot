@@ -10,16 +10,10 @@
   const active = new Set();
   const loops = new Set();
   const lastCue = new Map();
-  let context;
+  let context, premiumClip, premiumVoice, lastPremiumReceipt = 0;
   let mix;
-  let musicBus, effectsBus, musicVolume=1, effectsVolume=1;
+  let effectsBus, caseBus, caseLimiter, effectsVolume=1;
   let master;
-  let ambience;
-  let ambientLoading;
-  let introEndsAt = 0;
-  let introduced = false;
-  let inLobby = false;
-  let menuAvailable = false;
   let enabled = true;
   let volume = 50;
 
@@ -36,8 +30,6 @@
   const warmChord = (notes, duration, level) => notes.map((frequency, index) =>
     tone(duration, level, frequency, frequency, index * .026));
   const effects = {
-    "menu.ready": warmChord([130.81, 164.81, 196, 293.66], .62, .046),
-    "ui.click": wood(.041, 262),
     "roulette.tick": wood(.034, 337),
     "roulette.launch": [noise(.16, .08, 460), tone(.17, .082, 140, 101)],
     "roulette.land": wood(.085, 245),
@@ -62,25 +54,35 @@
     "rocket.launch": [noise(.36, .12, 405), tone(.325, .102, 65, 96)],
     "rocket.cashout": warmPair(164.81, 246.94),
     "rocket.crash": [tone(.205, .14, 89, 49), noise(.22, .13, 345)],
+    // One original crystal shimmer for a confirmed Premium purchase. The
+    // inharmonic bell partials overlap instead of forming a musical melody.
+    "premium.success": [
+      noise(.18, .035, 3100), tone(.24, .043, 390, 690),
+      tone(.91, .112, 660, 660, .065), tone(.74, .084, 1039, 1039, .07),
+      tone(.63, .055, 1473, 1473, .075), tone(.48, .045, 2531, 2531, .085),
+      tone(.37, .027, 3457, 3457, .092), noise(.28, .024, 6600, .068),
+    ],
   };
 
-  const quietCues = new Set(["ui.click", "roulette.tick",
+  const quietCues = new Set(["roulette.tick",
     "cards.deal", "cards.place", "cards.flip", "cards.bet", "rocket.count"]);
-  const minGap = { "ui.click": .040, "roulette.tick": .065 };
+  const minGap = { "roulette.tick": .065, "premium.success": 1.8 };
+  // Gains calibrated against decoded peaks/RMS of the existing local SFX.
+  // The source assets remain unchanged; each volume control is applied once.
   const caseSounds = {
-    opening: { file: "case-opening.mp3", level: 1 },
-    secret: { file: "case-secret.mp3", level: .16 },
-    legendary: { file: "drop46-legendary.mp3", level: 0.55 },
-    mythic: { file: "drop46-mythic.mp3", level: 0.55 },
-    arcane: { file: "drop46-arcane.mp3", level: 0.52 },
-    beyond: { file: "drop46-beyond.mp3", level: 0.55 },
-    summonGold: { file: "drop46-summonGold.mp3", level: 0.48 },
-    summonWand: { file: "drop46-summonWand.mp3", level: 0.48 },
-    summonPurple: { file: "drop46-summonPurple.mp3", level: 0.4 },
-    summonBlue: { file: "drop46-summonBlue.mp3", level: 0.35 },
-    summonPet: { file: "drop46-summonPet.mp3", level: 0.45 },
-    summonStar: { file: "drop46-summonStar.mp3", level: 0.18 },
-    summonBook: { file: "drop46-summonBook.mp3", level: 0.4 },
+    opening: { file: "case-opening.mp3", level: 5.2 },
+    secret: { file: "case-secret.mp3", level: .30 },
+    legendary: { file: "drop46-legendary.wav", level: 4.0 },
+    mythic: { file: "drop46-mythic.mp3", level: 1.8 },
+    arcane: { file: "drop46-arcane.mp3", level: 2.1 },
+    beyond: { file: "drop46-beyond.mp3", level: 3.2 },
+    summonGold: { file: "drop46-summonGold.mp3", level: 1.45 },
+    summonWand: { file: "drop46-summonWand.mp3", level: 1.08 },
+    summonPurple: { file: "drop46-summonPurple.mp3", level: 1.35 },
+    summonBlue: { file: "drop46-summonBlue.mp3", level: 1.5 },
+    summonPet: { file: "drop46-summonPet.mp3", level: 1.5 },
+    summonStar: { file: "drop46-summonStar.mp3", level: .95 },
+    summonBook: { file: "drop46-summonBook.mp3", level: 1.0 },
   };
 
   function renderSettings() {
@@ -93,7 +95,8 @@
       slider.value = String(volume);
       slider.disabled = !Audio || !enabled;
     }
-    if (master) master.gain.setTargetAtTime(enabled ? volume / 185 : 0, context.currentTime, .02);
+    if (master) master.gain.setTargetAtTime(enabled ? volume / 100 : 0, context.currentTime, .02);
+    caseBus?.gain.setTargetAtTime(enabled ? volume / 100 * effectsVolume : 0, context.currentTime, .02);
   }
 
   function save() {
@@ -115,10 +118,17 @@
         mix.release.value = .16;
         mix.connect(master);
       }
-      musicBus=context.createGain(); effectsBus=context.createGain();
-      musicBus.gain.value=musicVolume; effectsBus.gain.value=effectsVolume;
-      musicBus.connect(mix); effectsBus.connect(mix);
-      master.connect(context.destination);
+      effectsBus=context.createGain();
+      effectsBus.gain.value=effectsVolume; effectsBus.connect(mix);
+      // Cases use the demo's own cue gain and a light protective limiter,
+      // not the unrelated quiet game-effects compressor. Both sliders still apply.
+      caseBus=context.createGain();caseBus.gain.value=volume/100*effectsVolume;
+      caseLimiter=context.createDynamicsCompressor?.();
+      if(caseLimiter){
+        caseLimiter.threshold.value=-4;caseLimiter.knee.value=0;caseLimiter.ratio.value=20;
+        caseLimiter.attack.value=.001;caseLimiter.release.value=.09;
+        caseBus.connect(caseLimiter);master.connect(caseLimiter);caseLimiter.connect(context.destination);
+      }else {caseBus.connect(context.destination);master.connect(context.destination);}
       context.addEventListener?.("statechange", refreshAudio);
       renderSettings();
     } catch { /* Some clients do not expose usable audio output. */ }
@@ -133,16 +143,12 @@
   }
 
   function periodicBed(name) {
-    const duration = name === "menu.ambient" ? 16 : 3.2;
+    const duration = 3.2;
     const rate = Math.min(context.sampleRate, 12000);
     const frames = Math.round(duration * rate);
     const buffer = context.createBuffer(1, frames, rate);
     const samples = buffer.getChannelData(0);
-    const menu = name === "menu.ambient";
-    const partials = menu
-      ? [[65.41, .028], [98, .018], [130.81, .019], [164.81, .011], [196, .009],
-        [285.06, .0028], [314.84, .002], [378.31, .002], [451.75, .0014], [516.31, .0011], [614, .001]]
-      : [[57, .025], [82, .016], [126, .012], [173, .010], [228, .006], [283, .005], [368, .003], [449, .002]];
+    const partials = [[57, .025], [82, .016], [126, .012], [173, .010], [228, .006], [283, .005], [368, .003], [449, .002]];
     // Integer cycles close every partial and its slow modulation at the loop seam.
     for (const [index, [frequency, gain]] of partials.entries()) {
       const cycles = Math.round(frequency * duration);
@@ -162,7 +168,7 @@
       low += .061 * (sample - low);
       if (frame >= 0) {
         const drift = .82 + .18 * Math.sin(2 * Math.PI * frame / frames);
-        samples[frame] += (high - low) * (menu ? .010 : .040) * drift;
+        samples[frame] += (high - low) * .040 * drift;
       }
     }
     return buffer;
@@ -203,19 +209,6 @@
     return clips.get(name);
   }
 
-  async function loadAmbience() {
-    ambientLoading = true;
-    try {
-      const response = await fetch("static/menu-ambient.mp3");
-      if (!response.ok) return;
-      clips.set("menu.ambient", await context.decodeAudioData(await response.arrayBuffer()));
-    } catch { /* The synthesized ambience keeps working if the track cannot load. */ }
-    finally {
-      ambientLoading = false;
-      refreshLobby();
-    }
-  }
-
   function loadCaseSound(name) {
     if (!caseClips.has(name)) {
       const load = (async () => {
@@ -231,21 +224,33 @@
     return caseClips.get(name);
   }
 
+  // The downloaded ElevenLabs SFX v3 asset is decoded once; no runtime API key or service call.
+  function loadPremiumSound() {
+    if (!premiumClip) premiumClip = (async()=>{
+      try {
+        const response = await fetch("static/premium-success46.wav");
+        if (!response.ok) return null;
+        return await context.decodeAudioData(await response.arrayBuffer());
+      } catch { return null; }
+    })();
+    return premiumClip;
+  }
+
   function prepareCaseSounds() {
     prepareAudio();
     if (!context) return;
     for (const name of Object.keys(caseSounds)) if (!name.startsWith("summon")) void loadCaseSound(name);
   }
 
-  function playCaseSound(name) {
-    if (!enabled || !volume || document.hidden || !Object.hasOwn(caseSounds, name)) return;
+  function playCaseSound(name, startOffset = 0) {
+    if (!enabled || !volume || !effectsVolume || document.hidden || !Object.hasOwn(caseSounds, name)) return;
     const started = performance.now();
     let cancelled = false;
     let voice;
     void unlock().then(async () => {
       if (cancelled || !canPlay()) return;
       const buffer = await loadCaseSound(name);
-      const offset = name === "opening" ? (performance.now() - started) / 1000 : 0;
+      const offset = Math.max(0,Number(startOffset)||0) + (name === "opening" ? (performance.now() - started) / 1000 : 0);
       if (cancelled || !canPlay() || !buffer || offset >= buffer.duration) return;
       voice = startSound(`case.${name}`, context.currentTime, false, caseSounds[name].level, { buffer, offset });
     });
@@ -255,8 +260,35 @@
     };
   }
 
+  function playCaseStar(index,count) {
+    if(!enabled||!volume||!effectsVolume||document.hidden||!Number.isInteger(index)||index<0||index>=count||count>7)return;
+    let voice,cancelled=false;
+    void unlock().then(()=>{
+      if(cancelled||!canPlay()||!effectsVolume)return;
+      const rate=context.sampleRate,last=index===count-1,key=`case.star.${index}.${last}`;
+      if(!clips.has(key)){
+        const duration=.19*(last?1.95:1)+.01,buffer=context.createBuffer(1,Math.ceil(duration*rate),rate),samples=buffer.getChannelData(0);
+        for(const [ratio,peak,tail] of [[1,.074,.19],[2.38,.032,.12],[3.72,.013,.06]]){
+          const f=(1280+148*index)*ratio,end=tail*(last?1.95:1);
+          if(f>=rate/2)continue;
+          let phase=0;
+          for(let i=0;i<samples.length;i++){
+            const t=i/rate;if(t>=end)break;
+            const frequency=f*(t<.03?Math.pow(1.04,1-t/.03):1);
+            phase+=2*Math.PI*frequency/rate;
+            const envelope=t<.006?.0001*Math.pow(peak/.0001,t/.006):peak*Math.pow(.0001/peak,(t-.006)/(end-.006));
+            samples[i]+=Math.sin(phase)*envelope;
+          }
+        }
+        clips.set(key,buffer);
+      }
+      voice=startSound("case.star",context.currentTime,false,2.2,{buffer:clips.get(key)});
+    });
+    return ()=>{cancelled=true;if(voice)stop(voice,.006)};
+  }
+
   function canPlay() {
-    return enabled && volume > 0 && !document.hidden && context?.state === "running";
+    return enabled && volume > 0 && effectsVolume > 0 && !document.hidden && context?.state === "running";
   }
 
   function disconnect(voice) {
@@ -274,7 +306,6 @@
 
   function stop(voice, fade = 0) {
     if (!active.has(voice)) return;
-    if (voice === ambience) ambience = undefined;
     if (fade && voice.start <= context.currentTime) {
       retarget(voice, 0, fade);
       voice.source.stop(context.currentTime + 4 * fade);
@@ -287,7 +318,7 @@
 
   function stopSounds(includeUi) {
     for (const voice of active) {
-      if (includeUi || (voice !== ambience && !voice.name.startsWith("ui."))) stop(voice);
+      if (includeUi || !voice.name.startsWith("ui.")) stop(voice);
     }
     if (includeUi) lastCue.clear();
   }
@@ -306,7 +337,7 @@
       source.connect(filter);
       filter.connect(gain);
     } else source.connect(gain);
-    gain.connect(name==='menu.ambient'?musicBus:effectsBus);
+    gain.connect((name === "premium.success.file" || name.startsWith("case."))&&caseBus?caseBus:effectsBus);
     source.onended = () => disconnect(voice);
     active.add(voice);
     source.start(start, offset);
@@ -323,7 +354,7 @@
       if (!voice.source.loop && voice.start <= start + .015 && voice.end > start) simultaneous++;
     }
     if (active.size >= 24 || (quietCues.has(name) && simultaneous >= 4)) return false;
-    startSound(name, start, false, 1 / (1 + simultaneous * .43));
+    startSound(name, start, false, 1.35 / (1 + simultaneous * .43));
     if (gap) lastCue.set(name, start);
     return true;
   }
@@ -359,26 +390,7 @@
     return end;
   }
 
-  function refreshLobby() {
-    if (inLobby && menuAvailable && context && enabled && volume > 0 && !document.hidden &&
-        ambientLoading === undefined && typeof fetch === "function") void loadAmbience();
-    if (!inLobby || !menuAvailable || !canPlay()) {
-      if (ambience) retarget(ambience, 0, .20);
-      return;
-    }
-    if (!introduced && play("menu.ready")) {
-      introduced = true;
-      introEndsAt = context.currentTime + clipFor("menu.ready").duration;
-    }
-    if (ambientLoading) return;
-    if (!ambience) ambience = startSound("menu.ambient", Math.max(context.currentTime, introEndsAt), true, 0);
-    retarget(ambience, 1, .45);
-  }
-
-  function refreshAudio() {
-    refreshLobby();
-    refreshLoops();
-  }
+  function refreshAudio() { refreshLoops(); }
 
   function quietView() {
     return ["cases", "slots"].includes(document.body?.dataset.game);
@@ -392,31 +404,48 @@
   }
 
   window.GameAudio = {
-    channels(music,effects){
-      musicVolume=music/100; effectsVolume=effects/100;
-      musicBus?.gain.setTargetAtTime(musicVolume,context.currentTime,.025);
+    channels(_music,effects){
+      effectsVolume=Number.isFinite(effects)?Math.max(0,Math.min(100,effects))/100:effectsVolume;
+      if(!effectsVolume && context)stopSounds(true);
       effectsBus?.gain.setTargetAtTime(effectsVolume,context.currentTime,.025);
+      caseBus?.gain.setTargetAtTime(enabled?volume/100*effectsVolume:0,context.currentTime,.025);
+      refreshLoops();
     },
-    play, startLoop, prepareCaseSounds, playCaseSound,
+    play, startLoop, prepareCaseSounds, playCaseSound, playCaseStar,
+    // The confirmation gesture unlocks the parent context silently. Play only
+    // on receipt of a successful, newly extended server entitlement.
+    async preparePremiumPurchase() {
+      await unlock();
+      if (canPlay() && effectsVolume > 0) void loadPremiumSound();
+    },
+    async premiumPurchased(until) {
+      if (!enabled || !volume || effectsVolume <= 0 || document.hidden) return false;
+      await unlock();
+      if (!canPlay() || effectsVolume <= 0) return false;
+      const buffer = await loadPremiumSound();
+      if (!canPlay() || effectsVolume <= 0) return false;
+      const start = context.currentTime, receipt = Number(until);
+      const verifiedReceipt = Number.isFinite(receipt) && receipt > 0;
+      if (verifiedReceipt ? receipt <= lastPremiumReceipt : start - (lastCue.get("premium.success") ?? -Infinity) < minGap["premium.success"]) return false;
+      if (verifiedReceipt) lastPremiumReceipt = receipt;
+      if (premiumVoice) stop(premiumVoice, .02);
+      lastCue.set("premium.success", start);
+      premiumVoice = buffer ? startSound("premium.success.file", start, false, 1.2, {buffer}) : startSound("premium.success", start, false, 1);
+      return true;
+    },
     async inventorySold(signal) {
       if (!enabled || !volume || document.hidden) return;
       await unlock();
       if (!signal.aborted) play("inventory.sell");
     },
     stopGame() { loops.clear(); stopSounds(false); },
-    setLobby(value) { inLobby = value; refreshLobby(); },
-    menuReady() {
-      menuAvailable = true;
-      if (inLobby) prepareAudio();
-      refreshLobby();
-    },
+    // Existing callers stay compatible, but there is intentionally no lobby soundtrack.
+    setLobby() {}, menuReady() {},
   };
 
   document.addEventListener("click", async (event) => {
     if (!event.isTrusted) return;
-    const button = buttonAt(event.target);
     await unlock();
-    if (button && button !== toggle && !quietView()) play("ui.click");
   }, true);
   document.addEventListener("keydown", (event) => {
     if (!event.isTrusted || !["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -434,7 +463,6 @@
     save();
     if (enabled) {
       await unlock();
-      if (!quietView()) play("ui.click");
     }
   });
   slider?.addEventListener("input", () => {

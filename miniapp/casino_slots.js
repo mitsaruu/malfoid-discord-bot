@@ -222,7 +222,22 @@
   let failure = "";
 
   function setText(node, text) {
-    if (node.textContent !== text) node.textContent = text;
+    if (!text.includes("🪙")) {
+      delete node.dataset.coinText46;
+      if (node.textContent !== text) node.textContent = text;
+      return;
+    }
+    if (node.dataset.coinText46 === text) return;
+    node.dataset.coinText46 = text;
+    node.replaceChildren();
+    text.split("🪙").forEach((part,i) => {
+      if (i) {
+        const coin=document.createElement("span");
+        coin.className="gameCoin46";coin.setAttribute("role","img");coin.setAttribute("aria-label","монет");
+        node.append(coin);
+      }
+      if (part) node.append(part);
+    });
   }
 
   function showRepeatMenu(open) {

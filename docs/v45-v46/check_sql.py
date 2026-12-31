@@ -27,7 +27,8 @@ for table in ("btc_spot","btc_position","btc_log","btc_dust"):
     db.execute(extract("exchange.rs",table))
 for _ in range(2):
     for file in ("v46.rs","v46/quests.rs","achievements/mod.rs", "bank46/schema.rs", "summon46/store.rs"):
-        for sql in re.findall(r'execute_batch\(\s*"([^"]+)"', source(file)):
+        production = re.split(r"(?m)^#\[cfg\(test\)\]\s*\n\s*mod\s+\w+\s*\{", source(file), maxsplit=1)[0]
+        for sql in re.findall(r'execute_batch\(\s*"([^"]+)"', production):
             if sql.lstrip().startswith("CREATE"):
                 db.executescript(sql)
     db.executescript(source("bank46/tax.sql"))
@@ -196,3 +197,23 @@ assert db.execute(daily,(91,87)).fetchone()==(0,0)
 db.execute("UPDATE btc_log SET at=unixepoch() WHERE g=91 AND u=87 AND kind='stop'")
 assert db.execute(daily,(91,87)).fetchone()==(-900,1)
 print("OK: 104 trades, stable history pagination, older filters, daily net and isolation")
+
+# Recycle history must follow the same commit/rollback as its payment.
+add_log=statement("pets46.rs","INSERT INTO recycle46_log")
+read_log=statement("pets46.rs","SELECT at,title,level,gain,prior,paid FROM recycle46_log")
+db.executemany(add_log,[(1,2,i,"pet",1,35,80,1) for i in range(102)])
+db.executemany(add_log,[(1,3,111,"other",1,10,5,0),(2,2,112,"other",1,10,5,0)])
+db.execute("SAVEPOINT failed_payment")
+db.execute(add_log,(1,2,113,"failed",1,30,40,0))
+db.execute("ROLLBACK TO failed_payment")
+db.execute("RELEASE failed_payment")
+history=db.execute(read_log,(1,2)).fetchall()
+assert [r[0] for r in history]==list(range(101,1,-1))
+assert history[0][1:]==("pet",1,35,80,1)
+print("OK: workshop history, guild and user isolation, 100 most recent records and rollback")
+
+db.execute(extract("studio.rs","weekly44"))
+period=statement("bank46/report.rs","SELECT week,json_extract")
+db.executemany("INSERT INTO weekly44 VALUES(?,?,?)",[(g,604800*i,'{"basket":500}') for i in range(60) for g in (11,12)])
+assert db.execute(period,(11,55*604800)).fetchall()==[(604800*i,500) for i in range(55,2,-1)]
+print("OK: 53 weekly snapshots, no future or cross-guild prices")

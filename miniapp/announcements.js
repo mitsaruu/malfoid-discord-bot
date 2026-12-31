@@ -1,7 +1,7 @@
 'use strict';
 const announcements = (() => {
   const events = [
-    ['Roblox · Релиз игры','Китай-город','30 декабря · 21:00 по Киеву','2026-12-30T21:00:00+02:00'],
+    ['Roblox · Релиз игры','Китай-город','31 декабря · 10:00 по Киеву','2026-12-31T10:00:00+02:00'],
   ];
   const utc = ms => new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   function countdown(i) {
@@ -16,7 +16,7 @@ const announcements = (() => {
     const url = new URL('https://calendar.google.com/calendar/render');
     url.search = new URLSearchParams({action:'TEMPLATE',text:title,dates:from+'/'+to,details:tag});
     const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Malfoid//Events//RU','BEGIN:VEVENT',
-      'UID:malfoid-'+start+'@local','DTSTAMP:'+utc(Date.now()),'DTSTART:'+from,'DTEND:'+to,
+      'UID:malfoid-'+Date.UTC(2026,11,30,19)+'@local','SEQUENCE:1','DTSTAMP:'+utc(Date.now()),'DTSTART:'+from,'DTEND:'+to,
       'SUMMARY:'+title,'END:VEVENT','END:VCALENDAR',''].join('\r\n');
     return {link:url.href,ics};
   }
@@ -24,7 +24,7 @@ const announcements = (() => {
     const [tag,title,date] = events[i], {link,ics} = calendar(i);
     const box = modal(title,`<div class="poster34" role="img" aria-label="${title}"></div>
       <small>${tag}</small><h3>${date}</h3><div id="remain34">${countdown(i)}</div>
-      <p>Релиз игры «Китай-город» в Roblox. Зимняя Москва ждёт вас 30 декабря в 21:00 по Киеву.</p>
+      <p>Релиз игры «Китай-город» в Roblox. Зимняя Москва ждёт вас ${date.replace(' · ',' в ')}.</p>
       <div class="line34"><button type="button" class="mint34" aria-expanded="false" data-calendar>В календарь</button></div>
       <div class="options38" hidden>
       <a href="${link}" target="_blank" rel="noopener noreferrer">Google Календарь ↗</a>

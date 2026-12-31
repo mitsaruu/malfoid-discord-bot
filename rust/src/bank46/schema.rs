@@ -2,6 +2,8 @@ use super::*;
 
 pub fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("
+    CREATE TABLE IF NOT EXISTS b46_wallet_labels(
+      id INTEGER PRIMARY KEY, category TEXT NOT NULL, reason TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS b46_goals(
       id INTEGER PRIMARY KEY AUTOINCREMENT, g INTEGER NOT NULL,u INTEGER NOT NULL,
       name TEXT NOT NULL,target INTEGER NOT NULL CHECK(target>0),
@@ -94,6 +96,9 @@ pub fn prepare(c: &Connection) -> Result<()> {
         )?;
     }
     if table(c, "lots44")? {
+        if table(c, "coins40")? && table(c, "pets")? {
+            c.execute_batch(include_str!("market_labels.sql"))?;
+        }
         c.execute_batch(
             "CREATE TRIGGER IF NOT EXISTS b46_market_fees AFTER UPDATE OF status ON lots44
           WHEN NEW.status='sold' AND OLD.status!='sold' AND NEW.fee>0 BEGIN

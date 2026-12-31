@@ -178,3 +178,60 @@ fn renewal_reprices_only_principal_and_settles_once() -> Result<()> {
         Ok(())
     })
 }
+
+
+#[test]
+fn participant_rank_public_style_and_true_place() -> Result<()> {
+    let db=Database::in_memory()?;
+    db.transaction(|tx|{
+        let w=owner();
+        w.open(tx)?;
+        for user in 3..=13 {
+            Wallet{user,name:"Same",start:900000,..w}.open(tx)?;
+        }
+        tx.execute("INSERT INTO closet44(g,u,data) VALUES(1,2,?),(1,3,?)",
+            params![json!({"style":[0,10,20,34],"color":"#d7aaff","bio":"private"}).to_string(),
+            json!({"style":[0,10,20,31],"owned":[31],"color":"#ff0000"}).to_string()])?;
+        tx.execute("INSERT INTO receipts44(g,u,item,end) VALUES(1,2,50,?1)",[(NOW+DAY)*1000])?;
+        let ranks=report::view(tx,1,2,NOW,true)?;
+        let wealth=ranks["ranks"]["wealth"].as_array().unwrap();
+        let me=wealth.iter().find(|row|row[3].as_bool()==Some(true)).unwrap();
+        assert_eq!(me[2],"2");
+        assert_eq!(me[4],12);
+        assert_eq!(me[6],true);
+        assert_eq!(me[7],"#d7aaff");
+        assert_eq!(me[8],true);
+        assert_eq!(me[9],12);
+        assert!(!me.to_string().contains("private"));
+        let other=wealth.iter().find(|row|row[2]=="3").unwrap();
+        assert_eq!(other[7],"#8deaca");
+        assert_eq!(other[6],false);
+        let ranks=report::view(tx,1,2,NOW+2*DAY,false)?;
+        let wealth=ranks["ranks"]["wealth"].as_array().unwrap();
+        let me=wealth.iter().find(|row|row[3].as_bool()==Some(true)).unwrap();
+        assert_eq!(me[6],false);
+        assert_eq!(me[7],"#e2efe9");
+        assert_eq!(me[8],false);
+        Ok(())
+    })
+}
+
+#[test]
+fn treasury_public_daily_aggregates_are_anonymous_and_own_fees_personal() -> Result<()> {
+    let db=Database::in_memory()?;
+    db.transaction(|tx| {
+        let w=owner();w.open(tx)?;
+        for (guild,user,at,kind,n) in [(1,2,NOW+1,"shop",101),(1,3,NOW+2,"shop",99),(1,3,NOW+3,"market",20),(2,2,NOW+3,"shop",999)] {
+            tx.execute("INSERT INTO b46_fees(g,u,at,kind,n) VALUES(?,?,?,?,?)",params![guild,user,at,kind,n])?;
+        }
+        let view=report::view(tx,w.guild as i64,w.user as i64,NOW+100,false)?;
+        let rows=view["fee_entries"].as_array().unwrap();
+        assert!(rows.contains(&json!([NOW,"shop",200])));
+        assert!(rows.contains(&json!([NOW,"market",20])));
+        assert_eq!(rows.len(),2);
+        assert!(rows.iter().all(|x|x.as_array().unwrap().len()==3));
+        assert_eq!(view["personal_fees"],101);
+        assert_eq!(view["treasury"]["total"],220);
+        Ok(())
+    })
+}

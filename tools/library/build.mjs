@@ -15,7 +15,7 @@ function uri(n){
 }
 const assets=Object.fromEntries(readdirSync(resolve(root,'pets')).filter(f=>f.endsWith('.webp')).map(f=>[f,uri('pets/'+f)]));
 const catalogue=readCatalogue(file('../config/settings.ini'),file('../rust/src/pets.rs'));
-const clips=Object.fromEntries(['case-opening.mp3','case-secret.mp3','menu-ambient.mp3','case-secret-explosion.mp4','secret-pet-silhouette.webp',
+const clips=Object.fromEntries(['case-opening.mp3','case-secret.mp3','menu-ambient.mp3','case-secret-explosion.mp4','secret-pet-silhouette.webp','shadow21.png','shadow22.png',
   ...readdirSync(resolve(root,'libertify')).filter(n=>n.endsWith('.mp3')).map(n=>'libertify/'+n)].map(n=>[n,uri(n)]));
 let app=file('app.js')
   .replace(/  if \(!params.get\("frame_id"\)\) \{[\s\S]*?    session = login.session;/,

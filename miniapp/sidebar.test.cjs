@@ -32,3 +32,14 @@ test("every sidebar destination is a native toggle button with a panel target", 
     assert.ok(target && html.includes(`id="${target}"`), game);
   }
 });
+
+const library = readFileSync(join(__dirname, "library.js"), "utf8");
+const css = readFileSync(join(__dirname, "library.css"), "utf8");
+test("collapsed desktop rail uses the compact hamburger and pending items use a label dot", () => {
+  assert.match(library, /collapse=button\('Свернуть меню','m15 6-6 6 6 6'/);
+  assert.match(library, /reopen=button\('Развернуть меню','M4 6h16M4 12h16M4 18h16'/);
+  assert.doesNotMatch(library, /reopen.innerHTML=.*panel-left-open/);
+  assert.match(library, /routeLabel46/);
+  assert.match(library, /tasks_pending/);
+  assert.match(css, /data-attention46=true.*routeLabel46::after/);
+});

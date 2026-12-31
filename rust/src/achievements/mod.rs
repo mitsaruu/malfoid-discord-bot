@@ -10,6 +10,11 @@ use rusqlite::{Connection, Result};
 pub(crate) fn prepare(c: &Connection) -> Result<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS achievement_payments(
         g INTEGER,u INTEGER,i INTEGER,legacy INTEGER,coins INTEGER,xp INTEGER,sparks INTEGER,at INTEGER,PRIMARY KEY(g,u,i));
+        CREATE TABLE IF NOT EXISTS recycle46_log(
+            id INTEGER PRIMARY KEY, g INTEGER NOT NULL, u INTEGER NOT NULL, at INTEGER NOT NULL,
+            title TEXT NOT NULL, level INTEGER NOT NULL, gain INTEGER NOT NULL,
+            prior INTEGER NOT NULL, paid INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS recycle46_owner ON recycle46_log(g,u,id DESC);
         CREATE TABLE IF NOT EXISTS recycle46_stats(g INTEGER,u INTEGER,items INTEGER,charge INTEGER,PRIMARY KEY(g,u));")
 }
 pub(crate) fn mastered(c: &Connection, key: [i64; 2], xp: i64, at: i64) -> Result<bool> {

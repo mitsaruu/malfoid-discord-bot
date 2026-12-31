@@ -111,7 +111,7 @@ pub async fn magic_ball(
     if data.ai.ready() {
         ctx.defer().await?;
         let author = ctx.author().id.get();
-        if data.ai.limit_check(author).is_none() {
+        if data.ai.limit_check(&data.db, author).is_none() {
             let numbered = choices.iter().enumerate()
                 .map(|(index, answer)| format!("{}. {answer}", index + 1))
                 .collect::<Vec<_>>().join("\n");

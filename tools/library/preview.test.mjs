@@ -12,16 +12,27 @@ function createLocalPreview(){
   return {api,math};
 }
 
-test('preview retains the four configured cases and rarity pools',async()=>{
+test('preview retains the five configured cases and rarity pools',async()=>{
   const {api}=createLocalPreview();
   const {cases}=await api('api/cases');
-  assert.deepEqual(cases.map(p=>p.id),['cheap','medium','expensive','secret']);
+  assert.deepEqual(cases.map(p=>p.id),['cheap','medium','expensive','secret','archive']);
   for(const item of cases){
-    assert.ok(file('../../config/settings.ini').includes(item.id+'_case_price = '+item.cost));
-    assert.equal(item.pets.some(p=>p.rarity==='secret'),item.id==='secret');
+    const expected={cheap:'1500',medium:'5000',expensive:'15000',secret:'50000',archive:'250000'};
+    assert.equal(item.cost,expected[item.id]);
+    assert.equal(item.pets.some(p=>p.rarity==='secret'),['expensive','secret','archive'].includes(item.id));
     assert.equal(Number(item.price.replace(/\s/g,'')),Number(item.cost));
   }
-  assert.equal(new Set(cases.flatMap(c=>c.pets.map(p=>p.key))).size,19);
+  assert.equal(new Set(cases.flatMap(c=>c.pets.map(p=>p.key))).size,23);
+});
+
+test('case prices exactly mirror Rust legacy defaults, custom configured values and clamp',()=>{
+  const rust=file('../../rust/src/pets.rs');
+  const defaults=['1500','5000','15000','50000','250000'];
+  const costs=config=>readCatalogue('[pets]\nmax_pets=40\n'+config,rust).cases.map(item=>item.cost);
+  assert.deepEqual(costs(''),defaults);
+  assert.deepEqual(costs('cheap_case_price=1000\nmedium_case_price=3000\nexpensive_case_price=9000\nsecret_case_price=30000\narchive_case_price=0'),defaults);
+  assert.deepEqual(costs('cheap_case_price=1777\nmedium_case_price=5200\nexpensive_case_price=23000\nsecret_case_price=35000\narchive_case_price=260000'),['1777','5200','23000','35000','260000']);
+  assert.deepEqual(costs('cheap_case_price=-5\nmedium_case_price=0\nexpensive_case_price=invalid\nsecret_case_price=35000\n  SeCrEt_CaSe_PrIcE = 36000'),['1','1','15000','36000','250000']);
 });
 
 test('one charge per opening, result values and warehouse match',async()=>{
@@ -31,7 +42,7 @@ test('one charge per opening, result values and warehouse match',async()=>{
   const count=(await inventory()).pets.length;
   const {cases}=await api('api/cases');
   let spent=0;
-  for(const item of cases){
+  for(const item of cases.filter(c=>['cheap','medium','expensive'].includes(c.id))){
     const order={case:item.id,request_id:item.id,expected_price:item.cost};
     const open=()=>api('api/cases/open',order);
     const result=await open();
@@ -44,7 +55,12 @@ test('one charge per opening, result values and warehouse match',async()=>{
     spent+=Number(item.cost);
     assert.equal((await api('api/library')).balance,initial.balance-spent);
   }
-  assert.equal((await inventory()).pets.length,count+4);
+  assert.equal((await inventory()).pets.length,count+3);
+  const secret=cases.find(c=>c.id==='secret');
+  await assert.rejects(api('api/cases/open',{case:secret.id,expected_price:secret.cost,request_id:'secret'}),/Недостаточно монет/);
+  const archive=cases.find(c=>c.id==='archive');
+  await assert.rejects(api('api/cases/open',{case:archive.id,expected_price:archive.cost,request_id:'archive'}),/Недостаточно монет/);
+  assert.equal((await inventory()).pets.length,count+3);
   await assert.rejects(api('api/cases/open',{case:'cheap',expected_price:'0',request_id:'x'}),{status:409});
   assert.equal((await api('api/library')).balance,initial.balance-spent);
 });

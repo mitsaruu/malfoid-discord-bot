@@ -213,22 +213,78 @@ test("drag and throw respect all four panel faces even after partial scrolling",
   }
 });
 
-test("only visible browsing pages accept snow, never game, chat or trade screens", () => {
+test("only visible browsing pages accept snow; game and chat screens remain excluded", () => {
   const cases={hidden:false}, lobby={hidden:false,classList:new Set()};
   const catalogue={hidden:false}, trades={hidden:true}, journal={hidden:true};
-  const nodes={"game-lobby":lobby,cases,"cases-catalogue":catalogue,"cases-trades":trades};
+  const forecasts={hidden:false},exchange={hidden:false,dataset:{exchangePage:"overview"}}; const libertify={hidden:false,querySelector:()=>({dataset:{libPage:"home"}})}; const nodes={forecasts,exchange,libertify,"game-lobby":lobby,cases,"cases-catalogue":catalogue,"cases-trades":trades};
   const doc={body:{dataset:{}},getElementById:id=>nodes[id]};
   lobby.querySelector=selector=>selector===".p34"?journal:null;
   const route=game=>{doc.body.dataset.game=game;return pageFor(doc)?.root};
   assert.equal(route("lobby"),lobby);
   assert.equal(route("cases"),catalogue);
   trades.hidden=false;
-  assert.equal(route("cases"),undefined);
+  assert.equal(route("cases"),trades);
+  assert.equal(route("trades"),trades);
   trades.hidden=true;
   catalogue.hidden=true;
   assert.equal(route("cases"),undefined);
   lobby.hidden=true;
   for(const game of ["lobby","ai","trades","words","poker","rocket","mines","slots",
-                     "roulette","coinflip","durak","blackjack","exchange","forecasts","libertify","weather"])
+                     "roulette","coinflip","durak","blackjack","weather"])
     assert.equal(route(game),undefined,game);
+   assert.equal(route("libertify"),libertify);assert.equal(pageFor(doc).view,"libertify:home");
+   libertify.hidden=true;assert.equal(route("libertify"),undefined);
+   assert.equal(route("forecasts"),forecasts);
+   forecasts.hidden=true;assert.equal(route("forecasts"),undefined);
+   assert.equal(route("exchange"),exchange);assert.equal(pageFor(doc).view,"exchange:overview");
+   exchange.dataset.exchangePage="portfolio";assert.equal(pageFor(doc).view,"exchange:portfolio");
+   exchange.hidden=true;assert.equal(route("exchange"),undefined);
+});
+
+
+test("snow follows profile/shop frame and visible collection pages",()=>{
+ const doc={body:{dataset:{game:"lobby"}},getElementById:()=>null};
+ const frameRoot={querySelectorAll:()=>[]};const frame={contentDocument:{body:{dataset:{tab:"3"}},querySelector:q=>q==="main"?frameRoot:null}};
+ const panel={classList:{contains:c=>c==="profilePage46"},dataset:{},querySelector:q=>q==="iframe"?frame:null};
+ doc.querySelector=()=>panel;
+ assert.equal(pageFor(doc).root,frameRoot);assert.equal(pageFor(doc).frame,frame);
+ assert.equal(pageFor(doc).view,"profile:3");
+ frame.contentDocument.body.dataset.tab="4";assert.equal(pageFor(doc).view,"profile:4");
+ const cases={hidden:false}, catalogue={hidden:true}, warehouse={hidden:false};
+ doc.querySelector=()=>null;doc.body.dataset.game="cases";doc.getElementById=id=>({cases,"cases-catalogue":catalogue,"cases-warehouse":warehouse}[id]);
+ assert.equal(pageFor(doc).root,warehouse);
+});
+
+test("short rapid pointer reversals never create a one-frame hover snowball", () => {
+  const {scene,move,step}=setup();
+  const edge=scene.ledges[0];edge.depth.fill(14);
+  for(let n=0;n<12;n++){
+    const t=100+n*120;
+    move(140,edge.y+1,{timeStamp:t});
+    // Two samples can be delivered in the same animation frame during a fast flick.
+    move(141,edge.y+1,{timeStamp:t+1});
+    move(151,edge.y+1,{timeStamp:t+11});
+    assert.equal(scene.roll,null, "a transient sweep must not produce visible ball");
+    step(1);
+    move(140,edge.y+1,{timeStamp:t+13});
+    move(140,edge.y-80,{timeStamp:t+17});
+    step(1);
+    assert.equal(scene.roll,null);
+    assert.equal(scene.stacks.length,0);
+  }
+});
+
+
+test("album snow lands on summary and interactive cards, not the inner artwork", () => {
+  const album={hidden:false};const cases={hidden:false};
+  const doc={body:{dataset:{game:"cases"}},querySelector:()=>null,getElementById:id=>({cases,"cases-album":album}[id])};
+  const page=pageFor(doc);assert.equal(page.root,album);
+  assert.equal(page.tiles,".albumSummary46,.album35>button");
+});
+
+test("trade snow follows incoming proposal and both sidebar boxes",()=>{
+ const cases={hidden:false},trades={hidden:false};
+ const doc={body:{dataset:{game:"cases"}},querySelector:()=>null,getElementById:id=>({cases,"cases-trades":trades}[id])};
+ const page=pageFor(doc);assert.equal(page.root,trades);
+ assert.equal(page.tiles,".tradeOffer46,.tradeDesk46");
 });

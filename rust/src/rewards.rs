@@ -119,7 +119,7 @@ pub fn read(db: &Database, w: Wallet, b: &Value) -> Result<Value> {
  let mut conditions=AWARDS.each_ref().map(|a|a.condition);
  let mut extras=AWARDS.each_ref().map(|a|a.styles);
  if !revealed{names[HIDDEN]="???";titles[HIDDEN]="";conditions[HIDDEN]="Секретное условие";extras[HIDDEN]=&[];}
- Ok(json!({"level":level_info(total),"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"titles":titles,"conditions":conditions,"extras":extras,"sparks":AWARDS.each_ref().map(|a|a.sparks()),"clue":if clue{Some("Достигни 50-го уровня и забери все остальные награды.")}else{None},"names":names,"cash":AWARDS.each_ref().map(|a|a.coins),"xp":AWARDS.each_ref().map(|a|a.xp)}))
+ Ok(json!({"level":level_info(total),"streak":streak,"visitDays":visits,"money":money,"bonus":bonus,"claimed":claimed,"unlocked":unlocked,"pending":pending,"style":style,"peers":peers,"games":games,"progress":progress,"goals":goals,"history":history,"titles":titles,"conditions":conditions,"extras":extras,"sparks":AWARDS.each_ref().map(|a|a.sparks()),"clue":if clue{Some("Достигни 50-го уровня и забери все остальные награды.")}else{None},"names":names,"cash":AWARDS.each_ref().map(|a|a.coins),"xp":AWARDS.each_ref().map(|a|a.xp)}))
  })
 }
 #[cfg(test)]

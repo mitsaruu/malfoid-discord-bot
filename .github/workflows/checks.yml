@@ -32,5 +32,6 @@ jobs:
           node-version: '24'
       - run: node --check miniapp/app.js
       - run: node --check miniapp/rocket.js
-      - run: node --test miniapp/rocket.test.cjs rust/tests/miniapp_rollover.test.cjs
+      - run: node --test miniapp/*.test.cjs rust/tests/miniapp_rollover.test.cjs tools/dealer/*.test.mjs tools/library/*.test.mjs
       - run: python3 -B rust/tests/qol_sql_checks.py
+      - run: python3 -B docs/v45-v46/check_sql.py
