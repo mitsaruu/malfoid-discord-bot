@@ -131,3 +131,29 @@ test("archive chest uses real static illustration and keeps sealed pets",()=>{
   assert.equal((pets.match(/role="img"/g)||[]).length,4);
   assert.doesNotMatch(pets,/<img|onyx|huang|stellochka/i);
 });
+
+
+test("current patch notes use one release date and describe the automatic gift and independent UI controls",()=>{
+  const archive=JSON.parse(source.match(/const yearlyLog46=(.*)/)[1]);
+  assert.deepEqual(archive.slice(0,2).map(r=>r[1]),["31.12.2026","31.12.2026"]);
+  const notes=JSON.parse(source.slice(source.indexOf("const notes=")+12, source.indexOf("\nfunction newsFrame46")).trim());
+  const chapter=title=>notes.find(row=>row[0]===title).slice(1).join(" ");
+  const short=readFileSync(join(__dirname,"..","patchnotes.txt"),"utf8").split(/^## v44 /m)[0];
+  assert.match(short,/## v46 \| 31\.12\.2026 \|/);
+  const gift=chapter("Главная и события");
+  for(const text of [gift,archive[0][3].join(" "),short]){
+    assert.match(text,/1 января 2027(?: года)? в 00:00/);
+    assert.match(text,/150 Искр и 100 000 монет/);
+    assert.match(text,/зарегистрированным игрокам автоматически начислят/);
+    assert.match(text,/одноразовый|один раз/);
+    assert.match(text,/не нужно/);
+  }
+  assert.match(chapter("Биржа и TradingView"),/на обычном графике: включать TradingView для этого не нужно/);
+  assert.match(chapter("Биржа и TradingView"),/Заметка открывается отдельным окном после выбора точки/);
+  assert.match(chapter("Профиль, оформление и достижения"),/оформление за Искры: первый клик только показывает образ/);
+  assert.match(chapter("Premium и Malfoid AI"),/Uncensored — 20/);
+  assert.match(chapter("Premium и Malfoid AI"),/В Discord доступно до 20 запросов в сутки/);
+  assert.match(chapter("Задания и Искры"),/\/work и \/daily/);
+  assert.match(chapter("Главная и события"),/Слоты и Рулетка показываются после готовности сцены/);
+  assert.match(chapter("Банк, цели и кредит"),/100 последних операций или 500 с Premium/);
+});

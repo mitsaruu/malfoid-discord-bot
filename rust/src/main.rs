@@ -33,6 +33,7 @@ mod libertify;
 mod miniapp;
 mod moderation;
 mod patchnotes;
+mod newyear27;
 mod pets;
 mod pets46;
 mod recap46;
@@ -644,6 +645,8 @@ async fn run() -> Result<(), Error> {
                 chat::start_chatter_loop(ctx.clone(), data.clone()); // случайные реплики по теме чата
                 rewards::start_loop(ctx.http.clone(), data.clone());
                 patchnotes::start_loop(ctx.http.clone(), data.clone());
+                let newyear_test_guild = match registration {Registration::Guild(guild)=>Some(guild),_=>None};
+                newyear27::start_loop(ctx.clone(),data.clone(),newyear_test_guild);
                 roulette::register_guilds(&data, ready.guilds.iter().map(|guild| guild.id.get()));
                 match miniapp {
                     Some((secret, listener)) => miniapp::start(ctx.clone(), data.clone(), secret, listener),
