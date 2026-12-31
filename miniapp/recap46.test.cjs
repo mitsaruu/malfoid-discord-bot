@@ -156,6 +156,8 @@ test("current patch notes use one release date and describe the automatic gift a
   assert.match(chapter("Задания и Искры"),/\/work и \/daily/);
   assert.match(chapter("Главная и события"),/Слоты и Рулетка показываются после готовности сцены/);
   assert.match(chapter("Банк, цели и кредит"),/100 последних операций или 500 с Premium/);
+  const taxes=chapter("Экономика, налоги и ставка Центрального банка");
+  for(const pattern of [/НДС — 5%/,/Premium освобождён от НДС/,/пошлина продавца 3%/,/Налог на состояние \(0–20%\)/,/Подоходный налог \(0–25%\)/,/от 500 млн — 20%/,/от 25 млн — 25%/,/45%/,/выплаты минус ставки/,/30 минут бездействия/,/убытке налог равен нулю/,/95 000 монет/,/50% выводятся из экономики/]) assert.match(taxes,pattern);
   const mines=chapter("Минное поле");
   assert.match(mines,/99% до 97%/);
   assert.match(mines,/1% до 3%/);
